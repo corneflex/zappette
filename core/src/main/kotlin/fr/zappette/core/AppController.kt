@@ -61,6 +61,7 @@ class AppController(
                     Thread.sleep(5000)
                     if (remote.state.let { it.link != Link.CONNECTED || !it.on }) follow.tvOff()
                 }
+                if (before.link == Link.CONNECTED && after.link == Link.CONNECTED && before.on != after.on) work.launch { scenarios.powerChanged() }
                 publish()
             }
         }
@@ -98,6 +99,21 @@ class AppController(
     }
     @Volatile private var newTalk = true
     private val local by lazy { LocalCommands(actions, catalog, guide, timers, ::searchTv, ::watchTv, ::player, house::command, pilot::send) }
+    private val scenarios: Scenarios by lazy {
+        Scenarios(store, catalog, timers, guide.now, actions, local, house, object : Scenarios.Gear {
+            override val tv get() = remote.state
+            override fun ready() = awaitReady()
+            override fun page() = if (zappetteShown) try { pilot.state().optString("page") } catch (_: TvException) { "" } else ""
+            override fun video(a: JSONObject): String = when {
+                pilot.known -> pilot.send(Pilot.order("video").put("query", a.optString("url").ifEmpty { a.getString("query") }))
+                a.has("url") -> actions.openLink(a.getString("url"))
+                else -> searchTv("youtube", a.getString("query"))
+            }
+            override fun music(a: JSONObject): String = playMusic(a)
+            override fun playing(): JSONObject? = if (!contents.spotify.linked) null else try { contents.spotify.state() } catch (_: TvException) { null }
+            override fun resume(before: JSONObject?) = resumeMusic(before)
+        }, changed = ::publish).also { s -> timers.say = { command -> s.say(JSONObject(command.removePrefix(Scenarios.LATER))) } }
+    }
     private val http by lazy { HttpServer(ports.mcp, ::mcpToken, mcp) }
 
     /** The same MCP server, without transport: the Mac connects it to standard input and output. */
@@ -120,6 +136,8 @@ class AppController(
 
     /** Background task whose result nobody waits for. */
     private fun ExecutorService.launch(block: () -> Unit) = execute { guarded(block) }
+
+    init { scenarios }
 
     fun start() {
         timers.arm()
@@ -537,7 +555,7 @@ class AppController(
                             listener?.invoke("notice", JSONObject().put("text", result))
                             break
                         } catch (e: TvException) {
-                            if (attempt == 3) listener?.invoke("notice", JSONObject().put("text", "« ${timer.command} » n'a pas pu se faire. ${e.message}"))
+                            if (attempt == 3) listener?.invoke("notice", JSONObject().put("text", "« ${if (timer.command.startsWith(Scenarios.LATER)) timers.say(timer.command) else timer.command} » n'a pas pu se faire. ${e.message}"))
                         }
                     }
                 }
@@ -598,6 +616,56 @@ class AppController(
             if (r.has("data")) { meetTv(); return r }
         }
         return contents.here(a).also { if (a.getString("what") == "agenda") arm() }
+    }
+
+    /** A scenario's music. On the TV, Zappette plays it if it is there and approved; otherwise the TV's own Spotify opens it. */
+    private fun playMusic(a: JSONObject): String {
+        if (a.optBoolean("stop")) {
+            readContent(JSONObject().put("what", "musicDo").put("action", "pause")); contents.forgetHeard()
+            return "Musique en pause."
+        }
+        val uri = a.getString("uri"); val name = a.optString("name").ifEmpty { "La musique" }
+        val order = JSONObject().put("what", "musicPlay").put("name", name).also { if (uri.startsWith("spotify:track:")) it.put("uris", JSONArray().put(uri)) else it.put("context", uri) }
+        if (a.optString("on") == "phone") contents.here(order).let { if (it.has("closed") || it.has("need")) throw TvException("Relie d'abord Spotify à ce téléphone.") }
+        else if (!pilot.known) actions.openLink(uri)
+        else {
+            if (!zappetteShown) actions.launchZappette("musique")
+            for (attempt in 1..20) { val r = pilot.read(order); if (r.has("data")) return "« $name » démarre sur la TV."; if (r.optBoolean("ask")) break; Thread.sleep(400) }
+            throw TvException("Zappette n'a pas répondu sur la TV : la musique n'a pas démarré.")
+        }
+        contents.forgetHeard()
+        return "« $name » démarre."
+    }
+
+    private fun resumeMusic(before: JSONObject?) {
+        val spotify = contents.spotify
+        if (before?.optBoolean("playing") != true) {
+            if (before == null || spotify.state().optBoolean("playing")) readContent(JSONObject().put("what", "musicDo").put("action", "pause"))
+        } else {
+            val track = before.optJSONObject("track")?.optString("uri").orEmpty(); val context = before.optString("context")
+            val s = spotify.state()
+            if (s.optBoolean("playing") && s.optJSONObject("track")?.optString("uri") == track) return
+            val on = spotify.devices().firstOrNull { it.getString("name") == before.optString("device") }?.getString("id").orEmpty()
+            // An artist's page or a radio accepts no starting track.
+            if (Regex("spotify:(album|playlist):.+").matches(context)) spotify.play(on, context, emptyList(), track, before.optBoolean("shuffle")) else spotify.play(on, "", listOf(track), "", null)
+            spotify.command("seek:" + before.optLong("progress"))
+        }
+        contents.forgetHeard()
+    }
+
+    /** Has Claude write a scenario, or change [current]. Nothing is saved or run: the person reviews it in the editor. */
+    private fun composeScenario(text: String, current: JSONObject?): JSONObject {
+        if (text.isEmpty()) throw TvException("Décris d'abord ce que tu veux.")
+        val key = store.getSecret("ai.key")
+        if (!viaMac && key == null) throw TvException("Pour créer avec l'IA, associe ton Mac ou ajoute une clé API dans les réglages.")
+        if (house.ready) house.refresh()
+        val composer = Composer(catalog, house, if (contents.spotify.linked) { q -> contents.spotify.search(q) } else null)
+        val question = composer.question(text.take(1500), current)
+        fun send(q: String) = if (viaMac) mac.compose(q) else assistant.once(Composer.ROLE, q, key!!, model())
+        val answer = send(question)
+        return try { composer.read(answer) } catch (e: TvException) {
+            composer.read(send(question + "\n\nTa réponse précédente n'était pas utilisable : ${e.message} Voici cette réponse :\n${answer.take(4000)}\nCorrige-la et renvoie seulement le JSON."))
+        }
     }
 
     /** Moves the music to the TV or to this phone, at the same point of the track. Opens Spotify where it is not ready, then waits for it. */
@@ -821,10 +889,7 @@ class AppController(
         "saveStations" -> { catalog.saveStations(a.getJSONArray("items")); publish(); null }
         "saveScenarios" -> {
             val items = a.getJSONArray("items")
-            for (i in 0 until items.length()) {
-                val steps = items.getJSONObject(i).getString("steps")
-                if (steps.isNotBlank() && !local.understands(steps)) throw TvException("Je ne comprends pas tous les ordres de « $steps ». Sépare-les par des virgules.")
-            }
+            items.map { it }.forEach { s -> s.optJSONArray("actions")?.map { it }?.forEach(::understood) }
             catalog.saveScenarios(items)
             publish()
             null
@@ -897,7 +962,16 @@ class AppController(
         "pilotPair" -> { awaitReady(); pilot.pair() }
         "tvSend" -> tvSend(a.getString("code"))
         "homeAdopt" -> { house.adopt(a.getJSONObject("home")); publish(); null }
-        "scenario" -> { val name = a.getString("name"); if (!local.homeOnly(name)) try { awaitReady() } catch (e: TvException) { if (!local.touchesHome(name)) throw e }; local.run(a.getString("name"))?.joinToString(" ").also { publish() } ?: throw TvException("Ce scénario contient un ordre incompris.") }
+        "scenario" -> scenarios.start(catalog.findScenario(a.getString("name")) ?: throw TvException("Ce scénario n'existe plus.")).joinToString(" ")
+        "scenarioTry" -> {
+            val s = a.getJSONObject("scenario"); val list = s.getJSONArray("actions").map { it }
+            if (list.isEmpty()) throw TvException("Ajoute d'abord une étape.")
+            list.forEach(::understood)
+            scenarios.start(Scenario(s.optString("name").trim().ifEmpty { "Essai" }, list.map(Actions::check)), draft = true).joinToString(" ")
+        }
+        "scenarioUndo" -> scenarios.undo()
+        "scenarioDraft" -> composeScenario(a.getString("text").trim(), a.optJSONObject("current"))
+        "scenarioSay" -> JSONArray(a.getJSONArray("actions").map { it }.map { scenarios.say(Actions.check(it)) })
         "timer" -> local.schedule(
             if (a.has("at")) a.getLong("at") else guide.now() + a.getInt("minutes") * 60_000L, a.getString("command"),
         ).also { publish() }
@@ -965,9 +1039,14 @@ class AppController(
         work.launch { try { mac.home(if (clear) emptyHome() else house.share()) } catch (_: TvException) {} }
     }
 
+    private fun understood(action: JSONObject) {
+        val text = action.optString("text")
+        if (action.optString("do") == "order" && (catalog.findScenario(text) != null || !local.understands(text))) throw TvException("Je ne comprends pas l'ordre « $text ».")
+    }
+
     /** A sample scenario, added only once. */
     private fun addCinema(): String {
-        if (catalog.findScenario("Cinéma") == null) catalog.saveScenarios(catalog.scenariosJson().put(JSONObject().put("name", "Cinéma").put("steps", "mode cinéma")))
+        if (catalog.findScenario("Cinéma") == null) catalog.saveScenarios(catalog.scenariosJson().put(JSONObject().put("name", "Cinéma").put("steps", "mode cinéma").put("icon", "film").put("color", "rose")))
         return "1"
     }
 
@@ -1198,7 +1277,7 @@ class AppController(
             .put("channels", catalog.channelsJson())
             .put("apps", catalog.appsJson())
             .put("stations", catalog.stationsJson())
-            .put("scenarios", catalog.scenariosJson())
+            .put("scenarios", scenarios.listJson()).put("scenario", scenarios.json())
             .put("timers", timers.json())
             .put("channelView", store.get("ui.channels") ?: "now")
             .put("radio", actions.playing ?: "")

@@ -15,9 +15,6 @@ data class Channel(
 /** [link] opens the app by its link; [pkg] is used to check that it opened, and as a second attempt. */
 data class TvApp(val name: String, val link: String, val pkg: String, val image: String = "")
 
-/** [steps]: orders in French, understood by [LocalCommands] and run one after another. */
-data class Scenario(val name: String, val steps: String)
-
 data class Station(val name: String, val url: String, val image: String = "", val favorite: Boolean = false) {
     val mimeType: String
         get() {
@@ -43,7 +40,7 @@ class Catalog(private val store: Store) {
         private set
     @Volatile var stations: List<Station> = load("stations", DEFAULT_STATIONS, ::stationFromJson).map { it.copy(image = existing(it.image)) }
         private set
-    @Volatile var scenarios: List<Scenario> = load("scenarios", DEFAULT_SCENARIOS, ::scenarioFromJson)
+    @Volatile var scenarios: List<Scenario> = load("scenarios", DEFAULT_SCENARIOS.map(::scenarioFromJson), ::scenarioFromJson)
         private set
 
     init { addRtl9(); addNetflixMovies(); addScenes() }
@@ -80,23 +77,31 @@ class Catalog(private val store: Store) {
         if (store.get("scenarios.scenes") != null) return
         store.put("scenarios.scenes", "1")
         if (store.get("scenarios") == null) return
-        val scenes = listOf(MORNING, NIGHT)
-        val own = scenarios.filterNot { s -> normalize(s.name) == normalize(NIGHT.name) && s.steps == OLD_NIGHT }
-            .map { s -> if (scenes.any { normalize(it.name) == normalize(s.name) && it.steps != s.steps }) s.copy(name = s.name + " (avant)") else s }
+        val scenes = listOf(MORNING, NIGHT).map(::scenarioFromJson)
+        val own = scenarios.filterNot { s -> normalize(s.name) == "bonnenuit" && s.same(scenarioFromJson(old("Bonne nuit", OLD_NIGHT))) }
+            .map { s -> if (scenes.any { normalize(it.name) == normalize(s.name) && !it.same(s) }) Scenario(s.name + " (avant)", s.actions, s.icon, s.color) else s }
         scenarios = scenes + own.filterNot { s -> scenes.any { normalize(it.name) == normalize(s.name) } }
         store.put("scenarios", scenariosJson().toString())
     }
 
     fun saveScenarios(json: JSONArray) {
         val list = json.map(::scenarioFromJson)
-        if (list.any { it.name.isBlank() || it.steps.isBlank() }) throw TvException("Il faut un nom et au moins un ordre.")
+        if (list.any { it.name.isBlank() || it.actions.isEmpty() }) throw TvException("Il faut un nom et au moins une étape.")
+        if (list.any { it.actions.size > Actions.MOST }) throw TvException("Un scénario compte ${Actions.MOST} étapes au plus.")
         if (list.distinctBy { normalize(it.name) }.size != list.size) throw TvException("Un autre scénario porte déjà ce nom.")
         scenarios = list
         store.put("scenarios", scenariosJson().toString())
     }
 
     fun findScenario(query: String): Scenario? = normalize(query).let { wanted -> scenarios.firstOrNull { normalize(it.name) == wanted } }
-    fun scenariosJson() = scenarios.toJson { put("name", it.name).put("steps", it.steps) }
+    fun scenariosJson() = JSONArray(scenarios.map { it.json() })
+    private fun Scenario.same(other: Scenario) = actions.map { Actions.say(it) } == other.actions.map { Actions.say(it) }
+
+    /** Scenarios saved before 2.24 hold [steps], a sentence: it is turned into actions here, once and for all. */
+    private fun scenarioFromJson(o: JSONObject): Scenario {
+        val list = o.optJSONArray("actions")?.map { it } ?: Actions.fromSentence(o.getString("steps"), channels, apps, stations)
+        return Scenario(o.getString("name").trim().take(60), list.map(Actions::check), o.optString("icon").takeIf { it in Actions.ICONS }.orEmpty(), o.optString("color").takeIf { it in Actions.COLORS }.orEmpty())
+    }
 
     @Synchronized
     fun saveChannels(json: JSONArray) {
@@ -221,7 +226,6 @@ class Catalog(private val store: Store) {
         fun channelFromJson(o: JSONObject) =
             Channel(o.getInt("number"), o.getString("name").trim(), o.optBoolean("favorite"), o.optString("image"), o.optInt("link"), o.optInt("service"))
         fun appFromJson(o: JSONObject) = TvApp(o.getString("name").trim(), o.optString("link"), o.optString("pkg"), o.optString("image"))
-        fun scenarioFromJson(o: JSONObject) = Scenario(o.getString("name").trim(), o.getString("steps").trim())
         fun stationFromJson(o: JSONObject) = Station(o.getString("name").trim(), o.getString("url").trim(), o.optString("image"), o.optBoolean("favorite"))
 
         /** Its number at Free: RTL9 is not on DTT. */
@@ -250,12 +254,13 @@ class Catalog(private val store: Store) {
         )
 
         const val OLD_NIGHT = "volume à 10, éteins dans 30 minutes"
-        val MORNING = Scenario("Matin", "affiche Matin sur la TV")
-        val NIGHT = Scenario("Bonne nuit", "éteins toutes les lumières, éteins la TV")
+        private fun old(name: String, steps: String, icon: String = "", color: String = "") = JSONObject().put("name", name).put("steps", steps).put("icon", icon).put("color", color)
+        val MORNING = old("Matin", "affiche Matin sur la TV", "sun", "jaune")
+        val NIGHT = old("Bonne nuit", "éteins toutes les lumières, éteins la TV", "moon", "bleu")
         val DEFAULT_SCENARIOS = listOf(
             MORNING, NIGHT,
-            Scenario("Soirée film", "lance Netflix, volume à 25"),
-            Scenario("Les infos", "mets franceinfo, volume à 20"),
+            old("Soirée film", "lance Netflix, volume à 25", "film", "mauve"),
+            old("Les infos", "mets franceinfo, volume à 20", "tv", "rouge"),
         )
 
         val DEFAULT_STATIONS = listOf(

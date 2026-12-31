@@ -22,6 +22,8 @@ import javax.net.ssl.SSLSocket
 object Relay {
     const val PORT = 8766
     const val MAX_QUESTION = 4000
+    /** A request to write a scenario carries the list of devices, channels and apps. */
+    const val MAX_COMPOSE = 40_000
 
     /** A photo of the TV reduced by the phone weighs 100 to 400 KB. */
     const val MAX_PHOTO = 2_000_000
@@ -153,6 +155,27 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
                     when (message.optString("type")) {
                         "photo" -> photo?.let { channel.sendParts(it.inputStream()) }
                         "action" -> onAction(message.optString("text"))
+                        "answer" -> return message.optString("text")
+                        "error" -> throw TvException(message.optString("text").ifEmpty { "Le Mac n'a pas pu répondre." })
+                    }
+                }
+            } catch (e: IOException) {
+                throw TvException("La connexion avec le Mac s'est coupée avant la réponse. Il s'est peut-être mis en veille.", e)
+            }
+        }
+    }
+
+    /** Has Claude write something, outside the conversation and without any tool. */
+    fun compose(text: String): String {
+        val pin = store.get("mac.pin") ?: throw TvException("Associe d'abord ton Mac dans les réglages.")
+        if (text.length > Relay.MAX_COMPOSE) throw TvException("Ta demande est trop longue.")
+        open(host, pin).use { channel ->
+            channel.timeout(SILENCE)
+            try {
+                channel.send("compose", "text" to text)
+                while (true) {
+                    val message = channel.receive()
+                    when (message.optString("type")) {
                         "answer" -> return message.optString("text")
                         "error" -> throw TvException(message.optString("text").ifEmpty { "Le Mac n'a pas pu répondre." })
                     }

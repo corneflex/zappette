@@ -44,6 +44,12 @@ class Assistant(private val tools: Tools, private val baseUrl: String = "https:/
         }
     }
 
+    /** A single question outside any conversation, without tools: Claude can only write. */
+    fun once(role: String, text: String, apiKey: String, model: String): String {
+        val reply = send(apiKey, model, JSONObject().put("model", model).put("max_tokens", 8000).put("system", role).put("messages", JSONArray().put(message("user", text))))
+        return reply.getJSONArray("content").map { it }.filter { it.optString("type") == "text" }.joinToString("") { it.getString("text") }
+    }
+
     private fun execute(call: JSONObject, onAction: (String) -> Unit): JSONObject {
         val result = JSONObject().put("type", "tool_result").put("tool_use_id", call.getString("id"))
         val name = call.getString("name")
@@ -70,6 +76,10 @@ class Assistant(private val tools: Tools, private val baseUrl: String = "https:/
             .put("tools", JSONArray().also { array ->
                 tools.all.forEach { array.put(JSONObject().put("name", it.name).put("description", it.description).put("input_schema", it.schema)) }
             })
+        return send(apiKey, model, body)
+    }
+
+    private fun send(apiKey: String, model: String, body: JSONObject): JSONObject {
         val connection = URL("$baseUrl/v1/messages").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"

@@ -162,6 +162,12 @@ class RelayServer(private val identity: Identity, private val guests: Guests, pr
                 if (text.isEmpty() || text.length > Relay.MAX_QUESTION) throw TvException("Demande vide ou trop longue.")
                 ask(channel, text, message.optBoolean("fresh"), null, tv = true)
             }
+            "compose" -> {
+                known(channel)
+                val text = message.optString("text").trim()
+                if (text.isEmpty() || text.length > Relay.MAX_COMPOSE) throw TvException("Demande vide ou trop longue.")
+                compose(channel, text)
+            }
             "home" -> {
                 known(channel)
                 home(message.optJSONObject("home") ?: throw TvException("Demande incomplète."))
@@ -254,6 +260,13 @@ class RelayServer(private val identity: Identity, private val guests: Guests, pr
             beat.cancel(false)
             busy.set(false)
         }
+    }
+
+    /** Outside any conversation: the one under way in "Demander" is not disturbed. */
+    private fun compose(channel: Relay.Channel, text: String) {
+        if (!busy.compareAndSet(false, true)) throw TvException("Claude Code répond déjà à une autre question. Réessaie dans un instant.")
+        val beat = pulse.scheduleWithFixedDelay({ try { channel.send("pulse") } catch (_: IOException) {} }, 10, 10, TimeUnit.SECONDS)
+        try { channel.send("answer", "text" to claude.compose(text)) } finally { beat.cancel(false); busy.set(false) }
     }
 
     private val version get() = VERSION

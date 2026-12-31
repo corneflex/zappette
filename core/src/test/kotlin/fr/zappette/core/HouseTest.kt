@@ -297,6 +297,33 @@ class HouseTest {
         house.glow(steps(0), fresh = true); val next = house(); next.refresh(); next.unglow(); house.refresh(); assertEquals(start.filterKeys { it != ids[0] }, look().filterKeys { it != ids[0] })
     }
 
+    @Test fun `un scénario rend à chaque lampe son état d'avant`() {
+        house.connect(ID, SECRET); rooms(); house.refresh()
+        val ids = listOf("Plafonnier", "Lampe de lecture", "Ruban télé", "Prise sapin", "Vieille ampoule").associateWith { device(it).getString("id") }
+        house.set(ids.getValue("Plafonnier"), JSONObject().put("bright", 70)); house.set(ids.getValue("Lampe de lecture"), JSONObject().put("on", false)); house.refresh()
+        fun look() = ids.keys.associateWith { n -> device(n).let { d -> if (!d.getBoolean("on")) "off" else if (d.getBoolean("coloured")) "${d.getInt("hue")} ${d.getInt("bright")}" else "white ${d.getInt("bright")} ${d.getInt("warmth")}" } }
+        val start = look()
+        val remote = FakeRemote(); val files = FileStore(null); val catalog = Catalog(files); val timers = Timers(files, { time }) {}
+        val actions = TvActions(remote, catalog, files, object : TvActions.Radio { override fun play(station: Station) {}; override fun stop() = false }, sleep = {})
+        val local = LocalCommands(actions, catalog, Guide(files), timers, home = house::command)
+        val scenarios = Scenarios(files, catalog, timers, { time }, actions, local, house, object : Scenarios.Gear { override val tv get() = remote.state; override fun ready() = throw TvException("La TV ne répond pas.") }, sleep = {})
+        fun scenario(actions: String) = Scenario("Fête", JSONArray(actions).map { Actions.check(it) })
+        // The TV is unreachable all along: a scenario of the home alone never asks for it.
+        val party = scenario("""[{"do":"lights","ids":["${ids["Plafonnier"]}","${ids["Lampe de lecture"]}"],"set":{"hue":300,"bright":50}},{"do":"lights","room":"Salon","set":{"mood":"disco"}},{"do":"lights","ids":["${ids["Prise sapin"]}"],"set":{"on":false}},{"do":"order","text":"éteins la vieille ampoule"}]""")
+        assertTrue(scenarios.atHome(party))
+        assertEquals("Plafonnier, Lampe de lecture en rose à 50 %", scenarios.say(party.actions[0]).replace("violet", "rose"))
+        scenarios.start(party); house.refresh()
+        assertTrue(device("Lampe de lecture").getBoolean("coloured")); assertEquals("disco", device("Ruban télé").getString("effect")); assertFalse(device("Prise sapin").getBoolean("on"))
+        // Starting it again by voice keeps the first "before".
+        scenarios.start(party)
+        assertEquals("C'est comme avant « Fête ».", scenarios.undo()); house.refresh()
+        assertEquals(start, look()); assertNull(scenarios.active)
+        // What was not touched stays as the person set it since.
+        scenarios.start(scenario("""[{"do":"lights","ids":["${ids["Prise sapin"]}"],"set":{"on":false}}]"""))
+        house.set(ids.getValue("Plafonnier"), JSONObject().put("bright", 33)); scenarios.undo(); house.refresh()
+        assertEquals(33, device("Plafonnier").getInt("bright")); assertEquals(start["Prise sapin"], look()["Prise sapin"])
+    }
+
     @Test fun `outils de l'IA et tout le chemin`() {
         val app = AppController(store, "test", homeCenters = listOf("http://127.0.0.1:$PORT"))
         fun call(method: String, vararg args: Pair<String, Any>): Any {
@@ -319,6 +346,15 @@ class HouseTest {
         assertTrue((call("ask", "text" to "éteins le plafonnier") as JSONObject).getString("answer").startsWith("Plafonnier"))
         assertFalse(last("Plafonnier").getBoolean("switch_led"))
         assertTrue(call("scenario", "name" to "Cinéma").toString().startsWith("Ambiance cinéma"))
+        assertEquals("Cinéma", (call("state") as JSONObject).getJSONObject("scenario").getString("name"))
+        assertTrue(call("scenarioUndo").toString().startsWith("C'est comme avant « Cinéma »."))
+        assertTrue((call("state") as JSONObject).isNull("scenario"))
+        // The editor's draft: tried without being saved, then given back.
+        val lamp = (call("state") as JSONObject).getJSONObject("home").getJSONArray("devices").map { it }.first { it.getString("name") == "Plafonnier" }.getString("id"); val steps = JSONArray("""[{"do":"lights","ids":["$lamp"],"set":{"bright":60,"warmth":0}},{"do":"order","text":"fais le café"}]""")
+        try { call("scenarioTry", "scenario" to JSONObject().put("name", "").put("actions", steps)); fail() } catch (e: TvException) { assertTrue(e.message!!, "fais le café" in e.message!!) }
+        steps.remove(1); call("scenarioTry", "scenario" to JSONObject().put("name", "").put("actions", steps))
+        assertEquals(600, last("Plafonnier").getInt("bright_value_v2")); assertTrue((call("state") as JSONObject).getJSONObject("scenario").getBoolean("draft"))
+        call("scenarioUndo"); assertFalse(last("Plafonnier").getBoolean("switch_led"))
         call("homeForget")
         assertEquals(0, (call("state") as JSONObject).getJSONObject("home").getJSONArray("devices").length())
     }

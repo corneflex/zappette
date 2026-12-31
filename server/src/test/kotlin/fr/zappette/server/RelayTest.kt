@@ -65,6 +65,16 @@ class RelayTest {
         assertFalse("--resume" in seen.readText())
     }
 
+    @Test fun scenariosAreWrittenWithoutAnyTool() {
+        start(init() + "\n" + """echo '{"type":"result","subtype":"success","is_error":false,"result":"{}","session_id":"s-9"}'""")
+        pair()
+        assertEquals("{}", client.compose("Une soirée film"))
+        assertTrue(seen.readText(), "--tools\n\n" in seen.readText()); assertFalse("--resume" in seen.readText())
+        ask(); assertFalse("s-9" in seen.readText()) // outside the conversation
+        start(init("WebSearch") + "\nsleep 5"); pair()
+        refused("") { client.compose("Une soirée film") }
+    }
+
     @Test fun strangersAndRemovedPhonesAreRefused() {
         start(fine)
         phoneStore.put("mac.host", "127.0.0.1")

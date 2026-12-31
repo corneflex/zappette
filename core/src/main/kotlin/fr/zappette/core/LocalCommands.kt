@@ -17,14 +17,18 @@ class LocalCommands(
     private val pilot: ((org.json.JSONObject) -> String)? = null,
 ) {
 
-    /** In a scenario, an order that fails does not prevent the next ones: a silent bulb does not leave the TV on. */
+    /** Runs saved scenarios. Set by [Scenarios] itself. */
+    internal var scenarios: Scenarios? = null
+
+    private fun scenario(text: String): Scenario? = if (scenarios == null) null else catalog.findScenario(plain(text).replace(LAUNCH, ""))
+
+    /** An order inside a scenario: it cannot start another scenario. */
+    internal fun order(text: String): List<String>? = steps(text, 1)?.map { it() }
+
     fun run(text: String): List<String>? {
-        val steps = steps(text, 0) ?: return null
-        if (steps.size < 2 || catalog.findScenario(plain(text).replace(LAUNCH, "")) == null) return steps.map { it() }
-        val problems = ArrayList<TvException>()
-        val said = steps.map { try { it() } catch (e: TvException) { problems += e; e.message.orEmpty() } }
-        if (problems.size == steps.size) throw problems[0]
-        return said
+        if (text.startsWith(Scenarios.LATER)) return scenarios?.let { listOf(it.later(text)) }
+        scenario(text)?.let { return scenarios!!.start(it) }
+        return steps(text, 0)?.map { it() }
     }
 
     /** Says whether the order would be understood, without running it. */
@@ -33,20 +37,21 @@ class LocalCommands(
     /** Steps of a sentence or scenario, without their due time. */
     private fun parts(text: String): List<String> {
         val t = plain(text)
-        val whole = catalog.findScenario(t.replace(LAUNCH, ""))?.steps?.let(::plain) ?: t
+        val whole = t
         if (home?.invoke(later(whole)?.second ?: whole) != null) return listOf(later(whole)?.second ?: whole)
         return whole.split(SPLIT).filter { it.isNotBlank() }.map { later(it.trim())?.second ?: it.trim() }
     }
 
     /** The sentence is understood in full and mentions the lights at least once. */
-    fun touchesHome(text: String) = parts(text).any { home?.invoke(it) != null } && understands(text)
+    /** [inside] a scenario, another one's name means nothing: one that names itself would never end. */
+    fun touchesHome(text: String, inside: Boolean = false): Boolean = scenario(text)?.takeIf { !inside }?.let { scenarios!!.touchesHome(it) } ?: if (text.startsWith(Scenarios.LATER)) scenarios!!.laterAtHome(text) else parts(text).any { home?.invoke(it) != null } && if (inside) steps(text, 1) != null else understands(text)
 
     /** Nothing in it concerns the TV: it can stay off. */
-    fun homeOnly(text: String) = parts(text).let { p -> p.isNotEmpty() && p.all { home?.invoke(it) != null } }
+    fun homeOnly(text: String, inside: Boolean = false): Boolean = scenario(text)?.takeIf { !inside }?.let { scenarios!!.atHome(it) } ?: if (text.startsWith(Scenarios.LATER)) scenarios!!.laterAtHome(text) else parts(text).let { p -> p.isNotEmpty() && p.all { home?.invoke(it) != null } }
 
     private fun steps(text: String, depth: Int): List<() -> String>? {
-        val scenario = catalog.findScenario(plain(text).replace(LAUNCH, ""))
-        if (scenario != null && depth == 0) return steps(scenario.steps, 1)
+        if (depth == 0) scenario(text)?.let { s -> return listOf({ scenarios!!.start(s).joinToString(" ") }) }
+        if (depth == 0 && scenarios != null && UNDO.matches(plain(text))) return listOf({ scenarios!!.undo() })
 
         // "… dans 30 minutes" or "… à 21h05" at the end of a sentence: everything before it waits for that moment.
         val plain = plain(text)
@@ -208,6 +213,7 @@ class LocalCommands(
 
     internal companion object {
         private val LAUNCH = Regex("^(?:lance|demarre|mets|active)?(?: le scenario)? ")
+        private val UNDO = Regex("(?:annule|arrete|stoppe?|termine|quitte|desactive) (?:le |mon |ce )?scenario(?: .+)?|(?:remets?|reviens|retourne)(?: tout)?(?: a l'etat d'avant| comme (?:avant|c'etait))|fin du scenario")
         private val SPLIT = Regex("\\s*(?:,|;|\\bet puis\\b|\\bpuis\\b|\\bet\\b)\\s*")
         /** "Éteins le garage" must not turn the TV off. */
         private val ALL_OFF = Regex("(?:(?:ma|cette|toute?|tele\\w*|tv|poste|ecran|maintenant|completement) ?)*")

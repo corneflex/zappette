@@ -10,6 +10,9 @@ import org.json.JSONArray
 class Timers(private val store: Store?, private val now: () -> Long, private val alarm: (Long?) -> Unit) {
     data class Timer(val id: Int, val at: Long, val command: String)
 
+    /** Names a scenario's delayed action. */
+    internal var say: (String) -> String = { "Étape d'un scénario" }
+
     @Volatile var all: List<Timer> = try {
         JSONArray(store?.get("timers") ?: "[]").map { Timer(it.getInt("id"), it.getLong("at"), it.getString("command")) }
     } catch (_: Exception) {
@@ -51,7 +54,7 @@ class Timers(private val store: Store?, private val now: () -> Long, private val
         arm()
     }
 
-    fun json() = all.toJson { put("id", it.id).put("at", it.at).put("time", Guide.hour(it.at)).put("command", it.command).put("reminder", reminder(it.command)?.text ?: "") }
+    fun json() = all.toJson { put("id", it.id).put("at", it.at).put("time", Guide.hour(it.at)).put("command", it.command).put("label", if (it.command.startsWith(Scenarios.LATER)) say(it.command) else "").put("reminder", reminder(it.command)?.text ?: "") }
 
     /** A reminder does not act on the TV: it notifies the person, and offers the channel. */
     class Reminder(val channel: Int, val text: String)

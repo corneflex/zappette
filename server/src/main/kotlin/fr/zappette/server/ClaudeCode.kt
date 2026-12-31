@@ -1,6 +1,7 @@
 package fr.zappette.server
 
 import fr.zappette.core.TV_RULES
+import fr.zappette.core.Composer
 import fr.zappette.core.Ui
 import fr.zappette.core.brief
 import fr.zappette.core.TvException
@@ -28,12 +29,17 @@ class ClaudeCode(private val command: String, private val folder: File, private 
     private val watchdog = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "claude-delai").apply { isDaemon = true } }
 
     /** [session] continues a conversation. [onAction] receives a sentence at each search or TV gesture. */
-    fun ask(question: String, session: String?, open: File? = null, photo: ByteArray? = null, onAction: (String) -> Unit): Answer {
+    fun ask(question: String, session: String?, open: File? = null, photo: ByteArray? = null, onAction: (String) -> Unit): Answer = launch(question, session, open, photo, false, onAction)
+
+    /** Claude only writes: no tool at all, neither the web, the TV nor the home. */
+    fun compose(question: String): String = launch(question, null, null, null, true) {}.text
+
+    private fun launch(question: String, session: String?, open: File?, photo: ByteArray?, bare: Boolean, onAction: (String) -> Unit): Answer {
         folder.mkdirs()
         // Through a file: launched by the system, Java may damage the accents of an argument.
-        val role = File(folder, "consigne.txt").apply { writeText(SYSTEM + (open?.let(::opened) ?: CLOSED)) }
+        val role = File(folder, if (bare) "consigne-scenario.txt" else "consigne.txt").apply { writeText(if (bare) Composer.ROLE else SYSTEM + (open?.let(::opened) ?: CLOSED)) }
         val process = try {
-            ProcessBuilder(arguments(session, role, open, photo != null)).directory(open ?: folder).redirectError(File(folder, "erreurs.log")).apply {
+            ProcessBuilder(if (bare) bareArguments(role) else arguments(session, role, open, photo != null)).directory(open ?: folder).redirectError(File(folder, "erreurs.log")).apply {
                 // A key lying around in the environment would charge by usage instead of going through the subscription.
                 environment().keys.removeAll(setOf("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))
                 environment().putAll(ENVIRONMENT)
@@ -51,7 +57,7 @@ class ClaudeCode(private val command: String, private val folder: File, private 
             } catch (_: java.io.IOException) {
                 // Claude Code stopped before reading: its output will say why.
             }
-            val result = read(process, open != null, onAction)
+            val result = read(process, open != null, bare, onAction)
             if (late.get()) throw TvException("Claude Code n'a pas fini à temps. Découpe ta demande.")
             return answer(result)
         } finally {
@@ -69,6 +75,11 @@ class ClaudeCode(private val command: String, private val folder: File, private 
             .put("parent_tool_use_id", JSONObject.NULL).toString() + "\n"
     }
 
+    private fun bareArguments(role: File): List<String> = listOf(
+        command, "-p", "--output-format", "stream-json", "--verbose", "--setting-sources", "", "--tools", "",
+        "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}", "--permission-mode", "dontAsk", "--max-turns", "2", "--system-prompt-file", role.path,
+    )
+
     private fun arguments(session: String?, role: File, open: File?, photo: Boolean): List<String> = listOf(
         command, "-p", "--output-format", "stream-json", "--verbose",
         "--setting-sources", "", // no settings, hooks, extensions, or permissions granted elsewhere
@@ -83,7 +94,7 @@ class ClaudeCode(private val command: String, private val folder: File, private 
         if (open == null) listOf("--disallowedTools", "Read(//**)") else listOf("--settings", Access.settings(open))
     ) + (if (photo) listOf("--input-format", "stream-json") else emptyList()) + if (session != null) listOf("--resume", session) else emptyList()
 
-    private fun read(process: Process, open: Boolean, onAction: (String) -> Unit): JSONObject? {
+    private fun read(process: Process, open: Boolean, bare: Boolean, onAction: (String) -> Unit): JSONObject? {
         val calls = HashMap<String, String>()
         var result: JSONObject? = null
         process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
@@ -91,7 +102,7 @@ class ClaudeCode(private val command: String, private val folder: File, private 
                 val event = try { JSONObject(line) } catch (_: JSONException) { continue }
                 when (event.optString("type")) {
                     "system" -> if (event.optString("subtype") == "init") {
-                        checkTools(event.optJSONArray("tools") ?: JSONArray(), open)
+                        checkTools(event.optJSONArray("tools") ?: JSONArray(), open, bare)
                         if (open) checkVersion(event.optString("claude_code_version"))
                     }
                     "assistant" -> blocks(event).filter { it.optString("type") == "tool_use" }.forEach { call ->
@@ -111,8 +122,8 @@ class ClaudeCode(private val command: String, private val folder: File, private 
     }
 
     /** Last barrier: if a version of Claude Code offered anything other than expected, we stop before the first action. */
-    private fun checkTools(tools: JSONArray, open: Boolean) {
-        val extra = (0 until tools.length()).map { tools.getString(it) }.filter { it !in WEB && it !in HARMLESS && !it.startsWith(TV) && !(open && it in LOCAL) }
+    private fun checkTools(tools: JSONArray, open: Boolean, bare: Boolean) {
+        val extra = (0 until tools.length()).map { tools.getString(it) }.filter { bare && it !in HARMLESS || it !in WEB && it !in HARMLESS && !it.startsWith(TV) && !(open && it in LOCAL) }
         if (extra.isNotEmpty()) throw TvException("Demande bloquée par sécurité : Claude Code avait accès à ${extra.joinToString()}. Mets Zappette à jour.")
     }
 

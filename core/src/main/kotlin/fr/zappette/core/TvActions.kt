@@ -257,6 +257,18 @@ class TvActions(
         if (app in Oqee.PACKAGES && tunerPackage == null) tunerPackage = app
     }
 
+    /** Is live television on screen, as far as we can tell? */
+    fun onLiveTv(pkg: String) = pkg.isNotEmpty() && (isTuner(pkg) || pkg in Oqee.PACKAGES)
+
+    /** Turns the TV on and waits until it listens. */
+    fun wake(): String {
+        if (remote.state.on) return "La TV est déjà allumée."
+        power(true)
+        if (!waitUntil(10_000) { remote.state.on }) throw TvException("La TV ne s'est pas allumée. Réessaie dans un instant.")
+        sleep(WAKING)
+        return "TV allumée."
+    }
+
     private fun isTuner(pkg: String): Boolean = tunerPackage?.let { it == pkg } ?: (pkg in KNOWN_TUNERS)
 
     /** Leaves the current app for live TV, on the last known channel if there is one. */
@@ -316,11 +328,7 @@ class TvActions(
     fun launchZappette(page: String = "ici"): String {
         require(page == "ici" || page in Handover.PAGES)
         if (page == "ici" && remote.state.app == Handover.PACKAGE && remote.state.on) return "Zappette est déjà à l'écran de la TV."
-        if (!remote.state.on) {
-            power(true)
-            if (!waitUntil(10_000) { remote.state.on }) throw TvException("La TV ne s'est pas allumée. Réessaie dans un instant.")
-            sleep(WAKING)
-        }
+        if (!remote.state.on) wake()
         remote.open(Handover.link(page))
         if (remote.state.app.isNotEmpty() && !waitUntil(8000) { remote.state.app == Handover.PACKAGE }) {
             throw TvException("Zappette ne s'est pas ouverte sur la TV. L'appli « Zappette » y est-elle installée ?")

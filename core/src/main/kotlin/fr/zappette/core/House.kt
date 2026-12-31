@@ -605,13 +605,13 @@ class House(
     }
 
     /** Applies to several lights at the same time. Only complains about those that did not follow. */
-    private fun all(list: List<Device>, a: JSONObject): String {
+    private fun all(list: List<Device>, a: JSONObject, group: Boolean = list.size > 1): String {
         release(list)
         val failed = java.util.Collections.synchronizedList(ArrayList<String>())
         // A plain bulb in a dimmed or coloured room simply turns on.
         each(list) { d ->
             val fit = JSONObject(a.toString())
-            if (list.size > 1) {
+            if (group) {
                 if (d.colour == null) { fit.remove("hue"); fit.remove("saturation") }
                 if (d.warmth == null) fit.remove("warmth")
                 if (d.bright == null) fit.remove("bright")
@@ -721,6 +721,83 @@ class House(
         "cinema" -> cinema(!filmOn, room)
         "on", "off" -> setRoom(room, JSONObject().put("on", act == "on")).let { (if (act == "on") "Lumières allumées." else "Lumières éteintes.") + it }
         else -> setRoom(room, JSONObject().put("mood", act)).let { "Ambiance réglée.$it" }
+    }
+
+    // ---- Scenarios: act on chosen devices, and give each its previous state back
+
+    /** Devices a scenario's action designates: "ids", "room" or, empty, all the lights. */
+    fun reach(a: JSONObject): List<String> = aimed(a).map { it.id }
+    private fun aimed(a: JSONObject): List<Device> = a.optJSONArray("ids")?.strings()?.let { ids -> devices.filter { it.id in ids } }
+        ?: normalize(a.optString("room")).let { room -> devices.filter { isLight(it) && (room.isEmpty() || normalize(label(it).room) == room) } }
+
+    fun names(ids: List<String>): String = ids.mapNotNull { id -> devices.firstOrNull { it.id == id }?.let { label(it).name } }
+        .let { n -> if (n.isEmpty()) "un appareil absent" else if (n.size <= 3) n.joinToString() else n.take(2).joinToString() + " et ${n.size - 2} autres" }
+
+    /** What Claude needs to know to choose devices. */
+    fun offer(): JSONArray = devices.toJson { d ->
+        val l = label(d)
+        put("id", d.id).put("name", l.name).put("room", l.room).put("kind", if (d.category in LIGHTS) "light" else if (d.wall) "wall switch" else "plug").put("counts_as_light", isLight(d))
+        if (l.feeds.isNotEmpty()) put("powers", JSONArray(fed(d).map { label(it).name }))
+        put("can", JSONArray(listOfNotNull("on/off", "bright".takeIf { d.bright != null }, "warmth".takeIf { d.warmth != null }, "color".takeIf { d.colour != null })))
+    }
+
+    /** A device by its identifier or its exact name. */
+    fun identify(text: String): String? = (devices.firstOrNull { it.id == text } ?: devices.filter { normalize(label(it).name) == normalize(text) }.singleOrNull())?.id
+    /** A room as the person wrote it, if it holds lights. */
+    fun room(name: String): String? = devices.filter(::isLight).map { label(it).room }.firstOrNull { it.isNotEmpty() && normalize(it) == normalize(name) }
+
+    /** Applies "set" to the devices of [a]. Each takes what it can. */
+    fun act(a: JSONObject): String {
+        needed()
+        val list = aimed(a).ifEmpty { throw TvException(if (a.has("room")) "Il n'y a plus de lumière dans « ${a.getString("room")} »." else "Ces appareils ne sont plus dans la maison.") }
+        val set = JSONObject(a.getJSONObject("set").toString())
+        if (set.has("warmth")) set.put("white", true)
+        stopFilm()
+        return (if (a.has("ids")) names(list.map { it.id }) else a.optString("room").ifEmpty { "Lumières" }) + " : c'est fait." + all(list, set, group = true)
+    }
+
+    /** The state of these devices and of the switches that power them, read again just before. A silent device is left out: nothing is known of it. */
+    @Synchronized
+    fun capture(ids: List<String>): List<JSONObject> {
+        unglow(ids.toSet())
+        refresh()
+        val asked = devices.filter { it.id in ids }
+        val list = (asked + asked.mapNotNull(::feeder) + asked.flatMap(::fed)).distinct().filter { d -> states[d.id]?.let { it.via.isNotEmpty() || feeder(d)?.let(::off) == true } == true }
+        return snapshot(list).map { it }.onEach { l -> l.put("effect", effects[l.getString("id")].orEmpty()).put("power", l.getString("id") !in ids) }
+    }
+
+    /** Gives [saved] back, and returns what could not be. A device already as it was receives nothing. */
+    @Synchronized
+    fun giveBack(saved: List<JSONObject>): List<String> {
+        stopFilm()
+        val pairs = saved.mapNotNull { l -> devices.firstOrNull { it.id == l.getString("id") }?.let { it to l } }
+        release(pairs.map { it.first })
+        refresh()
+        val lost = java.util.Collections.synchronizedList(ArrayList<String>())
+        fun back(list: List<Pair<Device, JSONObject>>) = each(list) { (d, l) ->
+            try {
+                val s = states[d.id]; val effect = l.optString("effect"); val on = l.getBoolean("on")
+                if (s != null && !on && !s.on || s != null && s.via.isNotEmpty() && on && alike(d, s, l) && effects[d.id].orEmpty() == effect) return@each
+                if (!on) { stopEffect(d); if (d.category in LIGHTS && s?.via?.isNotEmpty() == true) hush(d, l) else apply(d, JSONObject().put("on", false)) }
+                else if (effect in EFFECTS) apply(d, JSONObject().put("effect", effect))
+                else { restore(d, l); if (effect.isNotEmpty()) lost += "les couleurs composées de ${label(d).name}" }
+            } catch (_: TvException) { lost += label(d).name }
+        }
+        // Power first for what was on, last for what was off: without power, a bulb would not hear its own setting.
+        val (feeders, lamps) = pairs.partition { fed(it.first).isNotEmpty() }
+        val dark = feeders.filter { !it.second.getBoolean("on") }.flatMap { f -> fed(f.first).map { it.id } }.toSet()
+        back(feeders.filter { it.second.getBoolean("on") })
+        back(lamps.filter { it.first.id !in dark })
+        back(feeders.filter { !it.second.getBoolean("on") })
+        changed()
+        return lost
+    }
+
+    private fun alike(d: Device, s: State, l: JSONObject): Boolean {
+        if (s.on != l.getBoolean("on") || s.coloured != l.getBoolean("coloured")) return false
+        if ((d.bright != null || s.coloured) && Math.abs(s.bright - l.getInt("bright")) > 1) return false
+        if (s.coloured) return Math.abs(s.hue - l.getInt("hue")) <= 1 && Math.abs(s.saturation - l.getInt("saturation")) <= 1
+        return d.warmth == null || Math.abs(s.warmth - l.getInt("warmth")) <= 1
     }
 
     // ---- Lights matched to a slideshow's images, then put back as before

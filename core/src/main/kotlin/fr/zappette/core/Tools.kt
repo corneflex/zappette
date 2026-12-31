@@ -145,11 +145,12 @@ class Tools(
         ) { a -> (if (a.optString("search").isNotBlank()) coming(a.getString("search")) else programmes(a.optString("when").ifBlank { "now" }.lowercase(), a.optString("channel"))).toString() },
         Tool(
             "tv_scenario", "Lancer un scénario",
-            "Lance un scénario enregistré par la personne (une suite d'ordres). tv_status donne leur liste.",
-            schema("name" to string("Nom du scénario"), required = listOf("name")),
+            "Lance un scénario enregistré par la personne. tv_status donne leur liste. undo remet tout comme avant le scénario actif, sans name.",
+            schema("name" to string("Nom du scénario"), "undo" to JSONObject().put("type", "boolean").put("description", "Remettre comme avant")),
         ) { a ->
+            if (a.optBoolean("undo")) return@Tool local.run("annule le scénario")?.joinToString(" ") ?: throw TvException("Aucun scénario n'est actif.")
             val scenario = catalog.findScenario(a.text("name")) ?: throw TvException("Scénario inconnu. Scénarios : ${catalog.scenarios.joinToString { it.name }}.")
-            local.run(scenario.name)?.joinToString(" ") ?: throw TvException("Le scénario « ${scenario.name} » contient un ordre incompris : ${scenario.steps}")
+            local.run(scenario.name)?.joinToString(" ") ?: throw TvException("Le scénario « ${scenario.name} » ne peut pas être lancé ici.")
         },
         Tool(
             "tv_timer", "Programmer un ordre",
@@ -218,7 +219,7 @@ class Tools(
             .put("channels", catalog.channels.toJson { put("number", it.number).put("name", it.name) })
             .put("apps", JSONArray(catalog.apps.map { it.name }))
             .put("radios", JSONArray(catalog.stations.map { it.name }))
-            .put("scenarios", catalog.scenariosJson())
+            .put("scenarios", local.scenarios?.let { s -> JSONArray(catalog.scenarios.map { JSONObject().put("name", it.name).put("does", s.summary(it)).put("active", it.name == s.active) }) } ?: JSONArray())
             .put("timers", timers.json())
     }
 

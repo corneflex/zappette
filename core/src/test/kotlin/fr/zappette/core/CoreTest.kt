@@ -12,7 +12,7 @@ import org.junit.Test
 import java.net.InetSocketAddress
 
 /** In-memory TV: notes the keys received and reacts to the volume, like a real one. */
-private class FakeRemote(app: String = "com.tcl.tv") : TvRemote {
+internal class FakeRemote(app: String = "com.tcl.tv") : TvRemote {
     override var state = TvState(Link.CONNECTED, on = true, app = app, volume = 10, volumeMax = 50)
     val sent = ArrayList<String>()
     var installed = true
@@ -59,6 +59,9 @@ class CoreTest {
     private val alarms = ArrayList<Long?>()
     private val timers = Timers(store, { time }, { alarms += it })
     private val local = LocalCommands(actions, catalog, guide, timers)
+    /** Registers itself in [local], which then knows the scenarios by name. */
+    private fun scenariosOf(l: LocalCommands) = Scenarios(FileStore(null), catalog, timers, { time }, actions, l, null, object : Scenarios.Gear { override val tv get() = remote.state; override fun ready() {} }, sleep = {})
+    private val runner = scenariosOf(local)
     private val tools = Tools(actions, catalog, guide, timers, local, { remote.state }, {})
     private val mcp = Mcp(tools, "test")
 
@@ -585,7 +588,8 @@ class CoreTest {
         assertTrue(local.run("Matin")!!.single().startsWith("Bonjour"))
         assertEquals(listOf("POWER", "zappette://tv/matin"), remote.sent); assertTrue(remote.state.on)
         // Lights that do not answer do not prevent the TV from turning off.
-        val home = LocalCommands(actions, catalog, guide, timers, home = { t -> if ("lumieres" in t && "," !in t) ({ throw TvException("Salon ne répond pas.") }) else null })
+        val home = LocalCommands(actions, catalog, guide, timers, home = { t -> if ("lumieres" in t && "," !in t) ({ throw TvException("Salon ne répond pas.") }) else null }).also(::scenariosOf)
+        catalog.saveScenarios(JSONArray("""[{"name":"Bonne nuit","actions":[{"do":"order","text":"éteins toutes les lumières"},{"do":"power","on":false}]}]"""))
         assertEquals(listOf("Salon ne répond pas.", "TV éteinte."), home.run("bonne nuit"))
         assertFalse(remote.state.on)
     }
@@ -594,7 +598,7 @@ class CoreTest {
         fun names(steps: String): List<String> {
             val s = FileStore(null); s.put("scenarios", """[{"name":"Foot","steps":"mets TF1"},{"name":"Bonne nuit","steps":"$steps"}]""")
             val c = Catalog(s); c.saveScenarios(JSONArray(c.scenariosJson().toString()))
-            assertEquals("éteins toutes les lumières, éteins la TV", c.findScenario("bonne nuit")!!.steps)
+            assertEquals(listOf("Éteindre toutes les lumières", "Éteindre la TV"), c.findScenario("bonne nuit")!!.actions.map { Actions.say(it) })
             c.saveScenarios(JSONArray("""[{"name":"Foot","steps":"mets TF1"}]"""))
             assertEquals(1, Catalog(s).scenarios.size) // deleted, they do not come back
             s.put("scenarios.scenes", null); s.put("scenarios", """[{"name":"Foot","steps":"mets TF1"},{"name":"Bonne nuit","steps":"$steps"}]""")
