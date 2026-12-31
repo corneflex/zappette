@@ -1528,12 +1528,24 @@ async function filmSheet(brief) {
   try { film = await call('film', { kind: brief.kind, id: brief.id }); } catch (e) { if (turn === filmOpen) toast(e.message, true); return; }
   if (turn === filmOpen && sheetName === name) drawFilm(film, film, cover);
 }
-/** Starts a title on the TV in app [o]. Without the TV's consent, only the app opens. */
+/** Starts a title on the TV in app [o]. It needs the TV's consent: it is asked for here, then the title starts. */
 async function watchOn(f, o, b) {
   if (!state.screen) {
     const app = state.apps.find(a => (CATALOGUES[a.pkg] || '') === (state.cinema.services.find(s => s.name === o.name) || {}).key);
-    if (app) await launch(app);
-    return toast((app ? o.name + ' s’ouvre. ' : '') + 'Pour lancer le titre directement, active « Lire la chaîne affichée sur la TV » dans Réglages > Changement de chaîne.', true);
+    sheetNext = 'consent';
+    return sheet(h('h2', {}, 'Lancer « ' + f.title + ' » directement'), h('p', {}, `${o.name} ne laisse pas un téléphone choisir le film. Zappette peut le faire sur la TV elle-même, si tu l’autorises une fois.`),
+      h('p', { class: 'hint' }, 'Un message s’affiche sur la TV : coche « Toujours autoriser », puis appuie sur OK avec sa télécommande.'),
+      h('button', { class: 'wide main', onclick: async e => {
+        const ask = e.currentTarget;
+        ask.disabled = true; ask.textContent = 'Regarde la TV…';
+        const { ok } = await act('screen', { on: true }, true);
+        ask.disabled = false; ask.textContent = 'Autoriser et lancer';
+        if (!ok) return;
+        if (ask.isConnected) sheetBack();
+        state.screen = true;
+        watchOn(f, o, b);
+      } }, 'Autoriser et lancer'),
+      app && h('button', { class: 'wide', onclick: () => { sheetBack(); launch(app); } }, 'Ouvrir seulement ' + o.name));
   }
   b.disabled = true;
   b.textContent = 'La TV cherche le titre…';

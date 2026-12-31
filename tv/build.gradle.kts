@@ -13,8 +13,8 @@ android {
         applicationId = "fr.zappette.tv"
         minSdk = 26
         targetSdk = 33
-        versionCode = 22
-        versionName = "1.16"
+        versionCode = 23
+        versionName = "1.17"
     }
 
     sourceSets["main"].java.srcDir("../commun")

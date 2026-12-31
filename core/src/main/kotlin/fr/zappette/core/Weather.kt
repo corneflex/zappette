@@ -44,7 +44,8 @@ class Weather(private val api: String, private val search: String) {
             val hours = h.getJSONArray("time")
             val first = (0 until hours.length()).firstOrNull { hours.getString(it).take(13) >= time.take(13) } ?: 0
             val list = JSONArray()
-            for (i in first until minOf(first + 25, hours.length())) list.put(
+            // From now to the end of the week: choosing a day shows its own hours.
+            for (i in first until minOf(first + 7 * 24, hours.length())) list.put(
                 JSONObject().put("time", hours.getString(i)).put("temp", number(h, "temperature_2m", i)).put("code", number(h, "weather_code", i))
                     .put("rain", number(h, "precipitation_probability", i)).put("day", number(h, "is_day", i) == 1),
             )

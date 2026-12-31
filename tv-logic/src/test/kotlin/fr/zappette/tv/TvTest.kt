@@ -63,6 +63,17 @@ class TvTest {
         Album().check("https://photos.app.goo.gl/AbCd")
     }
 
+    @Test fun weatherKeepsTheHoursOfEveryDay() {
+        val days = (0..7).map { "2027-01-0${it + 1}" }; val hours = days.flatMap { d -> (0..23).map { "%sT%02d:00".format(d, it) } }
+        fun list(n: Int) = JSONArray(List(n) { it })
+        val h = JSONObject().put("time", JSONArray(hours)); for (k in listOf("temperature_2m", "weather_code", "precipitation_probability", "is_day")) h.put(k, list(hours.size))
+        val d = JSONObject().put("time", JSONArray(days)).put("sunrise", JSONArray(days)).put("sunset", JSONArray(days)); for (k in listOf("temperature_2m_max", "temperature_2m_min", "weather_code", "precipitation_probability_max")) d.put(k, list(8))
+        val w = Weather.parse(JSONObject().put("current", JSONObject().put("time", "2027-01-01T21:15").put("temperature_2m", 3)).put("hourly", h).put("daily", d))
+        val got = w.getJSONArray("hours").let { l -> (0 until l.length()).map { l.getJSONObject(it).getString("time") } }
+        assertEquals("2027-01-01T21:00", got.first())
+        for (i in 1 until w.getJSONArray("days").length()) assertEquals(24, got.count { it.startsWith(w.getJSONArray("days").getJSONObject(i).getString("date")) })
+    }
+
     @Test fun weatherStartsAtTheCurrentHourAndToleratesGaps() {
         val w = Weather.parse(JSONObject("""{"current":{"time":"2026-12-30T10:45","temperature_2m":-0.4,"weather_code":3},"hourly":{"time":["2026-12-30T09:00","2026-12-30T10:00","2026-12-30T11:00"],"temperature_2m":[1,2,null],"weather_code":[1,2,3]},"daily":{"time":["2026-12-30"],"weather_code":[61],"temperature_2m_max":[5.6],"temperature_2m_min":[-1.2],"sunrise":["2026-12-30T08:44"],"sunset":["2026-12-30T17:01"]}}"""))
         assertEquals("2026-12-30T10:00", w.getJSONArray("hours").getJSONObject(0).getString("time"))

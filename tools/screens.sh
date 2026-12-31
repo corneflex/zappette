@@ -34,6 +34,7 @@ check tempo
 check size
 check player_zoom
 check sync
+check film_weather
 check claude "$PWD" "$CHECKS_DIR/phone_state.json" "$CHECKS_DIR/tv_state.json"
 check scenarios "$CHECKS_DIR/fake_tv.log"
 # Timed on the real clock: needs an idle machine.

@@ -655,10 +655,18 @@ const roomWeather = {
   solo: () => !!(roomData.weather && roomData.weather.data),
   head() {
     const w = roomData.weather && roomData.weather.data;
+    // Another day than today: its highest temperature, its sky and its own hours. An older Zappette on the TV only sends the next 24 hours.
+    const at = Math.min(6, roomDay), d = w && at > 0 && w.days[at];
+    if (d) {
+      const own = w.hours.filter(x => x.time.startsWith(d.date)), city = h('button', { class: 'cityName', disabled: tvLive(), 'aria-label': 'Changer de ville : ' + w.city, onclick: () => accountSheet('ville') }, w.city);
+      const line = own.length > 20 && h('div', { class: 'rmHours' }, ...own.map(x => h('div', {}, h('small', {}, +x.time.slice(11, 13) + ' h'), quickSky(x.code, x.day), h('b', {}, x.temp + '°'), h('small', {}, x.rain >= 20 ? x.rain + ' %' : ''))));
+      if (line) requestAnimationFrame(() => { line.scrollLeft = 7 * 56; }); // starts in the morning, the night is just to the left
+      return [h('div', { class: 'rmSky' }, h('b', {}, d.max + '°'), h('div', {}, h('h1', {}, quickWords(d.code)), h('p', {}, city, `, ${dayLong(at).toLowerCase()}, de\u00a0${d.min}° à\u00a0${d.max}°` + (d.rain >= 20 ? `, pluie ${d.rain} %` : ''))), quickSky(d.code, true)), line];
+    }
     return w ? [h('div', { class: 'rmSky' }, h('b', {}, w.temp + '°'), h('div', {}, h('h1', {}, quickWords(w.code)), h('p', {}, h('button', { class: 'cityName', disabled: tvLive(), 'aria-label': 'Changer de ville : ' + w.city, onclick: () => accountSheet('ville') }, w.city), ', ressenti ' + w.feels + '°')), quickSky(w.code, w.day)),
       h('div', { class: 'rmHours' }, ...w.hours.slice(0, 24).map((x, i) => h('div', {}, h('small', {}, i ? +x.time.slice(11, 13) + ' h' : 'Là'), quickSky(x.code, x.day), h('b', {}, x.temp + '°'), h('small', {}, x.rain >= 20 ? x.rain + ' %' : ''))))] : [roomTitle('Météo', '')];
   },
-  headKey: () => roomData.weather && roomData.weather.data,
+  headKey: () => [roomDay, roomData.weather && roomData.weather.data],
   key: () => [roomData.weather, roomDay],
   body() {
     const trouble = roomTrouble(roomData.weather, roomWait('line', 7));

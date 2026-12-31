@@ -11,7 +11,6 @@ const copyOf = o => JSON.parse(JSON.stringify(o));
 
 // ---- Starting, and going back
 
-const scenarioOn = s => !!state.scenario && !state.scenario.draft && state.scenario.name === s.name;
 /** A tap starts; on the active scenario, it gives everything back as it was, even while its steps are still running. */
 const tapScenario = s => (scenarioOn(s) ? act('scenarioUndo') : act('scenario', { name: s.name }));
 

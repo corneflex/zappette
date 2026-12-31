@@ -134,6 +134,8 @@ function drawQuick() {
   quickBar(); drawRoom();
 }
 const SCENES = ['Matin', 'Bonne nuit']; // another one joins them while it is active, to go back with a tap
+/** Is this scenario the active one? Here and not in scenarios.js: the first state may arrive before that file. */
+const scenarioOn = s => !!state.scenario && !state.scenario.draft && state.scenario.name === s.name;
 const sceneButton = s => h('button', { style: `--c:var(--${s.color || 'jaune'})`, 'aria-pressed': String(scenarioOn(s)), 'aria-label': s.name + (scenarioOn(s) ? ', actif : revenir comme avant' : ''), onclick: async e => { pop(e.currentTarget); await tapScenario(s); readTv(); } }, icon(scenarioOn(s) ? 'backtv' : s.icon || 'go'), h('span', {}, s.name));
 function quickBar() {
   const bar = $('qkBar'); if (!bar || !tvNow) return;
