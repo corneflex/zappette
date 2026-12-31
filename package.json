@@ -1,0 +1,7 @@
+{
+  "name": "zappette",
+  "private": true,
+  "description": "Browser checks of Zappette's screens",
+  "scripts": { "screens": "bash tools/screens.sh" },
+  "devDependencies": { "playwright": "^1.56.0" }
+}

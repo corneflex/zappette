@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Réglages de Zappette TV</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;margin:0}
+body{background:#101437;color:#fff3df;font:17px/1.45 system-ui,sans-serif;padding:24px 18px 60px;max-width:600px;margin:auto}
+h1{font-size:28px;line-height:1.15;margin-bottom:6px}h2{font-size:20px;margin-bottom:4px}
+p{color:#c6cbf5;margin-bottom:10px}section{background:#1a2050;border-radius:20px;padding:18px;margin-top:16px}
+input,textarea{width:100%;font:inherit;color:inherit;background:#0a0d2b;border:2px solid #39439a;border-radius:12px;padding:12px;margin:4px 0 10px}
+input:focus,textarea:focus{outline:0;border-color:#ffd23f}
+button,a.b{display:inline-block;font:600 17px system-ui;border:0;border-radius:99px;padding:12px 20px;background:#ffd23f;color:#141735;text-decoration:none}
+button:disabled{opacity:.5}ol{padding-left:22px;color:#c6cbf5;margin-bottom:10px}code{background:#0a0d2b;padding:2px 6px;border-radius:6px;color:#fff3df;word-break:break-all}
+.ok{color:#2fd6a3;font-weight:600}.say{margin:10px 0 0;font-weight:600;color:#ffd23f}.say:empty{display:none}.say.bad{color:#ff9b8c}a{color:#46b9ff}details{margin-top:8px}summary{color:#46b9ff;margin-bottom:8px}
+</style></head><body>
+<h1>Réglages de Zappette TV</h1><p>Garde les réglages ouverts sur la TV pendant que tu remplis cette page.</p>
+<section data-w="city"><h2>Météo</h2><p>Ville affichée : <b id="city"></b></p><input name="value" placeholder="Lyon" aria-label="Ville"><button>Enregistrer</button><p class="say"></p></section>
+<section data-w="calendars"><h2>Agenda <span class="ok" id="calendars"></span></h2>
+<ol><li>Sur un ordinateur, ouvre Google Agenda, puis Paramètres.</li><li>Choisis ton agenda à gauche, puis « Intégrer l'agenda ».</li><li>Copie « Adresse secrète au format iCal ».</li></ol>
+<textarea name="value" rows="3" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" aria-label="Adresses des agendas"></textarea><p>Une adresse par ligne, six au plus. Elles remplacent celles déjà enregistrées.</p><button>Relier</button><p class="say"></p></section>
+<section data-w="album"><h2>Album Google Photos <span class="ok" id="album"></span></h2>
+<p>Dans Google Photos, ouvre l'album, puis Partager > Créer un lien. Toute personne qui a ce lien peut voir l'album.</p><input name="value" placeholder="https://photos.app.goo.gl/…" aria-label="Lien de l'album"><button>Relier</button><p class="say"></p></section>
+<section><h2>Spotify <span class="ok" id="spotify"></span></h2><p>Il faut un compte Premium. À faire une seule fois.</p>
+<ol><li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a> et crée une appli.</li><li>Dans « Redirect URIs », mets exactement <code id="redirect"></code> et coche « Web API ».</li><li>Copie son « Client ID » ici.</li></ol>
+<div data-w="spotifyStart"><input name="value" id="client" placeholder="Client ID" aria-label="Client ID" autocomplete="off"><button>Se connecter à Spotify</button><p class="say"></p></div>
+<div data-w="spotifyFinish" style="margin-top:16px"><p>Après ton accord, le navigateur affiche une page qui ne s'ouvre pas : c'est normal. Copie son adresse entière et colle-la ici.</p><input name="value" placeholder="http://127.0.0.1:8899/zappette?code=…" aria-label="Adresse de la page" autocomplete="off"><button>Terminer</button><p class="say"></p></div></section>
+<section data-w="films"><h2>Films et séries <span class="ok" id="films"></span></h2><p>Le plus simple : « Envoyer » depuis Zappette 2.7 sur ton téléphone. Sinon, colle ta clé TMDB (themoviedb.org, Paramètres, API). Cette page n'est pas chiffrée : ne le fais que sur ton propre Wi-Fi.</p><input name="value" type="password" placeholder="Clé d'API" aria-label="Clé TMDB" autocomplete="off"><button>Relier</button><p class="say"></p></section>
+<section data-w="video"><h2>YouTube</h2><p>Colle l'adresse d'une playlist, d'une chaîne ou d'une vidéo. Une playlist doit être publique ou « Non répertoriée ».</p><input name="value" placeholder="https://www.youtube.com/playlist?list=…" aria-label="Adresse YouTube"><button>Ajouter à la TV</button><p class="say"></p></section>
+<section data-w="house"><h2>Maison <span class="ok" id="house"></span></h2><p>Le plus simple : dans Zappette 2.7 sur ton téléphone, va dans Réglages > Zappette sur la TV et touche « Envoyer ». Tes lumières, tes chaînes et tes films arrivent ici.</p>
+<details><summary>Relier sans le téléphone</summary><p>Avec les codes de ton projet platform.tuya.com. Cette page n'est pas chiffrée : ne le fais que sur ton propre Wi-Fi.</p><input name="id" placeholder="Access ID" aria-label="Access ID" autocomplete="off"><input name="secret" type="password" placeholder="Access Secret" aria-label="Access Secret" autocomplete="off"><button>Relier</button></details><p class="say"></p></section>
+<section data-w="channel"><h2>Ajouter une chaîne de Free</h2><input name="value" placeholder="Nom ou numéro" aria-label="Chaîne"><button>Ajouter</button><p class="say"></p></section>
+<script>
+const $=s=>document.querySelector(s);
+function show(s){$('#city').textContent=s.city;$('#calendars').textContent=s.calendars?'relié':'';$('#album').textContent=s.album?'relié':'';$('#spotify').textContent=s.spotify?'relié':'';$('#films').textContent=s.films?'relié':'';$('#house').textContent=s.house?'reliée':'';$('#redirect').textContent=s.redirect;if(!$('#client').value)$('#client').value=s.spotifyClient}
+show({{STATE}});
+document.querySelectorAll('[data-w]').forEach(box=>{const button=box.querySelector('button'),say=box.querySelector('.say');button.onclick=async()=>{
+ const body={what:box.dataset.w};box.querySelectorAll('[name]').forEach(i=>body[i.name]=i.value);button.disabled=true;say.className='say';say.textContent='Un instant…';
+ // Ouvert dès le toucher : plus tard, le navigateur bloquerait la fenêtre.
+ const tab=body.what==='spotifyStart'?window.open('','_blank'):null;
+ try{const r=await(await fetch(location.pathname,{method:'POST',body:JSON.stringify(body)})).json();if(!r.ok)throw Error(r.text);
+  if(r.url){if(tab)tab.location=r.url;else location=r.url;say.textContent="Donne ton accord dans l'onglet qui vient de s'ouvrir, puis reviens ici."}else{say.textContent=r.text;show(r.state);box.querySelectorAll('[name]').forEach(i=>{if(i.id!=='client')i.value=''})}
+ }catch(e){if(tab)tab.close();say.className='say bad';say.textContent=/fetch|JSON/i.test(e.message)?'La TV ne répond plus. Rouvre ses réglages et scanne de nouveau le code.':e.message}
+ button.disabled=false}});
+</script></body></html>

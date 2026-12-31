@@ -1,0 +1,683 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:zappette:a2ui:v1",
+ "protocolVersion": "1.0",
+ "title": "Catalogue A2UI de Zappette",
+ "description": "Composants et fonctions que Zappette ajoute au catalogue de base d’A2UI.",
+ "catalogId": "urn:zappette:a2ui:v1",
+ "components": {
+  "Text": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Text"
+  },
+  "Image": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Image"
+  },
+  "Icon": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Icon"
+  },
+  "Video": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Video"
+  },
+  "AudioPlayer": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/AudioPlayer"
+  },
+  "Row": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Row"
+  },
+  "Column": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Column"
+  },
+  "List": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/List"
+  },
+  "Card": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Card"
+  },
+  "Tabs": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Tabs"
+  },
+  "Modal": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Modal"
+  },
+  "Divider": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Divider"
+  },
+  "Button": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Button"
+  },
+  "TextField": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/TextField"
+  },
+  "CheckBox": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/CheckBox"
+  },
+  "ChoicePicker": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/ChoicePicker"
+  },
+  "Slider": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/Slider"
+  },
+  "DateTimeInput": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/components/DateTimeInput"
+  },
+  "People": {
+   "type": "object",
+   "description": "Photos de personnes, à toucher pour leur fiche. Le téléphone trouve les images (TMDB, puis Wikipédia).",
+   "properties": {
+    "component": {
+     "const": "People"
+    },
+    "film": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "« Titre (année) » : toute la distribution."
+    },
+    "names": {
+     "$ref": "common_types.json#/$defs/DynamicStringList",
+     "description": "Noms des personnes."
+    },
+    "weight": {
+     "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/$defs/Weight"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Pictures": {
+   "type": "object",
+   "description": "Image principale d’articles de Wikipédia en français.",
+   "properties": {
+    "component": {
+     "const": "Pictures"
+    },
+    "subjects": {
+     "$ref": "common_types.json#/$defs/DynamicStringList",
+     "description": "Titres des articles."
+    },
+    "weight": {
+     "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/$defs/Weight"
+    }
+   },
+   "required": [
+    "component",
+    "subjects"
+   ]
+  },
+  "Films": {
+   "type": "object",
+   "description": "Affiches de films et séries, à toucher pour la fiche.",
+   "properties": {
+    "component": {
+     "const": "Films"
+    },
+    "titles": {
+     "$ref": "common_types.json#/$defs/DynamicStringList",
+     "description": "« Titre (année) »."
+    },
+    "weight": {
+     "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/$defs/Weight"
+    }
+   },
+   "required": [
+    "component",
+    "titles"
+   ]
+  },
+  "Videos": {
+   "type": "object",
+   "description": "Vidéos YouTube, à lire sur la TV.",
+   "properties": {
+    "component": {
+     "const": "Videos"
+    },
+    "videos": {
+     "description": "Titre et adresse YouTube de chaque vidéo.",
+     "oneOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+         },
+         "url": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+         }
+        },
+        "required": [
+         "title",
+         "url"
+        ],
+        "additionalProperties": false
+       }
+      },
+      {
+       "$ref": "common_types.json#/$defs/DataBinding"
+      }
+     ]
+    },
+    "weight": {
+     "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/$defs/Weight"
+    }
+   },
+   "required": [
+    "component",
+    "videos"
+   ]
+  },
+  "Channels": {
+   "type": "object",
+   "description": "Chaînes de la personne, avec leur programme du moment.",
+   "properties": {
+    "component": {
+     "const": "Channels"
+    },
+    "channels": {
+     "$ref": "common_types.json#/$defs/DynamicStringList",
+     "description": "Noms ou numéros."
+    },
+    "weight": {
+     "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/$defs/Weight"
+    }
+   },
+   "required": [
+    "component",
+    "channels"
+   ]
+  },
+  "Lights": {
+   "type": "object",
+   "description": "Lumières de la maison, réglables sur place.",
+   "properties": {
+    "component": {
+     "const": "Lights"
+    },
+    "names": {
+     "$ref": "common_types.json#/$defs/DynamicStringList",
+     "description": "Lampes ou pièces ; vide pour toutes."
+    },
+    "weight": {
+     "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/$defs/Weight"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Gallery": {
+   "type": "object",
+   "description": "Galerie d’images, à toucher pour le plein écran. Une seule source parmi film, person, subject et images.",
+   "properties": {
+    "component": {
+     "const": "Gallery"
+    },
+    "film": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "« Titre (année) » : scènes et affiches, par TMDB."
+    },
+    "person": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "Portraits d’une personne."
+    },
+    "subject": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "Photos d’un article de Wikipédia en français."
+    },
+    "images": {
+     "description": "Images choisies une par une.",
+     "oneOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "url": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+         },
+         "title": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+         },
+         "description": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+         }
+        },
+        "required": [
+         "url"
+        ],
+        "additionalProperties": false
+       }
+      },
+      {
+       "$ref": "common_types.json#/$defs/DataBinding"
+      }
+     ]
+    },
+    "layout": {
+     "enum": [
+      "carousel",
+      "grid",
+      "slideshow"
+     ],
+     "default": "carousel"
+    },
+    "actions": {
+     "type": "array",
+     "maxItems": 4,
+     "description": "Boutons ajoutés à chaque image. Un event reçoit l’image dans context.image.",
+     "items": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "$ref": "common_types.json#/$defs/DynamicString"
+       },
+       "action": {
+        "$ref": "common_types.json#/$defs/Action"
+       }
+      },
+      "required": [
+       "label",
+       "action"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "weight": {
+     "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/$defs/Weight"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  }
+ },
+ "functions": {
+  "required": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/required"
+  },
+  "regex": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/regex"
+  },
+  "length": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/length"
+  },
+  "numeric": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/numeric"
+  },
+  "email": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/email"
+  },
+  "formatString": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/formatString"
+  },
+  "formatNumber": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/formatNumber"
+  },
+  "formatCurrency": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/formatCurrency"
+  },
+  "formatDate": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/formatDate"
+  },
+  "pluralize": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/pluralize"
+  },
+  "openUrl": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/openUrl"
+  },
+  "and": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/and"
+  },
+  "or": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/or"
+  },
+  "not": {
+   "$ref": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json#/functions/not"
+  },
+  "tune": {
+   "type": "object",
+   "description": "Met une chaîne.",
+   "returnType": "void",
+   "requiresUserActivation": true,
+   "properties": {
+    "@call": {
+     "const": "tune"
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "channel": {
+       "$ref": "common_types.json#/$defs/DynamicString"
+      }
+     },
+     "required": [
+      "channel"
+     ],
+     "unevaluatedProperties": false
+    }
+   },
+   "required": [
+    "@call",
+    "args"
+   ]
+  },
+  "playVideo": {
+   "type": "object",
+   "description": "Lit une vidéo YouTube sur la TV.",
+   "returnType": "void",
+   "requiresUserActivation": true,
+   "properties": {
+    "@call": {
+     "const": "playVideo"
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "$ref": "common_types.json#/$defs/DynamicString"
+      }
+     },
+     "required": [
+      "url"
+     ],
+     "unevaluatedProperties": false
+    }
+   },
+   "required": [
+    "@call",
+    "args"
+   ]
+  },
+  "openFilm": {
+   "type": "object",
+   "description": "Ouvre la fiche d’un film ou d’une série.",
+   "returnType": "void",
+   "requiresUserActivation": true,
+   "properties": {
+    "@call": {
+     "const": "openFilm"
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "title": {
+       "$ref": "common_types.json#/$defs/DynamicString"
+      }
+     },
+     "required": [
+      "title"
+     ],
+     "unevaluatedProperties": false
+    }
+   },
+   "required": [
+    "@call",
+    "args"
+   ]
+  },
+  "openApp": {
+   "type": "object",
+   "description": "Ouvre une appli de la TV.",
+   "returnType": "void",
+   "requiresUserActivation": true,
+   "properties": {
+    "@call": {
+     "const": "openApp"
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "$ref": "common_types.json#/$defs/DynamicString"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "unevaluatedProperties": false
+    }
+   },
+   "required": [
+    "@call",
+    "args"
+   ]
+  },
+  "pressKey": {
+   "type": "object",
+   "description": "Appuie sur une touche de la télécommande.",
+   "returnType": "void",
+   "requiresUserActivation": true,
+   "properties": {
+    "@call": {
+     "const": "pressKey"
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "key": {
+       "enum": [
+        "PLAY_PAUSE",
+        "REWIND",
+        "FORWARD",
+        "STOP",
+        "MUTE",
+        "VOLUME_UP",
+        "VOLUME_DOWN",
+        "CHANNEL_UP",
+        "CHANNEL_DOWN",
+        "HOME",
+        "BACK"
+       ]
+      }
+     },
+     "required": [
+      "key"
+     ],
+     "unevaluatedProperties": false
+    }
+   },
+   "required": [
+    "@call",
+    "args"
+   ]
+  },
+  "setLights": {
+   "type": "object",
+   "description": "Règle une lampe ou une pièce.",
+   "returnType": "void",
+   "requiresUserActivation": true,
+   "properties": {
+    "@call": {
+     "const": "setLights"
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "common_types.json#/$defs/DynamicString",
+       "description": "Lampe ou pièce ; absent pour toutes."
+      },
+      "on": {
+       "$ref": "common_types.json#/$defs/DynamicBoolean"
+      },
+      "bright": {
+       "$ref": "common_types.json#/$defs/DynamicNumber"
+      },
+      "warmth": {
+       "$ref": "common_types.json#/$defs/DynamicNumber"
+      },
+      "hue": {
+       "$ref": "common_types.json#/$defs/DynamicNumber"
+      },
+      "saturation": {
+       "$ref": "common_types.json#/$defs/DynamicNumber"
+      },
+      "mood": {
+       "enum": [
+        "normal",
+        "dim",
+        "read",
+        "night",
+        "disco",
+        "cycle",
+        "sunset",
+        "ocean"
+       ]
+      }
+     },
+     "required": [],
+     "unevaluatedProperties": false
+    }
+   },
+   "required": [
+    "@call",
+    "args"
+   ]
+  }
+ },
+ "$defs": {
+  "anyComponent": {
+   "oneOf": [
+    {
+     "$ref": "#/components/Text"
+    },
+    {
+     "$ref": "#/components/Image"
+    },
+    {
+     "$ref": "#/components/Icon"
+    },
+    {
+     "$ref": "#/components/Video"
+    },
+    {
+     "$ref": "#/components/AudioPlayer"
+    },
+    {
+     "$ref": "#/components/Row"
+    },
+    {
+     "$ref": "#/components/Column"
+    },
+    {
+     "$ref": "#/components/List"
+    },
+    {
+     "$ref": "#/components/Card"
+    },
+    {
+     "$ref": "#/components/Tabs"
+    },
+    {
+     "$ref": "#/components/Modal"
+    },
+    {
+     "$ref": "#/components/Divider"
+    },
+    {
+     "$ref": "#/components/Button"
+    },
+    {
+     "$ref": "#/components/TextField"
+    },
+    {
+     "$ref": "#/components/CheckBox"
+    },
+    {
+     "$ref": "#/components/ChoicePicker"
+    },
+    {
+     "$ref": "#/components/Slider"
+    },
+    {
+     "$ref": "#/components/DateTimeInput"
+    },
+    {
+     "$ref": "#/components/People"
+    },
+    {
+     "$ref": "#/components/Pictures"
+    },
+    {
+     "$ref": "#/components/Films"
+    },
+    {
+     "$ref": "#/components/Videos"
+    },
+    {
+     "$ref": "#/components/Channels"
+    },
+    {
+     "$ref": "#/components/Lights"
+    },
+    {
+     "$ref": "#/components/Gallery"
+    }
+   ]
+  },
+  "anyFunction": {
+   "oneOf": [
+    {
+     "$ref": "#/functions/required"
+    },
+    {
+     "$ref": "#/functions/regex"
+    },
+    {
+     "$ref": "#/functions/length"
+    },
+    {
+     "$ref": "#/functions/numeric"
+    },
+    {
+     "$ref": "#/functions/email"
+    },
+    {
+     "$ref": "#/functions/formatString"
+    },
+    {
+     "$ref": "#/functions/formatNumber"
+    },
+    {
+     "$ref": "#/functions/formatCurrency"
+    },
+    {
+     "$ref": "#/functions/formatDate"
+    },
+    {
+     "$ref": "#/functions/pluralize"
+    },
+    {
+     "$ref": "#/functions/openUrl"
+    },
+    {
+     "$ref": "#/functions/and"
+    },
+    {
+     "$ref": "#/functions/or"
+    },
+    {
+     "$ref": "#/functions/not"
+    },
+    {
+     "$ref": "#/functions/tune"
+    },
+    {
+     "$ref": "#/functions/playVideo"
+    },
+    {
+     "$ref": "#/functions/openFilm"
+    },
+    {
+     "$ref": "#/functions/openApp"
+    },
+    {
+     "$ref": "#/functions/pressKey"
+    },
+    {
+     "$ref": "#/functions/setLights"
+    }
+   ]
+  }
+ }
+}

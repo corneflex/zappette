@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zappette</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg hidden>
+  <defs>
+    <g id="i-up"><path d="M5 15l7-7 7 7"/></g>
+    <g id="i-down"><path d="M5 9l7 7 7-7"/></g>
+    <g id="i-left"><path d="M15 5l-7 7 7 7"/></g>
+    <g id="i-right"><path d="M9 5l7 7-7 7"/></g>
+    <g id="i-plus"><path d="M12 5v14M5 12h14"/></g>
+    <g id="i-minus"><path d="M5 12h14"/></g>
+    <g id="i-power"><path d="M12 3v8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path><path d="M6.3 7a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></g>
+    <g id="i-gear"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></g>
+    <g id="i-back"><path d="M9 5L4 10l5 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path><path d="M4.5 10H15a5 5 0 0 1 0 10h-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"></path></g>
+    <g id="i-home"><path d="M5 10h14v9a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 19z" fill="currentColor" stroke="none" opacity="0.42"></path><path d="M10.5 3.2a2.2 2.2 0 0 1 3 0l8 7.2a1.4 1.4 0 0 1-1 2.4H3.5a1.4 1.4 0 0 1-1-2.4z" fill="currentColor" stroke="none"></path></g>
+    <g id="i-menu"><rect x="3" y="4.5" width="18" height="4" rx="2" fill="currentColor" stroke="none"></rect><rect x="3" y="10.5" width="12" height="4" rx="2" fill="currentColor" stroke="none" opacity="0.42"></rect><rect x="3" y="16.5" width="18" height="4" rx="2" fill="currentColor" stroke="none"></rect></g>
+    <g id="i-mute"><path d="M11 4.5v15L6 15.5H3.5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1H6z" fill="currentColor" stroke="none"></path><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></g>
+    <g id="i-source"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M10 12h10M16 8l4 4-4 4"/></g>
+    <g id="i-antenna"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"></circle><path d="M7.2 7.2a6.8 6.8 0 0 0 0 9.6M16.8 7.2a6.8 6.8 0 0 1 0 9.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path><path d="M3.9 4a11.3 11.3 0 0 0 0 16M20.1 4a11.3 11.3 0 0 1 0 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"></path></g>
+    <g id="i-guide"><rect x="2.5" y="4" width="19" height="17.5" rx="4.5" fill="currentColor" stroke="none" opacity="0.42"></rect><path d="M7 4h10a4.5 4.5 0 0 1 4.5 4.5V10h-19V8.5A4.5 4.5 0 0 1 7 4z" fill="currentColor" stroke="none"></path><circle cx="8" cy="15.5" r="1.9" fill="currentColor" stroke="none"></circle><circle cx="14.5" cy="15.5" r="1.9" fill="currentColor" stroke="none"></circle></g>
+    <g id="i-keyboard"><rect x="1.5" y="5" width="21" height="14" rx="4" fill="currentColor" stroke="none" opacity="0.42"></rect><g fill="currentColor" stroke="none"><circle cx="6.5" cy="9.7" r="1.4"></circle><circle cx="12" cy="9.7" r="1.4"></circle><circle cx="17.5" cy="9.7" r="1.4"></circle><rect x="7" y="13.2" width="10" height="2.8" rx="1.4"></rect></g></g>
+    <g id="i-digits"><g><circle cx="5" cy="5" r="2.5" fill="currentColor" stroke="none"></circle><circle cx="5" cy="12" r="2.5" fill="currentColor" stroke="none" opacity="0.42"></circle><circle cx="5" cy="19" r="2.5" fill="currentColor" stroke="none"></circle><circle cx="12" cy="5" r="2.5" fill="currentColor" stroke="none" opacity="0.42"></circle><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"></circle><circle cx="12" cy="19" r="2.5" fill="currentColor" stroke="none" opacity="0.42"></circle><circle cx="19" cy="5" r="2.5" fill="currentColor" stroke="none"></circle><circle cx="19" cy="12" r="2.5" fill="currentColor" stroke="none" opacity="0.42"></circle><circle cx="19" cy="19" r="2.5" fill="currentColor" stroke="none"></circle></g></g>
+    <g id="i-rew"><path d="M12 6.2v11.6L3.5 12z" fill="currentColor" stroke="none"></path><path d="M21 6.2v11.6L12.5 12z" fill="currentColor" stroke="none" opacity="0.42"></path></g>
+    <g id="i-fwd"><path d="M12 6.2v11.6L20.5 12z" fill="currentColor" stroke="none"></path><path d="M3 6.2v11.6L11.5 12z" fill="currentColor" stroke="none" opacity="0.42"></path></g>
+    <g id="i-play"><path d="M3.5 6.6a1.3 1.3 0 0 1 2-1.1l7 5.4a1.3 1.3 0 0 1 0 2.2l-7 5.4a1.3 1.3 0 0 1-2-1.1z" class="f" stroke="none"/><path d="M16 6.5v11M20.5 6.5v11" stroke-width="3"/></g>
+  <g id="i-pause"><rect class="f" x="5.500" y="4" width="4.800" height="16" rx="1.800"/><rect class="f" x="13.700" y="4" width="4.800" height="16" rx="1.800"/></g>
+  <g id="i-next"><path class="f" d="M4 5.300a1.400 1.400 0 0 1 2.200-1.100l9 6.700a1.400 1.400 0 0 1 0 2.200l-9 6.700A1.400 1.400 0 0 1 4 18.700z"/><rect class="f" x="17" y="4" width="3.400" height="16" rx="1.500"/></g>
+  <g id="i-prev"><path class="f" d="M20 5.300a1.400 1.400 0 0 0-2.200-1.100l-9 6.700a1.400 1.400 0 0 0 0 2.200l9 6.700a1.400 1.400 0 0 0 2.200-1.100z"/><rect class="f" x="3.600" y="4" width="3.400" height="16" rx="1.500"/></g>
+    <g id="i-fond"><path d="M4 13h3v7H4zM9 8h3v12H9zM14 11h3v9h-3zM19 5h3v15h-3z" transform="translate(-1 -.5)" fill="currentColor" stroke="none"/></g>
+<g id="i-speaker"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 7.200h.01M12 11a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+<g id="i-small"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" stroke-width="2.6"/></g>
+    <g id="i-full"><path d="M4 9.5V4h5.5M20 14.5V20h-5.5M14.5 4H20v5.5M9.5 20H4v-5.5" stroke-width="2.6"/></g>
+    <g id="i-pad"><rect x="3" y="3" width="18" height="18" rx="5" fill="currentColor" stroke="none" opacity=".42"/><circle cx="14.5" cy="9.5" r="3.2" class="f" stroke="none"/><path d="M7 16.5c2.5 0 4-1 5.3-3" stroke-width="2.4"/></g>
+    <g id="i-keep"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V21l-7-4.5L5 21V4.5A1.5 1.5 0 0 1 6.5 3z" class="f" stroke="none"/></g>
+    <g id="i-film"><rect x="2" y="8.5" width="20" height="13" rx="4" class="f" stroke="none" opacity=".42"/><path d="M3 4.6l16.5-2.4a1.6 1.6 0 0 1 1.8 1.3l.4 2.2a1 1 0 0 1-.9 1.2L3.4 9.4a1 1 0 0 1-1.1-.8l-.5-2.2A1.5 1.5 0 0 1 3 4.6z" class="f" stroke="none"/><path d="M10 12.2l5.2 3-5.2 3z" class="f" stroke="none"/></g>
+    <g id="i-heart"><path d="M12 20.5C5 16 2.5 12.6 2.5 9A5 5 0 0 1 12 6.7 5 5 0 0 1 21.5 9c0 3.6-2.5 7-9.5 11.500z" class="f" stroke="none"/></g>
+    <g id="i-nope"><circle cx="12" cy="12" r="9" class="f" stroke="none" opacity=".42"/><path d="M8.5 8.500l7 7M15.5 8.500l-7 7" stroke-width="2.6"/></g>
+    <g id="i-seen"><path d="M1.5 12C4 7.5 7.7 5 12 5s8 2.5 10.5 7C20 16.5 16.3 19 12 19S4 16.5 1.5 12z" class="f" stroke="none" opacity=".42"/><circle cx="12" cy="12" r="3.6" class="f" stroke="none"/></g>
+    <g id="i-go"><path d="M8 5l11 7-11 7z" class="f"/></g>
+    <g id="i-stop"><rect x="5" y="5" width="14" height="14" rx="3.5" fill="currentColor" stroke="none"></rect></g>
+    <g id="i-rec"><circle cx="12" cy="12" r="6.5" class="f"/></g>
+    <g id="i-remote"><rect x="6.5" y="1" width="11" height="22" rx="4.5" fill="currentColor" stroke="none" opacity="0.42"></rect><circle cx="12" cy="7" r="3" fill="currentColor" stroke="none"></circle><circle cx="9.8" cy="13.5" r="1.3" fill="currentColor" stroke="none"></circle><circle cx="14.2" cy="13.5" r="1.3" fill="currentColor" stroke="none"></circle><rect x="8.5" y="16.8" width="7" height="2.6" rx="1.3" fill="currentColor" stroke="none"></rect></g>
+    <g id="i-apps"><rect x="2.5" y="2.5" width="8.5" height="8.5" rx="3" fill="currentColor" stroke="none"></rect><circle cx="17.2" cy="6.8" r="4.3" fill="currentColor" stroke="none" opacity="0.42"></circle><rect x="2.5" y="13" width="8.5" height="8.5" rx="3" fill="currentColor" stroke="none" opacity="0.42"></rect><rect x="13" y="13" width="8.5" height="8.5" rx="3" fill="currentColor" stroke="none"></rect></g>
+    <g id="i-radio"><path d="M4 9h16v11H4zM6 9l11-5M16.5 13v3"/><circle cx="9.5" cy="14.5" r="2.5"/></g>
+    <g id="i-ai"><path d="M6 3.5h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-6l-5 4.2v-4.2H6a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4z" fill="currentColor" stroke="none" opacity="0.42"></path><path d="M12 5.8l1.3 3.2 3.2 1.3-3.2 1.3L12 14.8l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="currentColor" stroke="none"></path></g>
+    <g id="i-mic"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor" stroke="none"></rect><path d="M4.5 11.5a7.5 7.5 0 0 0 15 0M12 19v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"></path></g>
+    <g id="i-cam"><path d="M8.5 4h7l1.8 2.5H19a3.5 3.5 0 0 1 3.5 3.5v7a3.5 3.5 0 0 1-3.5 3.5H5A3.5 3.5 0 0 1 1.5 17v-7A3.5 3.5 0 0 1 5 6.5h1.7z" fill="currentColor" stroke="none" opacity="0.42"></path><circle cx="12" cy="13.2" r="4" fill="currentColor" stroke="none"></circle></g>
+    <g id="i-check"><path d="M4.5 12.500l5 5 10-11"/></g>
+    <g id="i-sun"><circle cx="12" cy="12" r="4.500" class="f" stroke="none"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"/></g>
+    <g id="i-moon"><path d="M19.500 14.500A8.200 8.200 0 0 1 9.500 4.500a8.200 8.200 0 1 0 10 10z" class="f" stroke="none"/></g>
+    <g id="i-backtv"><path d="M2.500 4h19v13h-19zM8 21h8"/><path d="M10.500 7.200L7.500 10l3 2.800M8 10h5.500a2 2 0 0 1 2 2v1"/></g>
+    <g id="i-clock"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g>
+    <g id="i-search"><circle cx="10.5" cy="10.5" r="7" fill="currentColor" stroke="none" opacity="0.42"></circle><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></circle><path d="M16 16l5 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></g>
+    <g id="i-more"><circle cx="4.5" cy="12" r="2.7" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none" opacity="0.42"></circle><circle cx="19.5" cy="12" r="2.7" fill="currentColor" stroke="none"></circle></g>
+    <g id="i-bell"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></g>
+    <g id="i-tvgo"><path d="M3 4.500h18v12.500H3zM8 21h8"/><path class="f" stroke="none" d="M10 7.700v6l5-3z"/></g>
+    <g id="i-tv"><path d="M3 5h18v12H3zM8 21h8"/></g>
+    <g id="i-mac"><path d="M5 5h14v10H5zM2 19h20"/></g>
+    <g id="i-key"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></g>
+    <g id="i-net"><path d="M3 9a13 13 0 0 1 18 0M6.5 13a8 8 0 0 1 11 0M10 17a3 3 0 0 1 4 0"/></g>
+    <g id="i-send"><path d="M4 12h15M13 6l6 6-6 6"/></g>
+    <g id="i-sliders"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.6"/><circle cx="9" cy="16" r="2.6"/></g>
+    <g id="i-bulb"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.6 1 .6 1.7h6c0-.7.1-1.3.6-1.7A6 6 0 0 0 12 3Z"/></g>
+    <g id="i-wall"><rect x="4" y="3" width="16" height="18" rx="4"/><rect x="9" y="7" width="6" height="10" rx="2"/><path d="M9 12h6"/></g>
+    <g id="i-plug"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4"/></g>
+    <g id="i-wave"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></g>
+    <g id="i-queue"><path d="M4 6h16M4 12h9M4 18h9"/><path d="M16.500 12.800v6.400l5-3.200z" fill="currentColor" stroke="none"/></g>
+    <g id="i-grip"><path d="M5 9h14M5 15h14"/></g>
+    <g id="i-shuffle"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.700 0 2.900-1.200 4-2.900M13.300 9.300C14.400 7.900 15.700 7 17.500 7H21M18.500 4l3 3-3 3M18.500 14l3 3-3 3"/></g>
+    <g id="q-programmes" stroke="none"><rect fill="currentColor" opacity=".45" x="2" y="6" width="20" height="14" rx="4"/><path fill="currentColor" d="M7.200 1.600a1.200 1.200 0 0 1 1.700.1L12 5.200l3.100-3.500a1.200 1.200 0 0 1 1.800 1.600L14.300 6.200H9.700L7.100 3.300a1.200 1.200 0 0 1 .1-1.700zM10 9.500l5.500 3.500-5.500 3.500z"/></g>
+    <g id="q-videos" stroke="none"><path fill="currentColor" opacity=".45" d="M5 4.500h14A4 4 0 0 1 23 8.500v7a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4z"/><path fill="currentColor" d="M9.800 8.200v7.600a.8.8 0 0 0 1.200.7l6-3.800a.8.8 0 0 0 0-1.400l-6-3.800a.8.8 0 0 0-1.200.7z"/></g>
+    <g id="q-musique" stroke="none"><path fill="currentColor" opacity=".45" d="M8.500 5.500L20.500 3v4.500l-12 2.500z"/><path fill="currentColor" d="M8.500 5.500h2.300v12.700h-2.300zM18.200 4h2.300v12h-2.300z"/><circle fill="currentColor" cx="7" cy="18" r="3.800"/><circle fill="currentColor" cx="16.700" cy="15.800" r="3.800"/></g>
+    <g id="q-meteo" stroke="none"><circle fill="currentColor" cx="9" cy="8.500" r="5"/><path fill="currentColor" opacity=".45" d="M7.500 21a4.500 4.500 0 0 1-.4-9 6 6 0 0 1 11.300 1.300A3.900 3.900 0 0 1 18 21z"/></g>
+    <g id="q-agenda" stroke="none"><rect fill="currentColor" opacity=".45" x="2.500" y="4" width="19" height="17.500" rx="4.500"/><path fill="currentColor" d="M7 4h10a4.500 4.500 0 0 1 4.500 4.500V10h-19V8.500A4.500 4.500 0 0 1 7 4z"/><circle fill="currentColor" cx="8" cy="15.500" r="1.900"/><circle fill="currentColor" cx="14.500" cy="15.500" r="1.900"/></g>
+    <g id="q-photos" stroke="none"><rect fill="currentColor" opacity=".45" x="2" y="4" width="20" height="16" rx="4.500"/><circle fill="currentColor" cx="8" cy="9.300" r="2.100"/><path fill="currentColor" d="M2.500 17.500l5-4.300a1.500 1.500 0 0 1 2 .1l1.800 1.700 3.700-3.900a1.500 1.500 0 0 1 2.200 0l4.800 5A4.500 4.500 0 0 1 17.500 20h-11a4.500 4.500 0 0 1-4-2.500z"/></g>
+    <g id="q-pourtoi" stroke="none"><path fill="currentColor" opacity=".45" d="M4 5h11a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z"/><path fill="currentColor" d="M9.500 18c-3-2-4.500-3.500-4.500-5.300a2.300 2.300 0 0 1 4.500-.8 2.300 2.300 0 0 1 4.500.8c0 1.800-1.500 3.300-4.500 5.300zM8 1.500h11.500A3.500 3.500 0 0 1 23 5v11.500h-2V5.500a2 2 0 0 0-2-2H8z"/></g>
+    <g id="q-maison" stroke="none"><path fill="currentColor" opacity=".45" d="M12 2a7.500 7.500 0 0 0-4.300 13.600c.6.500.8 1 .8 1.900h7c0-.9.200-1.400.8-1.900A7.500 7.500 0 0 0 12 2z"/><path fill="currentColor" d="M8.500 18.700h7v1.200a2.500 2.500 0 0 1-2.500 2.500h-2a2.500 2.500 0 0 1-2.500-2.500zM10.900 8.200a1.100 1.100 0 0 1 2.200 0v6.500h-2.200z"/></g>
+    <g id="q-claude" stroke="none"><path fill="none" stroke="currentColor" stroke-width="2.6" d="M12 3v18M3 12h18M5.600 5.600l12.800 12.800M18.400 5.600L5.600 18.400"/></g>
+    <g id="q-applis" stroke="none"><rect fill="currentColor" x="2" y="2" width="9" height="9" rx="3.200"/><rect fill="currentColor" x="13" y="13" width="9" height="9" rx="3.200"/><circle fill="currentColor" opacity=".45" cx="17.500" cy="6.500" r="4.500"/><circle fill="currentColor" opacity=".45" cx="6.500" cy="17.500" r="4.500"/></g>
+    <g id="q-radio" stroke="none"><path fill="currentColor" d="M4.600 6.300L17.800 1.400a1.200 1.200 0 0 1 .8 2.200L9.500 7H4.600z"/><rect fill="currentColor" opacity=".45" x="2" y="6.500" width="20" height="15" rx="4"/><circle fill="currentColor" cx="8.500" cy="14" r="3.600"/><path fill="currentColor" d="M15 10.500h3.500a1.200 1.200 0 0 1 0 2.400H15a1.200 1.200 0 0 1 0-2.400zM15 15h3.500a1.200 1.200 0 0 1 0 2.400H15a1.200 1.200 0 0 1 0-2.400z"/></g>
+    <g id="q-scenarios" stroke="none"><rect fill="currentColor" opacity=".45" x="2" y="3" width="20" height="18" rx="5"/><path fill="currentColor" d="M6 7h7a1.300 1.300 0 0 1 0 2.600H6A1.300 1.300 0 0 1 6 7zM6 14.400h4a1.300 1.300 0 0 1 0 2.600H6a1.300 1.300 0 0 1 0-2.600zM14 11.500l5 3.500-5 3.500z"/></g>
+    <g id="w-sun" stroke="none"><circle cx="24" cy="24" r="9.500" fill="#ffd23f"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M9.900 9.900l4.200 4.200M33.900 33.900l4.200 4.200M9.900 38.100l4.200-4.200M33.900 14.100l4.200-4.200" stroke="#ffd23f" stroke-width="4" stroke-linecap="round"/></g>
+    <g id="w-moon" stroke="none"><path d="M33 29.500A14.500 14.500 0 0 1 19 9.700a1.500 1.500 0 0 0-2-1.700 17 17 0 1 0 22.500 21.200 1.500 1.500 0 0 0-2-1.700 14.300 14.300 0 0 1-4.500 2z" fill="#ffe9a8"/></g>
+    <g id="w-cloud" stroke="none"><path d="M14.500 39a9.500 9.500 0 0 1-1-18.900 12.500 12.500 0 0 1 23.900 2.600A8.300 8.300 0 0 1 36 39z" fill="#e4e8ff"/></g>
+    <g id="w-grey" stroke="none"><path d="M14.500 33a9.500 9.500 0 0 1-1-18.900 12.500 12.500 0 0 1 23.900 2.600A8.300 8.300 0 0 1 36 33z" fill="#b9c1ee"/></g>
+    <g id="w-drops" stroke="none"><path d="M16 37l-2 5M25 37l-2 5M34 37l-2 5" stroke="#46b9ff" stroke-width="3.500" stroke-linecap="round"/></g>
+    <g id="w-flakes" fill="#fff" stroke="none"><circle cx="15" cy="39" r="2.400"/><circle cx="24" cy="42" r="2.400"/><circle cx="33" cy="39" r="2.400"/></g>
+    <g id="w-bolt" stroke="none"><path d="M27 26l-8 11h6l-3 9 10-13h-6l4-7z" fill="#ffd23f"/></g>
+    <g id="w-mist" stroke="none"><path d="M10 38h28M15 44h18" stroke="#b9bff0" stroke-width="3.500" stroke-linecap="round"/></g>
+  </defs>
+</svg>
+
+<div id="pager"><div id="track">
+<div class="pane" id="pane-remote">
+<header id="top" class="entete">
+  <button id="tvButton" class="tv"><strong id="tvName"></strong><span id="tvStatus"></span></button>
+  <button id="clockButton" class="round" aria-label="Minuterie"><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg></button>
+  <button id="settingsButton" class="round" aria-label="Réglages"><svg class="i" viewBox="0 0 24 24"><use href="#i-gear"/></svg></button>
+  <button id="beamButton" class="round beam" aria-label="Montrer cet écran sur la TV" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><use href="#i-tvgo"/></svg></button>
+  <button id="powerButton" class="round power" aria-label="Allumer ou éteindre"><svg class="i" viewBox="0 0 24 24"><use href="#i-power"/></svg></button>
+</header>
+<button id="updateBar" hidden><svg class="i" viewBox="0 0 24 24"><use href="#i-down"/></svg><span></span></button>
+<button id="timerBar" hidden><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg><span></span></button>
+
+<main>
+  <section id="view-remote" hidden>
+    <div id="onAir">
+      <div id="airPhoto" aria-hidden="true"></div>
+      <button id="airPrevious" class="round" aria-label="Chaîne d'avant dans la liste"><svg class="i" viewBox="0 0 24 24"><use href="#i-left"/></svg></button>
+      <button id="airNow"></button>
+      <button id="airNext" class="round" aria-label="Chaîne d'après dans la liste"><svg class="i" viewBox="0 0 24 24"><use href="#i-right"/></svg></button>
+      <div id="airBar" aria-hidden="true"><i></i></div>
+    </div>
+    <div id="shelf">
+      <button id="padButton" class="round" aria-label="Pavé tactile" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><use href="#i-pad"/></svg></button>
+      <div id="favorites" role="group" aria-label="Chaînes favorites"></div>
+      <button id="posterButton" class="round" aria-label="Affiche en grand"><svg class="i" viewBox="0 0 24 24"><use href="#i-full"/></svg></button>
+    </div>
+    <div id="padBox" hidden>
+      <div id="touchpad" role="group" aria-label="Pavé tactile"><i></i><p>Glisse pour te déplacer, touche pour valider</p></div>
+      <button class="padKey" data-key="BACK"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg>Retour</button>
+      <button class="padKey home" data-key="HOME" data-long><svg class="i" viewBox="0 0 24 24"><use href="#i-home"/></svg>Accueil</button>
+    </div>
+    <div class="dial">
+    <div class="pad" role="group" aria-label="Navigation">
+      <button data-key="UP" data-repeat aria-label="Haut"><svg class="i" viewBox="0 0 24 24"><use href="#i-up"/></svg></button>
+      <button data-key="RIGHT" data-repeat aria-label="Droite"><svg class="i" viewBox="0 0 24 24"><use href="#i-right"/></svg></button>
+      <button data-key="LEFT" data-repeat aria-label="Gauche"><svg class="i" viewBox="0 0 24 24"><use href="#i-left"/></svg></button>
+      <button data-key="DOWN" data-repeat aria-label="Bas"><svg class="i" viewBox="0 0 24 24"><use href="#i-down"/></svg></button>
+      <button data-key="OK" data-long class="ok">OK</button>
+    </div>
+      <button class="corner tl" data-key="MENU"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-menu"/></svg>Menu</span></button>
+      <button class="corner tr" data-key="TV"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-antenna"/></svg>Direct</span></button>
+      <button class="corner bl" data-key="BACK"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg>Retour</span></button>
+      <button class="corner br" data-key="HOME" data-long><span><svg class="i" viewBox="0 0 24 24"><use href="#i-home"/></svg>Accueil</span></button>
+    </div>
+    <div class="cluster">
+      <div class="rocker volume" role="group" aria-label="Volume">
+        <i id="volumeFill" aria-hidden="true"></i>
+        <button data-key="VOLUME_UP" data-repeat aria-label="Volume plus"><svg class="i" viewBox="0 0 24 24"><use href="#i-plus"/></svg></button>
+        <button id="volumeButton" class="value" aria-label="Régler le volume"></button>
+        <button data-key="VOLUME_DOWN" data-repeat aria-label="Volume moins"><svg class="i" viewBox="0 0 24 24"><use href="#i-minus"/></svg></button>
+      </div>
+      <div class="grid2">
+        <button class="key stack" id="muteButton" data-key="MUTE"><svg class="i" viewBox="0 0 24 24"><use href="#i-mute"/></svg>Muet</button>
+        <button class="key stack" id="textButton"><svg class="i" viewBox="0 0 24 24"><use href="#i-keyboard"/></svg>Clavier</button>
+        <button class="key stack" id="digitsButton"><svg class="i" viewBox="0 0 24 24"><use href="#i-digits"/></svg>Chiffres</button>
+        <button class="key stack" id="searchButton"><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg>Chercher</button>
+        <button class="key stack" data-key="GUIDE"><svg class="i" viewBox="0 0 24 24"><use href="#i-guide"/></svg>Guide</button>
+        <button class="key stack" id="moreButton"><svg class="i" viewBox="0 0 24 24"><use href="#i-more"/></svg>Plus</button>
+      </div>
+      <div class="rocker channel" role="group" aria-label="Chaîne">
+        <button data-key="CHANNEL_UP" data-repeat aria-label="Chaîne suivante"><svg class="i" viewBox="0 0 24 24"><use href="#i-up"/></svg></button>
+        <span class="value small">Chaîne</span>
+        <button data-key="CHANNEL_DOWN" data-repeat aria-label="Chaîne précédente"><svg class="i" viewBox="0 0 24 24"><use href="#i-down"/></svg></button>
+      </div>
+    </div>
+    <div id="deck">
+    <button id="talkButton" aria-label="Parler"><svg class="i" viewBox="0 0 24 24"><use href="#i-mic"/></svg></button>
+    <div class="row four media" id="mediaRow">
+      <button class="key" data-key="REWIND" aria-label="Retour rapide"><svg class="i" viewBox="0 0 24 24"><use href="#i-rew"/></svg></button>
+      <button class="key" data-key="PLAY_PAUSE" aria-label="Lecture ou pause"><svg class="i" viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+      <button class="key" data-key="FORWARD" aria-label="Avance rapide"><svg class="i" viewBox="0 0 24 24"><use href="#i-fwd"/></svg></button>
+      <button class="key" data-key="STOP" aria-label="Stop"><svg class="i" viewBox="0 0 24 24"><use href="#i-stop"/></svg></button>
+    </div>
+    <div id="oqeeRow" class="row five" role="group" aria-label="Lecteur OQEE" hidden>
+      <button class="key stack" data-player="restart"><svg class="i" viewBox="0 0 24 24"><use href="#i-rew"/></svg>Début</button>
+      <button class="key stack" id="jumpButton"><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg>Sauter</button>
+      <button class="key" data-key="PLAY_PAUSE" aria-label="Lecture ou pause"><svg class="i" viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+      <button class="key stack" data-player="live"><svg class="i" viewBox="0 0 24 24"><use href="#i-antenna"/></svg>Direct</button>
+      <button class="key stack" id="oqeeButton"><svg class="i" viewBox="0 0 24 24"><use href="#i-more"/></svg>OQEE</button>
+    </div>
+    </div>
+  </section>
+</main>
+</div>
+<div class="pane" id="pane-menus">
+<main>
+  <section id="view-channels" hidden>
+    <div class="head"><h1>Programmes</h1><button class="link" data-edit="channels"></button></div>
+    <div class="segments" id="channelViews" role="tablist">
+      <button data-view="grid" role="tab">Grille</button>
+      <button data-view="tonight" role="tab">Ce soir</button>
+      <button data-view="now" role="tab">Maintenant</button>
+      <button data-view="logos" role="tab">Chaînes</button>
+    </div>
+    <div id="gridJumps" hidden></div>
+    <div id="gridFilters" role="group" aria-label="Filtrer la grille" hidden></div>
+    <div id="grid" hidden></div>
+    <div id="gridList" class="shows" hidden></div>
+    <div id="picks" hidden></div>
+    <div id="channelList"></div>
+    <button id="addChannel" class="wide">Ajouter une chaîne</button>
+    <p class="hint credit">Logos : collection tv-logos, marques de leurs chaînes. Programmes : Catch-up TV &amp; More, notes de Télérama, et guide d'OQEE.</p>
+  </section>
+  <section id="view-films" hidden>
+    <div class="head"><h1>Films</h1><button id="filmServices" class="link">Mes abonnements</button></div>
+    <form id="filmForm"><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="filmInput" autocomplete="off" autocapitalize="off" enterkeyhint="search" placeholder="Un film, une série…" aria-label="Chercher un film ou une série"><button type="button" id="filmMic" class="round" aria-label="Dicter"><svg class="i" viewBox="0 0 24 24"><use href="#i-mic"/></svg></button></form>
+    <div id="filmFilters"></div>
+    <div id="filmBody"></div>
+    <p id="filmCredit" class="credit">Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Plateformes : JustWatch.</p>
+  </section>
+  <section id="view-apps" hidden>
+    <div class="head"><h1>Applis</h1><button class="link" data-edit="apps"></button></div>
+    <div id="appNow" class="appNow" hidden></div>
+    <button id="appSearch"><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg>Un film, une vidéo, une appli…</button>
+    <button id="tvAppOpen" class="item"><svg class="i" viewBox="0 0 24 24"><use href="#i-tv"/></svg><span>Zappette TV<small>Piloter l’appli de la TV</small></span><svg class="i" viewBox="0 0 24 24"><use href="#i-right"/></svg></button>
+    <div id="appList" class="tiles three"></div>
+    <button id="addApp" class="wide">Ajouter une appli</button>
+    <div id="later" hidden></div>
+  </section>
+  <section id="view-youtube" hidden>
+    <div id="ytHead">
+      <div><button class="round" data-go="apps" aria-label="Retour aux applis"><svg class="i" viewBox="0 0 24 24"><use href="#i-left"/></svg></button><h1>YouTube</h1><button id="ytOpen">Ouvrir sur la TV</button></div>
+      <form id="ytForm"><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="ytInput" autocomplete="off" autocapitalize="off" enterkeyhint="search" placeholder="Chercher une vidéo" aria-label="Chercher une vidéo"><button type="button" id="ytMic" class="round" aria-label="Dicter"><svg class="i" viewBox="0 0 24 24"><use href="#i-mic"/></svg></button></form>
+    </div>
+    <div id="ytNow" class="appNow" hidden></div>
+    <div id="ytList"></div>
+  </section>
+  <section id="view-home" hidden>
+    <div class="head"><h1>Maison</h1><button id="homeSettings" class="link">Réglages</button></div>
+    <div id="homeBody"></div>
+  </section>
+  <section id="view-scenarios" hidden>
+    <div class="head"><h1>Scénarios</h1><button class="link" data-edit="scenarios"></button></div>
+    <div id="scenarioList" class="list"></div>
+    <button id="addScenario" class="wide">Créer un scénario</button>
+  </section>
+  <section id="view-radio" hidden>
+    <div class="head"><h1>Radio</h1><button class="link" data-edit="stations"></button></div>
+    <div id="radioNow"></div>
+    <div id="stationList" class="tiles three"></div>
+    <h2 class="rdMore">Trouver une radio</h2>
+    <form id="radioForm"><svg class="i" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="radioInput" autocomplete="off" autocapitalize="off" enterkeyhint="search" placeholder="Nom d’une radio" aria-label="Chercher une radio"></form>
+    <div id="radioTags" class="chips" role="group" aria-label="Genres"></div>
+    <div id="radioFound" class="list"></div>
+    <button id="addStation" class="wide">Ajouter par son adresse</button>
+    <p class="hint credit">Recherche : annuaire libre Radio Browser.</p>
+  </section>
+</main>
+<section id="quick" aria-label="Zappette TV" hidden></section>
+</div>
+<div class="pane" id="pane-ai">
+<main>
+  <section id="view-ai" hidden>
+    <div id="askVia" hidden>
+      <div class="segments" role="tablist">
+        <button data-via="phone" role="tab">Zappette</button>
+        <button data-via="mac" role="tab">Claude Code</button>
+      </div>
+      <button id="newTalk" class="link">Nouvelle conversation</button>
+    </div>
+    <div id="chat" aria-live="polite"></div>
+    <div id="askPhoto" hidden><img alt="Photo de la TV"><span>Photo de la TV jointe</span><button class="link">Retirer</button></div>
+    <form id="askForm">
+      <button type="button" id="camButton" class="round" aria-label="Photographier la TV"><svg class="i" viewBox="0 0 24 24"><use href="#i-cam"/></svg></button>
+      <input id="askInput" autocomplete="off" enterkeyhint="send" placeholder="Mets Arte et baisse le son" aria-label="Demande">
+      <button type="button" id="micButton" class="round" aria-label="Dicter"><svg class="i" viewBox="0 0 24 24"><use href="#i-mic"/></svg></button>
+      <button class="round send" id="sendButton" aria-label="Envoyer"><svg class="i" viewBox="0 0 24 24"><use href="#i-send"/></svg></button>
+    </form>
+    <div id="talk" hidden>
+      <p id="talkText" aria-live="polite"></p>
+      <button id="talkOrb" aria-label="Parler ou interrompre"><i></i><i></i><i></i><i></i></button>
+      <button id="talkEnd" class="link">Terminer</button>
+    </div>
+  </section>
+</main>
+</div>
+</div></div>
+<div id="over" class="pane" hidden>
+<main>
+  <section id="view-setup" hidden></section>
+  <section id="view-settings" hidden></section>
+</main>
+</div>
+
+<nav id="tabs">
+  <div id="tabBar" aria-hidden="true"><svg width="2400" height="140" viewBox="0 0 2400 140"><path d="M0 0H1136C1154 0 1158 8 1162 17C1169 32 1183 41 1200 41C1217 41 1231 32 1238 17C1242 8 1246 0 1264 0H2400V140H0Z"/></svg></div>
+  <div id="tabBall" aria-hidden="true"><b></b><svg class="i" viewBox="0 0 24 24"><use href="#i-remote"/></svg><svg class="i" viewBox="0 0 24 24"><use href="#i-apps"/></svg><svg class="i" viewBox="0 0 24 24"><use href="#i-ai"/></svg></div>
+  <button data-tab="remote"><svg class="i" viewBox="0 0 24 24"><use href="#i-remote"/></svg><span>Touches</span></button>
+  <button data-tab="menus"><svg class="i" viewBox="0 0 24 24"><use href="#i-apps"/></svg><span>Zappette</span></button>
+  <button data-tab="ai"><svg class="i" viewBox="0 0 24 24"><use href="#i-ai"/></svg><span>Demander</span></button>
+</nav>
+<section id="poster" aria-label="Affiche du programme" hidden></section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="sheetBack" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<script src="app.js"></script>
+<script src="a2ui.js"></script>
+<script src="viewer.js"></script>
+<script src="plus.js"></script>
+<script src="updates.js"></script>
+<script src="beam.js"></script>
+<script src="alone.js"></script>
+<script src="day.js"></script>
+<script src="quick.js"></script>
+<script src="rooms.js"></script>
+</body>
+</html>

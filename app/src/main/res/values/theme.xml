@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="corps">#FF101437</color>
+    <color name="creux">#FF0A0D2B</color>
+    <style name="Zappette" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/corps</item>
+        <item name="android:statusBarColor">@color/corps</item>
+        <item name="android:navigationBarColor">@color/creux</item>
+        <item name="android:colorAccent">#FFFFD23F</item>
+    </style>
+    <style name="WidgetCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+    </style>
+</resources>

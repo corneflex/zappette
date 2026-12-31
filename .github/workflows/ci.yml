@@ -1,0 +1,90 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  tests:
+    name: Core tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.13', cache: pip, cache-dependency-path: tools/requirements.txt }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: pip install -r tools/requirements.txt
+      - run: ./gradlew --continue :core:test :server:test :tv-logic:test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: test-reports, path: '*/build/reports/tests', retention-days: 7 }
+
+  screens:
+    name: Screen checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.13', cache: pip, cache-dependency-path: tools/requirements.txt }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: bash tools/pages.sh
+      - run: pip install -r tools/requirements.txt && npm ci && npx playwright install --with-deps chromium
+      - run: npm run screens
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: screen-checks, path: /tmp/zappette-checks, retention-days: 7 }
+
+  apps:
+    name: Apps and Mac package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then printf '%s' "$KEY" | base64 -d > debug.keystore
+          else echo "::notice::No SIGNING_KEY secret: these apps will not install over a version signed with another key."; fi
+      - run: ./install.sh package
+      - uses: actions/upload-artifact@v7
+        with: { name: zappette, path: dist/, retention-days: 30, if-no-files-found: error }
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, screens, apps]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check the key
+        env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+        run: '[ -n "$KEY" ] || { echo "::error::A release must be signed: add the SIGNING_KEY secret."; exit 1; }'
+      - uses: actions/download-artifact@v8
+        with: { name: zappette, path: dist }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Zappette ${GITHUB_REF_NAME#v}" --generate-notes

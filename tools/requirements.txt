@@ -1,0 +1,4 @@
+# Simulated devices used by the tests
+tinytuya
+androidtvremote2
+pyopenssl

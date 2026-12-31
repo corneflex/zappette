@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tout est chiffré, sauf le son de deux radios publiques qui ne se diffusent qu'en http. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">icecast.rtl2.fr</domain>
+        <domain includeSubdomains="false">icecast.rtl.fr</domain>
+    </domain-config>
+</network-security-config>

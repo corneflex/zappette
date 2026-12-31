@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tv"
+        android:shortcutId="zappette-tv"
+        android:shortcutLongLabel="@string/shortcut_tv_long"
+        android:shortcutShortLabel="@string/shortcut_tv">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="fr.zappette.app.LaunchTvActivity"
+            android:targetPackage="fr.zappette.app" />
+    </shortcut>
+</shortcuts>

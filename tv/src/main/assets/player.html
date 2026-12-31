@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Zappette</title><link rel="stylesheet" href="player.css"></head>
+<body class="wait">
+<svg width="0" height="0" style="position:absolute"><defs>
+  <g id="i-play"><path d="M7 4.200v15.600a1.200 1.200 0 0 0 1.800 1l12.600-7.800a1.200 1.200 0 0 0 0-2L8.800 3.200A1.200 1.200 0 0 0 7 4.200z"/></g>
+  <g id="i-pause"><rect x="5" y="3.500" width="5" height="17" rx="1.500"/><rect x="14" y="3.500" width="5" height="17" rx="1.500"/></g>
+  <g id="i-stop"><rect x="5" y="5" width="14" height="14" rx="2.5"/></g>
+  <g id="i-next"><path d="M4 5v14a1 1 0 0 0 1.600.8L15 13v6a1.500 1.500 0 0 0 1.500 1.500h1A1.500 1.500 0 0 0 19 19V5a1.500 1.500 0 0 0-1.500-1.500h-1A1.500 1.500 0 0 0 15 5v6L5.600 4.200A1 1 0 0 0 4 5z"/></g>
+  <g id="i-previous"><path d="M20 5v14a1 1 0 0 1-1.600.8L9 13v6a1.500 1.500 0 0 1-1.500 1.500h-1A1.500 1.500 0 0 1 5 19V5a1.500 1.500 0 0 1 1.500-1.500h1A1.500 1.500 0 0 1 9 5v6l9.400-6.800A1 1 0 0 1 20 5z"/></g>
+</defs></svg>
+<div id="video"><div id="yt"></div></div>
+<div id="skin">
+<div id="cover"></div>
+<div id="wait"><div class="loader"><i></i><i></i><i></i><i></i></div></div>
+<div id="jump"></div>
+<div id="ui"><div id="top"><h1></h1><p></p></div>
+  <div id="low"><div id="line"><span id="now">0:00</span><div id="bar"><i id="got"></i><i id="done"></i></div><span id="end">0:00</span></div><div id="keys"></div><h2 id="then"></h2><div id="queue"></div></div></div>
+<div id="soon" hidden></div>
+<div id="say"></div>
+</div>
+<script src="sounds.js"></script><script src="player.js"></script>
+</body></html>

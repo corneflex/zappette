@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chaque bloc s'affiche ou non selon la taille choisie : voir RemoteWidget.views. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_body"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <FrameLayout android:id="@+id/air" android:layout_width="match_parent" android:layout_height="0dp" android:layout_margin="3dp" android:layout_weight="2">
+        <ImageView android:id="@+id/photo" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <LinearLayout android:id="@+id/words" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="11dp">
+            <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" android:maxLines="2" android:shadowColor="#FF0A0D2B" android:shadowRadius="6" android:text="Émission en cours" android:textColor="#FFFFFFFF" android:textSize="21sp" android:textStyle="bold" />
+            <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:maxLines="1" android:shadowColor="#FF0A0D2B" android:shadowRadius="6" android:text="Sur ta chaîne" android:textColor="#FFFFF3DF" android:textSize="14sp" />
+        </LinearLayout>
+        <ImageView android:id="@+id/logo" android:layout_width="54dp" android:layout_height="36dp" android:layout_margin="8dp" android:background="@drawable/widget_chip" android:importantForAccessibility="no" android:padding="5dp" android:scaleType="fitCenter" />
+        <ImageView android:id="@+id/power" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="top|end" android:layout_margin="6dp" android:background="@drawable/widget_off" android:contentDescription="Allumer ou éteindre" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_power" android:tint="#FF141735" />
+        <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_gravity="bottom" android:layout_marginHorizontal="12dp" android:layout_marginBottom="4dp" android:importantForAccessibility="no" android:max="100" android:progress="40" android:progressDrawable="@drawable/widget_progress" />
+    </FrameLayout>
+
+    <LinearLayout android:id="@+id/pad" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3" android:orientation="vertical" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <ImageView android:id="@+id/back" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Retour" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_back" />
+            <ImageView android:id="@+id/up" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Haut" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_up" />
+            <ImageView android:id="@+id/home" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Accueil" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_home" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <ImageView android:id="@+id/left" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Gauche" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_previous" />
+            <TextView android:id="@+id/ok" style="@style/WidgetCell" android:background="@drawable/widget_ok" android:contentDescription="Valider" android:gravity="center" android:text="OK" android:textColor="#FF141735" android:textSize="18sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/right" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Droite" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_next" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <ImageView android:id="@+id/menu" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Menu" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_menu" />
+            <ImageView android:id="@+id/down" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Bas" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_down" />
+            <ImageView android:id="@+id/live" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Télévision en direct" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_tv" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/channels" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <FrameLayout android:id="@+id/cell1" style="@style/WidgetCell">
+            <ImageView android:id="@+id/channel1" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/name1" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:gravity="center" android:maxLines="2" android:textColor="#FFFFF3DF" android:textSize="13sp" android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/cell2" style="@style/WidgetCell">
+            <ImageView android:id="@+id/channel2" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/name2" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:gravity="center" android:maxLines="2" android:textColor="#FFFFF3DF" android:textSize="13sp" android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/cell3" style="@style/WidgetCell">
+            <ImageView android:id="@+id/channel3" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/name3" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:gravity="center" android:maxLines="2" android:textColor="#FFFFF3DF" android:textSize="13sp" android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/cell4" style="@style/WidgetCell">
+            <ImageView android:id="@+id/channel4" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/name4" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:gravity="center" android:maxLines="2" android:textColor="#FFFFF3DF" android:textSize="13sp" android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/cell5" style="@style/WidgetCell">
+            <ImageView android:id="@+id/channel5" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/name5" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_logo" android:gravity="center" android:maxLines="2" android:textColor="#FFFFF3DF" android:textSize="13sp" android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/lights" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone">
+        <TextView android:id="@+id/light_normal" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Normal" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+        <TextView android:id="@+id/light_dim" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Tamisée" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+        <TextView android:id="@+id/light_cinema" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Cinéma" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+        <TextView android:id="@+id/light_sunset" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Soleil" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+        <TextView android:id="@+id/light_off" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Éteindre" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/keys" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <ImageView android:id="@+id/volume_down" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Volume moins" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_minus" />
+        <ImageView android:id="@+id/volume_up" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Volume plus" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_plus" />
+        <ImageView android:id="@+id/play" style="@style/WidgetCell" android:background="@drawable/widget_go" android:contentDescription="Lecture ou pause" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_play" android:tint="#FF141735" />
+        <ImageView android:id="@+id/power_key" style="@style/WidgetCell" android:background="@drawable/widget_off" android:contentDescription="Allumer ou éteindre" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_power" android:tint="#FF141735" android:visibility="gone" />
+        <ImageView android:id="@+id/previous" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Chaîne d'avant" android:padding="8dp" android:scaleType="fitCenter" android:src="@drawable/ic_channel_down" />
+        <ImageView android:id="@+id/next" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Chaîne d'après" android:padding="8dp" android:scaleType="fitCenter" android:src="@drawable/ic_channel_up" />
+        <ImageView android:id="@+id/mute" style="@style/WidgetCell" android:background="@drawable/widget_key" android:contentDescription="Muet" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_mute" />
+    </LinearLayout>
+</LinearLayout>

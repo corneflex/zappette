@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Une seule rangée : le titre à gauche, les touches à droite. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_body"
+    android:orientation="horizontal"
+    android:padding="5dp">
+
+    <FrameLayout android:id="@+id/air" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="3dp" android:layout_weight="1">
+        <ImageView android:id="@+id/photo" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <LinearLayout android:id="@+id/words" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="9dp">
+            <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" android:maxLines="1" android:shadowColor="#FF0A0D2B" android:shadowRadius="6" android:text="Émission en cours" android:textColor="#FFFFFFFF" android:textSize="21sp" android:textStyle="bold" />
+            <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:maxLines="1" android:shadowColor="#FF0A0D2B" android:shadowRadius="6" android:text="Sur ta chaîne" android:textColor="#FFFFF3DF" android:textSize="14sp" />
+        </LinearLayout>
+        <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_gravity="bottom" android:layout_marginHorizontal="12dp" android:layout_marginBottom="4dp" android:importantForAccessibility="no" android:max="100" android:progress="40" android:progressDrawable="@drawable/widget_progress" />
+    </FrameLayout>
+        <ImageView android:id="@+id/volume_down" android:layout_width="44dp" android:layout_height="match_parent" android:layout_margin="3dp" android:background="@drawable/widget_key" android:contentDescription="Volume moins" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_minus" />
+    <ImageView android:id="@+id/volume_up" android:layout_width="44dp" android:layout_height="match_parent" android:layout_margin="3dp" android:background="@drawable/widget_key" android:contentDescription="Volume plus" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_plus" />
+    <ImageView android:id="@+id/play" android:layout_width="44dp" android:layout_height="match_parent" android:layout_margin="3dp" android:background="@drawable/widget_go" android:contentDescription="Lecture ou pause" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_play" android:tint="#FF141735" />
+    <ImageView android:id="@+id/power" android:layout_width="44dp" android:layout_height="match_parent" android:layout_margin="3dp" android:background="@drawable/widget_off" android:contentDescription="Allumer ou éteindre" android:padding="9dp" android:scaleType="fitCenter" android:src="@drawable/ic_power" android:tint="#FF141735" />
+</LinearLayout>

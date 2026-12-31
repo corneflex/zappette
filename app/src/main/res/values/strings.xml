@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zappette</string>
+    <string name="shortcut_tv">Zappette TV</string>
+    <string name="shortcut_tv_long">Lancer Zappette sur la TV</string>
+</resources>

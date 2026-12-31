@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambiances de la pièce de la TV, en un geste. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_body"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <TextView android:id="@+id/lights_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="sans-serif-condensed" android:maxLines="1" android:paddingHorizontal="12dp" android:paddingTop="6dp" android:paddingBottom="4dp" android:text="Lumières" android:textColor="#FFFFF3DF" android:textSize="19sp" android:textStyle="bold" />
+
+    <LinearLayout android:id="@+id/lights" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <TextView android:id="@+id/light_normal" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Normal" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+        <TextView android:id="@+id/light_dim" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Tamisée" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+        <TextView android:id="@+id/light_cinema" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Cinéma" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+        <TextView android:id="@+id/light_sunset" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Soleil" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+        <TextView android:id="@+id/light_off" style="@style/WidgetCell" android:background="@drawable/widget_key" android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1" android:text="Éteindre" android:textColor="#FFFFF3DF" android:textSize="13dp" />
+    </LinearLayout>
+</LinearLayout>

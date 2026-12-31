@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+build/
+dist/
+node_modules/
+__pycache__/
+.idea/
+.DS_Store
+local.properties
+*.iml
+*.apk
+# The signing key and anything personal stay out of the repository.
+*.keystore
+*.jks
+.env
