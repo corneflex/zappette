@@ -129,12 +129,12 @@ function drawQuick() {
     if (page === 'claude' || page === 'recherche') return [text(page === 'claude' ? 'Claude' : 'Recherche', 'Écris ta demande ici, la réponse va sur la TV.'), chips(['Écrire', quickSearch, true])];
     return [text(title || 'Zappette est là', n.silent ? 'Mets Zappette à jour sur la TV pour tout commander.' : 'Touche un menu, il s’ouvre ici.'), pages(['accueil', 'Accueil'], ['recherche', 'Recherche'], ['soir', 'Ce soir'])];
   });
-  refresh($('qkScenes'), state.scenarios, () => { const l = SCENES.map(([name, sign]) => [state.scenarios.find(s => s.name === name), sign]).filter(([s]) => s).map(([s, sign]) => sceneButton(s, sign)); return [...l, h('button', { class: 'order', 'aria-label': 'Organiser les menus', onclick: arrangeSheet }, icon('grip'), !l.length && 'Organiser les menus')]; });
+  refresh($('qkScenes'), [state.scenarios, state.scenario], () => { const l = [...state.scenarios.filter(s => scenarioOn(s) && !SCENES.includes(s.name)), ...SCENES.map(name => state.scenarios.find(s => s.name === name)).filter(Boolean)].map(sceneButton); return [...l, h('button', { class: 'order', 'aria-label': 'Organiser les menus', onclick: arrangeSheet }, icon('grip'), !l.length && 'Organiser les menus')]; });
   $('qkFind').setAttribute('aria-label', tvLive() || beaming ? 'Chercher sur la TV' : 'Chercher');
   quickBar(); drawRoom();
 }
-const SCENES = [['Matin', 'sun'], ['Bonne nuit', 'moon']];
-const sceneButton = (s, sign) => h('button', { onclick: async e => { const b = e.currentTarget; pop(b); b.classList.add('busy'); await act('scenario', { name: s.name }); b.classList.remove('busy'); readTv(); } }, icon(sign), s.name);
+const SCENES = ['Matin', 'Bonne nuit']; // another one joins them while it is active, to go back with a tap
+const sceneButton = s => h('button', { style: `--c:var(--${s.color || 'jaune'})`, 'aria-pressed': String(scenarioOn(s)), 'aria-label': s.name + (scenarioOn(s) ? ', actif : revenir comme avant' : ''), onclick: async e => { pop(e.currentTarget); await tapScenario(s); readTv(); } }, icon(scenarioOn(s) ? 'backtv' : s.icon || 'go'), h('span', {}, s.name));
 function quickBar() {
   const bar = $('qkBar'); if (!bar || !tvNow) return;
   const p = tvNow.player, m = tvNow.music;

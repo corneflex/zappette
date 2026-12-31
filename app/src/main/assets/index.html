@@ -71,6 +71,12 @@
     <g id="i-plug"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4"/></g>
     <g id="i-wave"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></g>
     <g id="i-queue"><path d="M4 6h16M4 12h9M4 18h9"/><path d="M16.500 12.800v6.400l5-3.200z" fill="currentColor" stroke="none"/></g>
+    <g id="i-music"><path d="M9 18V5.500l10-2V16"/><circle cx="6.300" cy="18" r="2.800" class="f"/><circle cx="16.300" cy="16" r="2.800" class="f"/></g>
+    <g id="i-game"><path d="M7.500 7h9a5 5 0 0 1 4.900 4l.9 4.300a2.600 2.600 0 0 1-4.600 2.100L15.800 15H8.200l-1.900 2.400a2.600 2.600 0 0 1-4.600-2.100L2.600 11a5 5 0 0 1 4.900-4zM8 9.800v3M6.500 11.300h3M16 11.300h.1"/></g>
+    <g id="i-book"><path d="M12 6.500C10 4.800 7 4.200 3 4.500v14c4-.3 7 .3 9 2 2-1.700 5-2.300 9-2v-14c-4-.3-7 .3-9 2zM12 6.500v14"/></g>
+    <g id="i-party"><path d="M8 9l7 7-11.500 4.500zM13 6.500c0-2 1-3 2.500-3.500M17.500 11c2 0 3-.8 3.500-2.500M15.500 8.500l3-3"/></g>
+    <g id="i-food"><path d="M6 3v6a2.500 2.500 0 0 0 5 0V3M8.500 3v18M17 21v-7M17 14c-2.500 0-3-2.500-3-5 0-3.500 1.500-6 3-6z"/></g>
+    <g id="i-pencil"><path d="M4 20l1.200-4.800L16.500 3.900a1.800 1.800 0 0 1 2.600 0l1 1a1.800 1.800 0 0 1 0 2.600L8.800 18.800zM14.500 6l3.500 3.500"/></g>
     <g id="i-grip"><path d="M5 9h14M5 15h14"/></g>
     <g id="i-shuffle"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.700 0 2.900-1.200 4-2.900M13.300 9.300C14.400 7.900 15.700 7 17.500 7H21M18.500 4l3 3-3 3M18.500 14l3 3-3 3"/></g>
     <g id="q-programmes" stroke="none"><rect fill="currentColor" opacity=".45" x="2" y="6" width="20" height="14" rx="4"/><path fill="currentColor" d="M7.200 1.600a1.200 1.200 0 0 1 1.700.1L12 5.200l3.100-3.500a1.200 1.200 0 0 1 1.800 1.600L14.300 6.200H9.700L7.100 3.300a1.200 1.200 0 0 1 .1-1.700zM10 9.500l5.500 3.500-5.500 3.500z"/></g>
@@ -228,9 +234,9 @@
     <div id="homeBody"></div>
   </section>
   <section id="view-scenarios" hidden>
-    <div class="head"><h1>Scénarios</h1><button class="link" data-edit="scenarios"></button></div>
-    <div id="scenarioList" class="list"></div>
-    <button id="addScenario" class="wide">Créer un scénario</button>
+    <div class="head"><h1>Scénarios</h1></div>
+    <div id="scenarioList"></div>
+    <div class="scnNew"><button id="addScenario" class="wide main">Créer un scénario</button><button id="askScenario" class="wide"><svg class="i" viewBox="0 0 24 24"><use href="#i-ai"/></svg>Créer avec l’IA</button></div>
   </section>
   <section id="view-radio" hidden>
     <div class="head"><h1>Radio</h1><button class="link" data-edit="stations"></button></div>
@@ -301,5 +307,6 @@
 <script src="day.js"></script>
 <script src="quick.js"></script>
 <script src="rooms.js"></script>
+<script src="scenarios.js"></script>
 </body>
 </html>

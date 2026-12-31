@@ -84,7 +84,7 @@ function toast(text, error = false) {
 async function act(method, args, quiet = false) {
   try {
     const result = await call(method, args);
-    if (!quiet && typeof result === 'string') toast(result);
+    if (!quiet && result && typeof result === 'string') toast(result);
     return { ok: true, result };
   } catch (e) {
     toast(e.message, true);
@@ -144,6 +144,7 @@ function render() {
   drawTops();
   if (tv.host && !setup) askNotices();
   if (window.quickState && window.drawRoom) { quickState(); beamState(); drawBeam(); beamSync(); } // all scripts must be loaded
+  if (window.drawScenario) drawScenario();
   fillView(view);
 }
 /** Updates a screen's content. A neighbouring page only needs it when the finger reveals it. */
@@ -548,7 +549,7 @@ const left = at => {
   const m = Math.max(0, Math.ceil((at - Date.now()) / 60000));
   return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 ? String(m % 60).padStart(2, '0') : '');
 };
-const describe = t => t.reminder || (t.command === 'arrete la radio' ? 'Arrêter la radio' : /^[ée]tein/i.test(t.command) ? 'Éteindre la TV' : t.command[0].toUpperCase() + t.command.slice(1));
+const describe = t => t.reminder || t.label || (t.command === 'arrete la radio' ? 'Arrêter la radio' : /^[ée]tein/i.test(t.command) ? 'Éteindre la TV' : t.command[0].toUpperCase() + t.command.slice(1));
 function renderTimers() {
   const [next, ...others] = state.timers;
   $('clockButton').classList.toggle('on', !!next);
@@ -1889,6 +1890,29 @@ function bigSlider(label, value, cls, shown, live, done) {
   box.show = v => { input.value = v; input.style.setProperty('--v', v + '%'); out.textContent = shown(v); };
   return box;
 }
+/** Colour wheel under the finger. [live] receives each colour, [done] the final one. */
+function colourWheel(live, done) {
+  const dot = h('i', {});
+  const wheel = h('div', { class: 'wheel', role: 'img', 'aria-label': 'Roue des couleurs : glisse le doigt pour choisir' }, dot);
+  const at = e => {
+    const r = wheel.getBoundingClientRect();
+    const x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2;
+    return [(Math.round(Math.atan2(y, x) * 180 / Math.PI) + 450) % 360, Math.min(100, Math.round(Math.hypot(x, y) / (r.width / 2) * 100))];
+  };
+  let down = false;
+  wheel.onpointerdown = e => { down = true; wheel.setPointerCapture(e.pointerId); buzz('tick'); live(...at(e)); };
+  wheel.onpointermove = e => { if (down) live(...at(e)); };
+  wheel.onpointerup = e => { if (down) { down = false; done(...at(e)); } };
+  wheel.onpointercancel = () => { down = false; };
+  wheel.show = (hue, saturation, on = true) => {
+    const angle = (hue - 90) * Math.PI / 180;
+    dot.style.left = 50 + Math.cos(angle) * saturation / 2 + '%';
+    dot.style.top = 50 + Math.sin(angle) * saturation / 2 + '%';
+    dot.style.background = `hsl(${hue} 100% ${100 - saturation / 2}%)`;
+    dot.hidden = !on;
+  };
+  return wheel;
+}
 function lightSheet(target) {
   const list = lightsOf(target);
   if (!list.length) return;
@@ -1909,21 +1933,8 @@ function lightSheet(target) {
   const toWarmth = v => (v <= 1 ? 0 : v);
   const white = can('whites') && bigSlider('Teinte du blanc', Math.max(1, s.warmth), 'white', warmWord, v => live({ warmth: toWarmth(v), coloured: false }), v => send({ warmth: toWarmth(v), coloured: false }));
 
-  const dot = h('i', {});
-  const wheel = can('colours') && h('div', { class: 'wheel', role: 'img', 'aria-label': 'Roue des couleurs : glisse le doigt pour choisir' }, dot);
   const pick = (hue, saturation) => ({ hue, saturation, coloured: true });
-  if (wheel) {
-    const at = e => {
-      const r = wheel.getBoundingClientRect();
-      const x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2;
-      return pick((Math.round(Math.atan2(y, x) * 180 / Math.PI) + 450) % 360, Math.min(100, Math.round(Math.hypot(x, y) / (r.width / 2) * 100)));
-    };
-    let down = false;
-    wheel.onpointerdown = e => { down = true; wheel.setPointerCapture(e.pointerId); buzz('tick'); live(at(e)); };
-    wheel.onpointermove = e => { if (down) live(at(e)); };
-    wheel.onpointerup = e => { if (down) { down = false; send(at(e)); } };
-    wheel.onpointercancel = () => { down = false; };
-  }
+  const wheel = can('colours') && colourWheel((hue, saturation) => live(pick(hue, saturation)), (hue, saturation) => send(pick(hue, saturation)));
   const tints = h('div', { class: 'tints' });
   const drawTints = () => tints.replaceChildren(
     ...TINTS.map(([name, hue, saturation]) => h('button', { style: `background:hsl(${hue} ${saturation}% 60%)`, 'aria-label': name, onclick: () => send(pick(hue, saturation)) })),
@@ -1957,13 +1968,7 @@ function lightSheet(target) {
     status.textContent = !s.on ? (one && one.wall ? 'Éteint' : 'Éteinte') : mood ? mood.name : can('dims') ? s.bright + ' %' : one && one.wall ? 'Allumé' : 'Allumée';
     if (bright) bright.show(s.bright);
     if (white) white.show(Math.max(1, s.warmth));
-    if (wheel) {
-      const angle = (s.hue - 90) * Math.PI / 180;
-      dot.style.left = 50 + Math.cos(angle) * s.saturation / 2 + '%';
-      dot.style.top = 50 + Math.sin(angle) * s.saturation / 2 + '%';
-      dot.style.background = `hsl(${s.hue} 100% ${100 - s.saturation / 2}%)`;
-      dot.hidden = !s.coloured;
-    }
+    if (wheel) wheel.show(s.hue, s.saturation, s.coloured);
     moods.childNodes.forEach(b => b.setAttribute('aria-pressed', String(s.on && b.dataset.mood === s.effect)));
     speed.hidden = !mood;
     if (bar) for (const b of bar.children) b.setAttribute('aria-selected', String(b.dataset.page === page));
@@ -2038,85 +2043,6 @@ $('homeSettings').onclick = () => {
     h('button', { class: 'wide danger', onclick: async () => { if ((await act('homeForget', {}, true)).ok) { closeSheet(); toast('Lumières oubliées.'); } } }, 'Oublier mes lumières'));
 };
 
-function renderScenarios() {
-  const e = editState('scenarios', $('scenarioList'));
-  refresh($('scenarioList'), [state.scenarios, e], () => state.scenarios.map(s => h('div', { class: 'item split' },
-    h('button', { onclick: async b => {
-      if (e) return scenarioSheet(s);
-      const item = b.currentTarget.parentElement;
-      item.classList.add('busy');
-      await act('scenario', { name: s.name });
-      item.classList.remove('busy');
-    } }, icon(e ? 'gear' : 'go'), h('span', {}, s.name, h('small', {}, stepsOf(s.steps).map(stepLabel).join(', ')))),
-    !e && h('button', { class: 'round', 'aria-label': 'Programmer ' + s.name, onclick: () => planSheet(s) }, icon('clock')))));
-}
-const stepsOf = text => text.split(/\s*[,;]\s*/).filter(Boolean);
-/** A channel noted by its number reads by its name. */
-function stepLabel(step) {
-  const m = /^mets la chaîne (\d+)$/i.exec(step);
-  const channel = m && state.channels.find(c => c.number === +m[1]);
-  const text = channel ? 'mets ' + channel.name : step;
-  return text[0].toUpperCase() + text.slice(1);
-}
-function planSheet(scenario) {
-  const time = h('input', { type: 'time', 'aria-label': 'Heure' });
-  sheet(h('h2', {}, 'Programmer « ' + scenario.name + ' »'), h('p', { class: 'hint' }, 'Une seule fois, à la prochaine heure choisie. Le téléphone doit être chez toi à ce moment-là.'),
-    h('div', { class: 'inline' }, time, h('button', { class: 'key', onclick: async () => {
-      if (!time.value) return toast('Choisis d’abord une heure.', true);
-      const [hour, minute] = time.value.split(':').map(Number);
-      const date = new Date();
-      date.setHours(hour, minute, 0, 0);
-      if (date <= new Date()) date.setDate(date.getDate() + 1);
-      if ((await act('timer', { at: date.getTime(), command: scenario.name })).ok) closeSheet();
-    } }, 'Programmer')));
-}
-/** Builds a scenario step by step. Each step is an order in French, which can also be typed. */
-function scenarioSheet(scenario) {
-  const steps = scenario ? stepsOf(scenario.steps) : [];
-  const name = h('input', { value: scenario ? scenario.name : '', placeholder: 'Soirée film', autocomplete: 'off' });
-  const list = h('div', { class: 'list' });
-  const adder = h('div', { class: 'field' });
-  const add = step => { steps.push(step); adder.replaceChildren(); draw(); };
-  const choose = (label, options) => {
-    const select = h('select', { 'aria-label': label }, ...options.map(([value, text]) => h('option', { value }, text)));
-    adder.replaceChildren(h('div', { class: 'inline' }, select, h('button', { type: 'button', class: 'key', onclick: () => add(select.value) }, 'Ajouter')));
-  };
-  // "mets Arte" would open the Arte app if it is in the list: the number removes the doubt.
-  const channelStep = c => (state.apps.concat(state.stations).some(x => plain(x.name) === plain(c.name)) || /[,;]|\bet\b|\bpuis\b/i.test(c.name) ? 'mets la chaîne ' + c.number : 'mets ' + c.name);
-  const kinds = [
-    ['Chaîne', () => choose('Chaîne', state.channels.map(c => [channelStep(c), c.name]))],
-    ['Appli', () => choose('Appli', state.apps.map(a => ['lance ' + a.name, a.name]))],
-    ['Radio', () => choose('Radio', state.stations.map(s => ['écoute la radio ' + s.name, s.name]))],
-    ['Volume', () => choose('Volume', [5, 10, 15, 20, 25, 30, 35, 40, 50].map(v => ['volume à ' + v, v + ' %']))],
-    ['Éteindre', () => choose('Éteindre', [['éteins', 'Tout de suite'], ...[15, 30, 45, 60, 90, 120].map(m => [`éteins dans ${m} minutes`, 'Dans ' + left(Date.now() + m * 60000 - 1000)])])],
-    ['Allumer', () => add('allume la TV')],
-    state.home.ready && ['Lumières', () => choose('Lumières', [['mode cinéma', 'Mode cinéma'], ['ambiance normale', 'Ambiance normale'], ['ambiance tamisée', 'Ambiance tamisée'], ['ambiance boîte de nuit', 'Ambiance boîte de nuit'], ['alterne les couleurs', 'Couleurs alternées'], ['fin du mode cinéma', 'Fin du mode cinéma'],
-      ...['la lumière', ...homeRooms().filter(Boolean).filter(r => !/[,;]|\bet\b|\bpuis\b/i.test(r)).map(r => 'la lumière de ' + r)].flatMap(w => [['allume ' + w, 'Allumer ' + w], ['tamise ' + w, 'Tamiser ' + w], ['éteins ' + w, 'Éteindre ' + w]])])],
-    ['Attendre', () => choose('Attendre', [3, 5, 10, 20, 30, 60].map(n => [`attends ${n} secondes`, n + ' secondes']))],
-    ['Écrire', () => {
-      const input = h('input', { placeholder: 'Par exemple : coupe le son', autocomplete: 'off', autocapitalize: 'off' });
-      adder.replaceChildren(h('div', { class: 'inline' }, input, h('button', { type: 'button', class: 'key', onclick: () => { stepsOf(input.value).forEach(s => steps.push(s)); adder.replaceChildren(); draw(); } }, 'Ajouter')));
-      input.focus();
-    }],
-  ].filter(Boolean);
-  const draw = () => list.replaceChildren(...(steps.length ? steps.map((step, i) => h('div', { class: 'item split' }, h('span', {}, stepLabel(step)),
-    i > 0 && h('button', { type: 'button', class: 'round', 'aria-label': 'Monter', onclick: () => { steps.splice(i - 1, 0, ...steps.splice(i, 1)); draw(); } }, icon('up')),
-    h('button', { type: 'button', class: 'round', 'aria-label': 'Retirer', onclick: () => { steps.splice(i, 1); draw(); } }, icon('minus'))))
-    : [h('p', { class: 'hint' }, 'Aucune étape pour l’instant.')]));
-  draw();
-  const others = state.scenarios.filter(s => s !== scenario);
-  const at = scenario ? state.scenarios.indexOf(scenario) : others.length;
-  sheet(h('form', { class: 'field', style: 'gap:14px', onsubmit: async e => {
-    e.preventDefault();
-    if (!name.value.trim() || !steps.length) return toast(name.value.trim() ? 'Ajoute au moins une étape.' : 'Donne un nom au scénario.', true);
-    const next = { name: name.value.trim(), steps: steps.join(', ') };
-    if ((await act('saveScenarios', { items: [...others.slice(0, at), next, ...others.slice(at)] }, true)).ok) closeSheet();
-  } }, h('h2', {}, scenario ? 'Modifier le scénario' : 'Créer un scénario'), h('label', { class: 'field' }, 'Nom', name), list,
-  h('p', { class: 'hint' }, 'Ajouter une étape'), h('div', { class: 'row four kinds' }, ...kinds.map(([label, onclick]) => h('button', { type: 'button', class: 'key', onclick }, label))), adder,
-  h('button', { class: 'wide main' }, 'Enregistrer'),
-  scenario && h('button', { type: 'button', class: 'wide danger', onclick: async () => { if ((await act('saveScenarios', { items: others }, true)).ok) closeSheet(); } }, 'Supprimer')));
-}
-$('addScenario').onclick = () => scenarioSheet(null);
 $('addStation').onclick = () => edit('stations', { name: '', url: '', image: '', favorite: false }, true);
 
 // ---- Single search: your channels, apps and radios, the TV programme, then the TV itself
@@ -2291,12 +2217,14 @@ async function ask(text, voice = false, note = '') {
   try {
     if (gxTrouble && !note && text.length < 3000) note = `\n\n[Erreur A2UI : ${gxTrouble}]`;
     gxTrouble = '';
-    const { answer, ui, uiError } = await call('ask', { text, ...(photo && { photo }), ...(voice && { voice }), ...(note && { note }) });
+    const made = !photo && canTalk() && SCENARIO_ASK.test(text) && await scenarioTalk(text);
+    const { answer, ui, uiError } = made || await call('ask', { text, ...(photo && { photo }), ...(voice && { voice }), ...(note && { note }) });
     said = answer;
     if (answer) lastTalk = { q: text || 'Une photo de la TV', a: answer };
     wait.remove();
     lastAnswer = answer || !ui ? say('it', tidy(answer) || answer || 'Je n’ai pas réussi à composer cette interface. Redemande-la.') : mine;
     busy = false; // otherwise the images would wait for the next question
+    if (made) under(h('button', { class: 'try', onclick: made.open }, 'Voir et modifier le scénario'));
     let kinds = new Set();
     if (ui) kinds = showInterface(ui, el => under(h('div', { class: 'gxPlace' }, el)));
     if (uiError) gxTrouble = JSON.stringify({ version: '1.0', error: { code: 'VALIDATION_FAILED', surfaceId: '', path: '/', message: uiError } });

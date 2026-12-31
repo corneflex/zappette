@@ -14,8 +14,8 @@ android {
         minSdk = 26
         // 33 is enough outside the Play Store and avoids the edge-to-edge display enforced from 35.
         targetSdk = 33
-        versionCode = 59
-        versionName = "2.23"
+        versionCode = 60
+        versionName = "2.24"
     }
 
     sourceSets["main"].java.srcDir("../commun")

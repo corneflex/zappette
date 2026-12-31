@@ -962,16 +962,16 @@ class AppController(
         "pilotPair" -> { awaitReady(); pilot.pair() }
         "tvSend" -> tvSend(a.getString("code"))
         "homeAdopt" -> { house.adopt(a.getJSONObject("home")); publish(); null }
-        "scenario" -> scenarios.start(catalog.findScenario(a.getString("name")) ?: throw TvException("Ce scénario n'existe plus.")).joinToString(" ")
+        "scenario" -> scenarios.tap(catalog.findScenario(a.getString("name")) ?: throw TvException("Ce scénario n'existe plus."))
         "scenarioTry" -> {
             val s = a.getJSONObject("scenario"); val list = s.getJSONArray("actions").map { it }
             if (list.isEmpty()) throw TvException("Ajoute d'abord une étape.")
             list.forEach(::understood)
-            scenarios.start(Scenario(s.optString("name").trim().ifEmpty { "Essai" }, list.map(Actions::check)), draft = true).joinToString(" ")
+            scenarios.tap(Scenario(s.optString("name").trim().ifEmpty { "Essai" }, list.map(Actions::check)), draft = true)
         }
         "scenarioUndo" -> scenarios.undo()
         "scenarioDraft" -> composeScenario(a.getString("text").trim(), a.optJSONObject("current"))
-        "scenarioSay" -> JSONArray(a.getJSONArray("actions").map { it }.map { scenarios.say(Actions.check(it)) })
+        "scenarioSay" -> JSONArray(a.getJSONArray("actions").map { it }.onEach(::understood).map { scenarios.say(Actions.check(it)) })
         "timer" -> local.schedule(
             if (a.has("at")) a.getLong("at") else guide.now() + a.getInt("minutes") * 60_000L, a.getString("command"),
         ).also { publish() }

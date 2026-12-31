@@ -71,7 +71,7 @@ Life of an active scenario:
 
 - One at a time. Starting another one replaces it, and its "before" is the state at that moment, so it includes what the first one did.
 - Starting the active one again by voice keeps the first "before".
-- It ends after 6 hours, or when the TV is turned on or off by something other than the scenario (after 5 seconds, since a TV sometimes reports itself off for a moment). "Bonne nuit" can thus be used again the next evening.
+- It ends after 6 hours, or, if it touched the TV, when the TV is turned on or off by something other than the scenario (after 5 seconds, since a TV sometimes reports itself off for a moment). "Bonne nuit" can thus be used again the next evening.
 - The saved state survives a restart of the app.
 - **Only a tap on the scenario toggles.** Voice, schedules, widgets and Claude always start it. "Annule le scénario" and "remets comme avant" undo it.
 

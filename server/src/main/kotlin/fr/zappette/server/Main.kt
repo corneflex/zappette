@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
-internal const val VERSION = "2.23"
+internal const val VERSION = "2.24"
 private const val NAME = "zappette-mac"
 
 /** Exiting at once would cut the connection before the TV has read the last keys. */

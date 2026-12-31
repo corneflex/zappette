@@ -24,3 +24,10 @@ tasks.register<JavaExec>("dev") {
     mainClass = "fr.zappette.core.DevServerKt"
     args(rootProject.file("app/src/main/assets").path, layout.buildDirectory.file("dev-data.json").get().asFile.path, "8080")
 }
+/** The same with simulated lamps (tools/fake_tuya.py, port 8097) and a simulated Claude (port 8098), for tools/scenarios.js: http://localhost:8081 */
+tasks.register<JavaExec>("devHome") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "fr.zappette.core.DevServerKt"
+    args(rootProject.file("app/src/main/assets").path, layout.buildDirectory.file("dev-home.json").get().asFile.path, "8081", "http://127.0.0.1:8098", "https://api.themoviedb.org/3", "http://127.0.0.1:8097")
+    doFirst { layout.buildDirectory.file("dev-home.json").get().asFile.delete() }
+}

@@ -209,12 +209,18 @@ class Scenarios(
     // ---- Starting
 
     /** Always starts, even if already active: only a tap toggles, and the interface decides that. */
-    fun start(s: Scenario, draft: Boolean = false): List<String> {
+    fun start(s: Scenario, draft: Boolean = false): List<String> = launch(s, draft).said
+
+    /** The same for a tap: what was done is seen, so only what went wrong is said. */
+    fun tap(s: Scenario, draft: Boolean = false): String = launch(s, draft).missed.let { if (it.isEmpty()) if (stop || active == null) "" else "« ${s.name} » est lancé." else "« ${s.name} » est lancé, sauf : ${it.joinToString(" ")}" }
+
+    private class Run(val said: List<String>, val missed: List<String>)
+    private fun launch(s: Scenario, draft: Boolean): Run {
         stop = true
         return lock.withLock { stop = false; running = true; try { run(s, draft) } finally { running = false; changed() } }
     }
 
-    private fun run(s: Scenario, draft: Boolean): List<String> {
+    private fun run(s: Scenario, draft: Boolean): Run {
         val old = load()?.takeIf { it.getString("name") == s.name && it.optBoolean("draft") == draft }
         old?.getJSONArray("timers")?.let { t -> for (i in 0 until t.length()) timers.cancel(t.getInt(i)) }
         val before = old?.getJSONObject("before") ?: JSONObject()
@@ -236,7 +242,7 @@ class Scenarios(
         }
         a.put("at", now()); save(a)
         if (problems.isNotEmpty() && problems.size == said.size) { if (a.getJSONArray("touched").length() == 0) save(null); throw problems[0] }
-        return said
+        return Run(said, problems.map { it.message.orEmpty() })
     }
 
     /** An action whose time has come. It still belongs to the scenario that scheduled it, if that one is still active. */

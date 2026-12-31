@@ -345,7 +345,7 @@ class HouseTest {
         // No TV is configured here: the lights answer all the same.
         assertTrue((call("ask", "text" to "éteins le plafonnier") as JSONObject).getString("answer").startsWith("Plafonnier"))
         assertFalse(last("Plafonnier").getBoolean("switch_led"))
-        assertTrue(call("scenario", "name" to "Cinéma").toString().startsWith("Ambiance cinéma"))
+        assertTrue(call("scenario", "name" to "Cinéma").toString().startsWith("« Cinéma » est lancé"))
         assertEquals("Cinéma", (call("state") as JSONObject).getJSONObject("scenario").getString("name"))
         assertTrue(call("scenarioUndo").toString().startsWith("C'est comme avant « Cinéma »."))
         assertTrue((call("state") as JSONObject).isNull("scenario"))
