@@ -10,8 +10,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
 /**
- * Fait tourner l'interface et le vrai cœur sur l'ordinateur, sans Android : http://localhost:8080.
- * Arguments : dossier des assets, fichier de données, port, URL de l'API Claude (facultatif, pour les tests).
+ * Runs the interface and the real core on the computer, without Android: http://localhost:8080.
+ * Arguments: assets folder, data file, port, Claude API URL (optional, for tests).
  */
 fun main(args: Array<String>) {
     val assets = File(args[0])

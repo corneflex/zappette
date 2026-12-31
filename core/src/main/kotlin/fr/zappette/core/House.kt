@@ -9,39 +9,39 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
- * Lumières, interrupteurs et prises Smart Life (Tuya) de la maison. Les ordres passent par le Wi-Fi ; si un appareil n'y répond pas,
- * ils passent par internet tant que l'accès Tuya est valable.
+ * The home's Smart Life (Tuya) lights, switches and plugs. Orders go over the Wi-Fi; if a device does not answer there,
+ * they go over the Internet as long as the Tuya access is valid.
  */
 class House(
     private val store: Store,
     private val centers: List<String> = TuyaCloud.CENTERS,
-    /** Garde le Wi-Fi à l'écoute des annonces le temps d'une recherche. */
+    /** Keeps the Wi-Fi listening to announcements for the length of a search. */
     private val listening: (() -> Unit) -> Unit = { it() },
     private val neighbours: () -> List<String> = TuyaLink.Companion::neighbours,
     private val port: Int = TuyaLink.PORT,
     private val now: () -> Long = System::currentTimeMillis,
     private val changed: () -> Unit = {},
 ) {
-    /** [points] associe chaque fonction Tuya à son numéro local ; [ranges] donne les bornes des réglages. */
+    /** [points] maps each Tuya function to its local number; [ranges] gives the settings' bounds. */
     private class Device(
         val id: String, val name: String, val category: String, val key: String, val sub: Boolean, seen: Map<String, Int>, val ranges: Map<String, IntRange>,
-        /** Noms donnés dans Smart Life aux boutons d'un interrupteur. */
+        /** Names given in Smart Life to a switch's buttons. */
         val gangs: Map<String, String> = emptyMap(),
-        /** L'appareil réel : les boutons d'un même interrupteur partagent sa clé et sa liaison. */
+        /** The real device: buttons of the same switch share its key and connection. */
         val base: String = id,
     ) {
-        // Selon la page interrogée, Tuya nomme « bright_value » aussi bien l'ancien réglage (point 3, sur 255) que le nouveau
-        // (point 22, sur 1000). Le numéro du point tranche : sans cela, la lampe plafonne au quart de sa puissance.
+        // Depending on the page queried, Tuya calls "bright_value" both the old setting (point 3, out of 255) and the new one
+        // (point 22, out of 1000). The point number settles it: without that, the lamp tops out at a quarter of its power.
         val points: Map<String, Int> = seen.mapKeys { (code, point) -> if (point in 20..29 && code in NEWER) code + "_v2" else code }
         val switches = points.keys.filter { SWITCH.matches(it) }.sorted()
         val bright = listOf("bright_value_v2", "bright_value").firstOrNull { it in points } ?: points.keys.filter { GANG_BRIGHT.matches(it) }.minOrNull()
         val warmth = listOf("temp_value_v2", "temp_value").firstOrNull { it in points }
         val colour = listOf("colour_data_v2", "colour_data").firstOrNull { it in points }
         val mode = "work_mode".takeIf { it in points }
-        /** La lampe sait jouer seule une suite de couleurs. */
+        /** The lamp can play a colour sequence by itself. */
         val scene = "scene_data_v2".takeIf { it in points && mode != null && colour != null }
 
-        /** Nom sous lequel le service de Tuya connaît ce réglage. */
+        /** Name under which Tuya's service knows this setting. */
         private val older = NEWER.any { it != "colour_data" && it in ranges && it + "_v2" !in ranges }
         fun cloudCode(code: String) = if (older) code.removeSuffix("_v2") else code
 
@@ -54,7 +54,7 @@ class House(
 
         val wall get() = category in WALLS
 
-        /** Un élément par bouton : « allume la cuisine » ne doit pas allumer aussi le couloir voisin. */
+        /** One item per button: "allume la cuisine" must not also light the corridor next door. */
         fun split(): List<Device> {
             val numbered = switches.filter { it.last().isDigit() }
             if (numbered.size < 2 || category !in WALLS && category !in PLUGS) return listOf(this)
@@ -68,28 +68,28 @@ class House(
             .put("ranges", JSONObject().also { o -> ranges.forEach { (k, v) -> o.put(k, JSONArray(listOf(v.first, v.last))) } })
     }
 
-    /** Ce que l'on sait d'un appareil. Les pourcentages vont de 1 à 100, la teinte de 0 à 359. */
+    /** What is known of a device. Percentages go from 1 to 100, hue from 0 to 359. */
     private class State(val on: Boolean, val bright: Int, val warmth: Int, val hue: Int, val saturation: Int, val coloured: Boolean, val via: String)
 
-    /** [feeds] : les ampoules connectées dont cet interrupteur coupe le courant. */
+    /** [feeds]: the smart bulbs whose power this switch cuts. */
     private class Label(val name: String, val room: String, val light: Boolean?, val feeds: List<String>)
 
-    /** Les appareils tels que Tuya les donne, et ce que l'on pilote : un élément par bouton. */
+    /** The devices as Tuya gives them, and what we control: one item per button. */
     @Volatile private var owned: List<Device> = load()
     @Volatile private var devices: List<Device> = owned.flatMap { it.split() }
-    /** Interrupteurs que Zappette vient d'allumer : leurs ampoules mettent quelques secondes à revenir sur le Wi-Fi. */
+    /** Switches Zappette has just turned on: their bulbs take a few seconds to return to the Wi-Fi. */
     private val powered = ConcurrentHashMap<String, Long>()
     private val states = ConcurrentHashMap<String, State>()
     private val hosts = ConcurrentHashMap<String, TuyaLink.Host>()
-    /** Liaisons gardées ouvertes un instant, pour suivre un curseur sans se reconnecter à chaque pas. */
+    /** Connections kept open for a moment, to follow a slider without reconnecting at every step. */
     private val links = HashMap<String, Open>()
     private class Open(val link: TuyaLink)
-    /** Suites de couleurs en cours, jouées par la lampe elle-même ou, à défaut, par Zappette ([running]). */
+    /** Current colour sequences, played by the lamp itself or, failing that, by Zappette ([running]). */
     private val effects = ConcurrentHashMap<String, String>()
     private val running = ConcurrentHashMap<String, Thread>()
-    /** Écriture des couleurs vue sur l'appareil : 12 ou 14 chiffres. */
+    /** Colour encoding seen on the device: 12 or 14 digits. */
     private val colourSize = ConcurrentHashMap<String, Int>()
-    /** Appareils muets sur le Wi-Fi : on ne les réessaie pas à chaque geste. */
+    /** Devices silent on the Wi-Fi: we do not retry them at every gesture. */
     private val silent = ConcurrentHashMap<String, Long>()
     private val locks = ConcurrentHashMap<String, Any>()
     @Volatile private var searchedAt = 0L
@@ -102,9 +102,9 @@ class House(
         store.get(HOSTS)?.let { saved -> JSONObject(saved).let { o -> o.keys().forEach { id -> o.getJSONArray(id).let { hosts[id] = TuyaLink.Host(it.getString(0), it.getString(1)) } } } }
     }
 
-    // ---- Liaison avec Tuya
+    // ---- Connection with Tuya
 
-    /** Vérifie les codes du projet Tuya et récupère les appareils. */
+    /** Checks the Tuya project's codes and fetches the devices. */
     fun connect(id: String, secret: String): String {
         val key = id.trim()
         val hidden = secret.trim()
@@ -121,7 +121,7 @@ class House(
         throw problem ?: TvException("Ton projet Tuya ne voit aucun appareil. Relie ton appli Smart Life dans Devices > Link App Account, puis réessaie.")
     }
 
-    /** Relit la liste, après l'ajout ou la réinitialisation d'un appareil. */
+    /** Reads the list again, after a device was added or reset. */
     fun reload(): String {
         val service = service() ?: throw TvException("Relie d'abord Smart Life.")
         val found = service.devices().ifEmpty { throw TvException("Tuya ne renvoie plus aucun appareil. La liste actuelle est gardée.") }
@@ -135,7 +135,7 @@ class House(
         val shapes = HashMap<String, Pair<Map<String, Int>, Map<String, IntRange>>>()
         val list = known.mapNotNull { d ->
             val id = d.getString("id")
-            // Deux appareils du même modèle ont les mêmes points : une seule question par modèle ménage l'accès gratuit.
+            // Two devices of the same model have the same points: a single question per model spares the free access.
             val (points, ranges) = shapes.getOrPut(d.optString("product_id").ifEmpty { id }) {
                 val points = try { service.points(id) } catch (_: TuyaCloud.Refused) { emptyMap() }
                 points.ifEmpty { usual(d.optJSONArray("status")?.map { it.getString("code") }.orEmpty()) } to try { service.ranges(id) } catch (_: TuyaCloud.Refused) { emptyMap() }
@@ -180,10 +180,10 @@ class House(
             d.optJSONObject("gangs")?.let { g -> g.keys().asSequence().toList().associateWith { g.getString(it) } }.orEmpty())
     }
 
-    /** De quoi piloter les mêmes appareils depuis le Mac, sans les codes du compte Tuya. */
+    /** What it takes to control the same devices from the Mac, without the Tuya account's codes. */
     fun share(): JSONObject = JSONObject().put("devices", JSONArray(owned.map { it.json() })).put("labels", JSONObject(store.get(LABELS) ?: "{}")).put("hosts", JSONObject(store.get(HOSTS) ?: "{}"))
 
-    /** Côté Mac : reprend ce que le téléphone a confié. Une liste vide retire tout. */
+    /** Mac side: takes in what the phone handed over. An empty list removes everything. */
     fun adopt(shared: JSONObject) {
         val list = parse(shared.getJSONArray("devices").toString())
         if (list.isEmpty()) { forget(); store.put(LABELS, null); return }
@@ -194,18 +194,18 @@ class House(
         silent.clear()
     }
 
-    // ---- Noms et pièces
+    // ---- Names and rooms
 
     private fun labels(): JSONObject = JSONObject(store.get(LABELS) ?: "{}")
     private fun label(d: Device): Label = labels().let { all ->
         val l = all.optJSONObject(d.id)
-        // Rangé avant d'être séparé en boutons, l'interrupteur transmet sa pièce.
+        // Assigned before being split into buttons, the switch passes on its room.
         val room = l?.optString("room") ?: all.optJSONObject(d.base)?.optString("room").orEmpty()
         Label(l?.optString("name").orEmpty().ifEmpty { d.name }, room, if (l?.has("light") == true) l.getBoolean("light") else null, l?.optJSONArray("feeds")?.let { f -> (0 until f.length()).map { f.getString(it) } }.orEmpty())
     }
-    /** Un interrupteur mural commande des lampes, sauf si son nom dit autre chose. */
+    /** A wall switch controls lamps, unless its name says otherwise. */
     private fun usualLight(d: Device) = d.category in LIGHTS || d.category in listOf("kg", "tgkg") && !NOT_LAMP.containsMatchIn(normalize(d.name))
-    /** Ce que « les lumières » désigne. Un interrupteur qui alimente des ampoules connectées reste allumé : sans courant, elles n'obéiraient plus. */
+    /** What "les lumières" designates. A switch that powers smart bulbs stays on: without power, they would no longer obey. */
     private fun isLight(d: Device) = label(d).let { it.feeds.isEmpty() && (it.light ?: usualLight(d)) }
     private fun feeder(d: Device): Device? = if (d.category !in LIGHTS) null else devices.firstOrNull { it.id != d.id && d.id in label(it).feeds }
     private fun fed(d: Device): List<Device> = label(d).feeds.let { ids -> devices.filter { it.id in ids } }
@@ -216,7 +216,7 @@ class House(
         val device = devices.firstOrNull { it.id == id } ?: throw TvException("Cet appareil n'est plus dans la liste.")
         val lamps = if (device.category in LIGHTS) emptyList() else feeds.filter { f -> devices.any { it.id == f && it.category in LIGHTS } }
         val all = labels()
-        // Une ampoule n'a qu'un interrupteur.
+        // A bulb has only one switch.
         if (lamps.isNotEmpty()) for (key in all.keys().asSequence().toList()) all.getJSONObject(key).let { o -> o.optJSONArray("feeds")?.let { f -> o.put("feeds", JSONArray((0 until f.length()).map { f.getString(it) } - lamps.toSet())) } }
         all.put(id, JSONObject().put("name", name.trim().take(40).takeIf { it != device.name }.orEmpty()).put("room", room.trim().take(40)).also {
             if (light != usualLight(device)) it.put("light", light)
@@ -244,7 +244,7 @@ class House(
                 .put("codes", d.points.entries.sortedBy { it.value }.joinToString(", ") { "${it.key} (${it.value})" })
         })
 
-    /** Résumé pour l'IA. */
+    /** Summary for the AI. */
     fun status(): JSONArray {
         needed()
         refresh()
@@ -259,13 +259,13 @@ class House(
         }
     }
 
-    // ---- Lecture
+    // ---- Reading
 
-    /** Relit l'état de tous les appareils. */
+    /** Reads the state of all devices again. */
     fun refresh() {
         val list = devices
         if (list.isEmpty()) return
-        // Les interrupteurs d'abord : inutile de chercher une ampoule dont le courant est coupé.
+        // Switches first: no point looking for a bulb whose power is cut.
         val (first, second) = list.filter { !it.sub && it.key.isNotEmpty() }.partition { label(it).feeds.isNotEmpty() }
         for (local in listOf(first, second.filter { d -> first.none { it.base == d.base } && feeder(d)?.let { off(it) } != true })) {
             if (local.any { !hosts.containsKey(it.base) }) search()
@@ -277,7 +277,7 @@ class House(
         }
         list.filter { d -> feeder(d)?.let { off(it) } == true }.forEach(::cut)
         val rest = list.filter { states[it.id]?.via != "wifi" && feeder(it)?.let { s -> off(s) } != true }
-        // Une question par minute au plus : l'accès gratuit de Tuya les compte.
+        // One question per minute at most: Tuya's free access counts them.
         if (rest.isNotEmpty() && now() - askedCloudAt > 60_000) service()?.let { service ->
             askedCloudAt = now()
             try { service.status(rest.map { it.base }.distinct()).forEach { (id, status) -> read(rest.filter { it.base == id }, values(status), "cloud") } } catch (_: TvException) {}
@@ -287,7 +287,7 @@ class House(
 
     private fun read(gangs: List<Device>, values: Map<String, Any>, via: String) = gangs.forEach { read(it, values, via) }
 
-    /** Son interrupteur est coupé : la lampe est éteinte, et muette. */
+    /** Its switch is off: the lamp is off, and silent. */
     private fun cut(d: Device) { stopEffect(d); states[d.id].let { s -> states[d.id] = State(false, s?.bright ?: 0, s?.warmth ?: 0, s?.hue ?: 0, s?.saturation ?: 0, s?.coloured == true, "") } }
 
     private fun State.via(via: String) = State(on, bright, warmth, hue, saturation, coloured, via)
@@ -295,7 +295,7 @@ class House(
     private fun points(d: Device, dps: JSONObject): Map<String, Any> = d.points.entries.mapNotNull { (code, point) -> dps.opt(point.toString())?.let { code to it } }.toMap()
     private fun values(status: JSONArray): Map<String, Any> = status.map { it.getString("code") to it.get("value") }.toMap()
 
-    /** Complète l'état connu avec les valeurs reçues, parfois quelques-unes seulement. */
+    /** Completes the known state with the values received, sometimes only a few. */
     private fun read(d: Device, values: Map<String, Any>, via: String) {
         val old = states[d.id]
         val on = d.switches.mapNotNull { values[it] as? Boolean }.let { if (it.isEmpty()) old?.on == true else it.any { on -> on } }
@@ -305,7 +305,7 @@ class House(
         val white = d.bright?.let { code -> (values[code] as? Number)?.let { percent(it.toInt(), d.range(code)) } }
         val bright = (if (coloured) colour?.get(2) else white) ?: old?.bright ?: white ?: 0
         val warmth = d.warmth?.let { code -> (values[code] as? Number)?.let { d.range(code).let { r -> (it.toInt() - r.first) * 100 / maxOf(1, r.last - r.first) } } } ?: old?.warmth ?: 0
-        // Changée ailleurs, dans Smart Life par exemple, la lampe a quitté sa suite de couleurs.
+        // Changed elsewhere, in Smart Life for example, the lamp has left its colour sequence.
         if (!running.containsKey(d.id) && (!on || d.mode?.let { values[it] }?.let { it != "scene" } == true)) effects.remove(d.id)
         states[d.id] = State(on, bright.coerceIn(0, 100), warmth.coerceIn(0, 100), colour?.get(0) ?: old?.hue ?: 0, colour?.get(1) ?: old?.saturation ?: 0, coloured, via)
     }
@@ -313,7 +313,7 @@ class House(
     private fun percent(value: Int, range: IntRange) = 1 + Math.round((value - range.first) * 99f / maxOf(1, range.last - range.first))
     private fun raw(percent: Int, range: IntRange) = range.first + Math.round((percent.coerceIn(1, 100) - 1) * (range.last - range.first) / 99f)
 
-    /** Teinte, saturation et intensité, quel que soit le format : 12 ou 14 chiffres sur le Wi-Fi, JSON par internet. */
+    /** Hue, saturation and brightness, whatever the format: 12 or 14 digits over the Wi-Fi, JSON over the Internet. */
     private fun parseColour(text: String): List<Int>? = try {
         when {
             text.startsWith("{") -> JSONObject(text).let { o -> listOf(o.getInt("h"), o.getInt("s"), o.getInt("v")) }.let { (h, s, v) -> if (maxOf(s, v) > 255) listOf(h, s / 10, v / 10) else listOf(h, s * 100 / 255, v * 100 / 255) }
@@ -323,9 +323,9 @@ class House(
         }
     } catch (_: NumberFormatException) { null } catch (_: JSONException) { null }
 
-    // ---- Ordres
+    // ---- Orders
 
-    /** Change un appareil : on, bright, warmth, ou hue et saturation. */
+    /** Changes a device: on, bright, warmth, or hue and saturation. */
     fun set(id: String, a: JSONObject) {
         stopFilm()
         val device = devices.firstOrNull { it.id == id } ?: throw TvException("Cet appareil n'est plus dans la liste.")
@@ -334,7 +334,7 @@ class House(
         changed()
     }
 
-    /** Change toute une pièce, ou toutes les lumières si [room] est vide. */
+    /** Changes a whole room, or all the lights if [room] is empty. */
     fun setRoom(room: String, a: JSONObject): String {
         needed()
         stopFilm()
@@ -368,7 +368,7 @@ class House(
                 if (state?.coloured == true && d.colour != null && !(a.optBoolean("white") && d.bright != null)) values[d.colour] = listOf(state.hue, state.saturation, bright)
                 else {
                     val code = d.bright ?: throw TvException("« ${label(d).name} » ne se tamise pas.")
-                    // Une scène ou le mode musique ignorerait l'intensité.
+                    // A scene or the music mode would ignore the brightness.
                     if (d.mode != null) values[d.mode] = "white"
                     values[code] = raw(bright, d.range(code))
                 }
@@ -379,7 +379,7 @@ class House(
 
     private fun mood(key: String) = JSONObject((MOODS.firstOrNull { it.first == key } ?: throw TvException("Cette ambiance n'existe pas.")).third)
 
-    /** Accorde un blanc à ce que la lampe sait faire. */
+    /** Adapts a white to what the lamp can do. */
     private fun fit(d: Device, a: JSONObject) {
         if (d.warmth == null) {
             a.remove("warmth")
@@ -392,7 +392,7 @@ class House(
         running.remove(d.id)?.interrupt()
     }
 
-    /** Une suite de couleurs. La plupart des lampes récentes la jouent seules, téléphone éteint ; les autres suivent Zappette. */
+    /** A colour sequence. Most recent lamps play it by themselves, phone off; the others follow Zappette. */
     private fun play(d: Device, name: String, a: JSONObject, speed: Int) {
         val effect = a.optJSONArray("colours")?.let { l -> Effect(a.optBoolean("jump"), 9000, 500, (0 until l.length()).map { l.getJSONArray(it).let { c -> c.getInt(0).mod(360) to c.getInt(1).coerceIn(0, 100) } }) } ?: EFFECTS[name] ?: throw TvException("Cet effet n'existe pas.")
         if (d.colour == null) throw TvException("« ${label(d).name} » n'a pas de couleurs.")
@@ -408,7 +408,7 @@ class House(
             send(d, LinkedHashMap<String, Any>().also { v -> d.switches.forEach { v[it] = true }; d.mode?.let { v[it] = "colour" }; v[d.colour] = listOf(hue, saturation, bright) })
         }
         step(0)
-        // Par internet, chaque pas compterait dans l'accès gratuit de Tuya.
+        // Over the Internet, each step would count against Tuya's free access.
         if (states[d.id]?.via != "wifi") throw TvException("« ${label(d).name} » n'est joignable que par internet : elle ne peut pas alterner les couleurs.")
         val pause = effect.slow - (effect.slow - effect.fast) * speed / 100
         val lock = locks.getOrPut(d.id) { Any() }
@@ -433,7 +433,7 @@ class House(
         player.start()
     }
 
-    /** Une suite de couleurs telle que la lampe la range : numéro, puis pour chaque couleur attente, durée, passage, teinte, saturation et intensité. */
+    /** A colour sequence as the lamp stores it: number, then for each colour wait, duration, transition, hue, saturation and brightness. */
     private class Show(private val effect: Effect, speed: Int, private val bright: Int) {
         private val pace = 20 + speed * 7 / 10
         fun hex() = "07" + effect.colours.joinToString("") { (h, s) -> "%02x%02x%02x%04x%04x%04x%04x%04x".format(pace, pace, if (effect.jump) 1 else 2, h, s * 10, bright * 10, 0, 0) }
@@ -447,13 +447,13 @@ class House(
         val lights = values[d.switches.first()] == true
         val feeder = feeder(d)
         if (feeder != null) {
-            if (!lights && off(feeder)) return cut(d) // déjà éteinte, faute de courant
+            if (!lights && off(feeder)) return cut(d) // already off, for lack of power
             if (lights && off(feeder)) power(feeder)
         }
         try {
             order(d, values)
         } catch (e: TvException) {
-            // Quelqu'un a pu appuyer sur l'interrupteur au mur depuis la dernière lecture.
+            // Someone may have pressed the wall switch since the last reading.
             if (feeder == null || (feeder.sub || feeder.key.isEmpty())) throw e
             try { wifi(feeder) { it.query() }.let { read(feeder, points(feeder, it), "wifi") } } catch (_: IOException) { throw e }
             if (!off(feeder)) throw e
@@ -465,7 +465,7 @@ class House(
         if (!lights) fed.forEach(::cut) else if (fed.isNotEmpty()) fed.forEach { silent.remove(it.base) }
     }
 
-    /** Redonne le courant à des ampoules, une seule fois même si plusieurs le demandent ensemble. */
+    /** Gives power back to bulbs, only once even if several ask for it together. */
     private fun power(feeder: Device) = synchronized(powered) {
         if (!off(feeder)) return
         order(feeder, feeder.switches.associateWith { true })
@@ -473,7 +473,7 @@ class House(
         fed(feeder).forEach { silent.remove(it.base) }
     }
 
-    /** Une ampoule qui vient de retrouver le courant démarre, puis rejoint le Wi-Fi. */
+    /** A bulb that has just got its power back starts up, then joins the Wi-Fi. */
     private fun waking(d: Device) = feeder(d)?.let { System.currentTimeMillis() - (powered[it.id] ?: 0) < WAKING } == true
 
     private fun order(d: Device, values: Map<String, Any>) {
@@ -484,7 +484,7 @@ class House(
             values.forEach { (code, value) -> points.put(d.points.getValue(code).toString(), when (value) { is List<*> -> hex(d, value); is Show -> value.hex(); else -> value }) }
             var confirmed: JSONObject? = null
             while (confirmed == null) confirmed = try { wifi(d, keep = true) { it.set(points) } } catch (e: IOException) { if (e is WrongKey || !waking(d)) throw e; Thread.sleep(700); null }
-            // Une confirmation peut dater du pas précédent : elle complète ce qui vient d'être envoyé, sans le remplacer.
+            // A confirmation may date from the previous step: it completes what has just been sent, without replacing it.
             for (key in confirmed.keys()) if (!points.has(key)) points.put(key, confirmed.get(key))
             return read(d, points(d, points), "wifi")
         } catch (e: IOException) {
@@ -498,7 +498,7 @@ class House(
             while (true) try { service.command(d.base, commands); break } catch (e: TvException) { if (!waking(d)) throw e; Thread.sleep(3000) }
             return read(d, values.mapValues { (_, v) -> if (v is List<*>) wide(d, v).toString() else v }, "cloud")
         } catch (_: TvException) {
-            // L'explication utile est celle du Wi-Fi, ci-dessous.
+            // The useful explanation is the Wi-Fi one, below.
         }
         states[d.id]?.let { states[d.id] = it.via("") }
         throw TvException(
@@ -531,7 +531,7 @@ class House(
         return listOf(r, g, b).map { Math.round((it + top - c) * 255) }
     }
 
-    /** Une conversation à la fois avec chaque appareil. S'il a changé d'adresse, on le cherche une fois. [quick] : un seul essai, pour ce qui reviendra bientôt. */
+    /** One conversation at a time with each device. If its address changed, we look for it once. [quick]: a single attempt, for what will come back soon. */
     private fun <T> wifi(d: Device, keep: Boolean = false, quick: Boolean = false, talk: (TuyaLink) -> T): T = synchronized(locks.getOrPut(d.base) { Any() }) {
         fun once(host: TuyaLink.Host): T {
             val link = TuyaLink(host.ip, d.base, d.key, host.version, port)
@@ -544,10 +544,10 @@ class House(
         val first = host?.let {
             try { return once(it) } catch (_: WrongKey) {} catch (_: IOException) {}
             if (quick) throw IOException("Pas de réponse")
-            // Un appareil met parfois un instant à libérer la connexion précédente.
+            // A device sometimes takes a moment to release the previous connection.
             Thread.sleep(250)
             try { return once(it) } catch (_: IOException) {}
-            // Le téléphone et le Mac peuvent se croiser : la liaison de l'autre se ferme en une seconde.
+            // The phone and the Mac may cross paths: the other's connection closes within a second.
             Thread.sleep(1100)
             try { return once(it) } catch (e: IOException) { e }
         }
@@ -566,7 +566,7 @@ class House(
         }, HOLD, java.util.concurrent.TimeUnit.NANOSECONDS)
     }
 
-    /** Cherche les appareils sur le Wi-Fi, au plus une fois toutes les trente secondes. Dit si une recherche récente existe. */
+    /** Looks for devices on the Wi-Fi, at most once every thirty seconds. Says whether a recent search exists. */
     private fun search(): Boolean = synchronized(hosts) {
         if (now() - searchedAt < 30_000) return true
         val wanted = owned.filter { !it.sub && it.key.isNotEmpty() }
@@ -577,9 +577,9 @@ class House(
         val missing = wanted.filter { it.id !in heard }
         if (missing.isNotEmpty()) {
             val taken = heard.mapNotNull { hosts[it]?.ip }
-            // Chaque adresse n'est essayée que par un appareil à la fois : elles n'acceptent qu'une connexion.
+            // Each address is only tried by one device at a time: they accept only one connection.
             val around = neighbours().filter { it !in taken }
-            // Un appareil qui sort à peine d'une autre liaison peut rester sourd un instant : second tour pour ceux qui manquent.
+            // A device just out of another connection may stay deaf for a moment: second round for the missing ones.
             for (round in 1..2) if (missing.any { it.id !in heard }) each(around) { ip ->
                 if (hosts.any { (id, h) -> h.ip == ip && synchronized(heard) { id in heard } }) return@each
                 if (round == 2) Thread.sleep(400)
@@ -604,18 +604,18 @@ class House(
         try { pool.invokeAll(items.map { Callable { work(it) } }).forEach { it.get() } } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e } finally { pool.shutdown() }
     }
 
-    /** Applique à plusieurs lumières en même temps. Ne se plaint que de celles qui n'ont pas suivi. */
+    /** Applies to several lights at the same time. Only complains about those that did not follow. */
     private fun all(list: List<Device>, a: JSONObject): String {
         release(list)
         val failed = java.util.Collections.synchronizedList(ArrayList<String>())
-        // Une ampoule simple dans une pièce tamisée ou colorée s'allume seulement.
+        // A plain bulb in a dimmed or coloured room simply turns on.
         each(list) { d ->
             val fit = JSONObject(a.toString())
             if (list.size > 1) {
                 if (d.colour == null) { fit.remove("hue"); fit.remove("saturation") }
                 if (d.warmth == null) fit.remove("warmth")
                 if (d.bright == null) fit.remove("bright")
-                // Une lampe blanche accompagne la fête en douceur.
+                // A white lamp gently accompanies the party.
                 if (d.colour == null && (fit.has("effect") || fit.has("mood") && mood(fit.getString("mood")).has("effect"))) { fit.remove("effect"); fit.remove("mood"); if (d.bright != null) fit.put("bright", 20) }
             }
             try { apply(d, fit) } catch (e: TvException) { failed += e.message!! }
@@ -625,13 +625,13 @@ class House(
         return failed.joinToString("") { " $it" }
     }
 
-    // ---- Ambiance cinéma : les lumières allumées baissent, remontent pendant une pause, et retrouvent leur état à la fin
+    // ---- Cinema mood: lights that are on dim, come back up during a pause, and regain their state at the end
 
-    /** Intensité pendant un film, en pourcentage. */
+    /** Brightness during a film, as a percentage. */
     @Volatile var dimmed = DIMMED
 
     val filmOn: Boolean get() = film() != null
-    /** L'ambiance en cours a été lancée par la TV elle-même, pas par la personne. */
+    /** The current mood was started by the TV itself, not by the person. */
     val filmByTv: Boolean get() = film()?.optBoolean("byTv") == true
 
     private fun film(): JSONObject? = store.get(CINEMA)?.let { JSONObject(it) }?.takeIf { it.getLong("until") > now() }
@@ -668,7 +668,7 @@ class House(
         if (!l.optBoolean("on", true)) return apply(d, JSONObject().put("on", false))
         val a = JSONObject().put("on", true)
         if (l.getBoolean("coloured")) a.put("hue", l.getInt("hue")).put("saturation", l.getInt("saturation"))
-        // Un diaporama a pu colorer une lampe blanche : l'intensité seule la laisserait en couleur.
+        // A slideshow may have coloured a white lamp: brightness alone would leave it in colour.
         else if (states[d.id]?.coloured == true) { a.put("white", true); if (d.warmth != null) a.put("warmth", l.getInt("warmth")) }
         if (d.bright != null) a.put("bright", maxOf(1, l.getInt("bright")))
         apply(d, a)
@@ -687,7 +687,7 @@ class House(
         changed()
     }
 
-    /** Une touche de lecture envoyée par Zappette. Celles de la vraie télécommande ne se voient pas d'ici. */
+    /** A playback key sent by Zappette. Those of the real remote cannot be seen from here. */
     @Synchronized
     fun onPlayback(key: TvKey) {
         val film = film() ?: return
@@ -695,11 +695,11 @@ class House(
         dim(film, paused)
     }
 
-    /** Pause ou reprise vue sur la TV elle-même. */
+    /** Pause or resume seen on the TV itself. */
     @Synchronized
     fun pause(paused: Boolean) { film()?.let { if (it.optBoolean("paused") != paused) dim(it, paused) } }
 
-    /** La TV s'éteint : les lumières aussi. */
+    /** The TV turns off: so do the lights. */
     @Synchronized
     fun darken(room: String) {
         stopFilm()
@@ -707,14 +707,14 @@ class House(
         if (lights.isNotEmpty()) all(lights, JSONObject().put("on", false))
     }
 
-    /** Lumières allumées dans une pièce, d'après ce que l'on sait. */
+    /** Lights on in a room, as far as we know. */
     fun lit(room: String): Int = devices.count { isLight(it) && (room.isEmpty() || label(it).room == room) && states[it.id]?.on == true }
 
-    /** Dernière ambiance demandée en un geste, oubliée dès qu'un réglage plus fin la remplace. */
+    /** Last one-gesture mood requested, forgotten as soon as a finer setting replaces it. */
     @Volatile var lastAct = ""
         private set
 
-    /** Ambiance en un geste, pour le widget et les horaires. Toucher « cinéma » une seconde fois y met fin. */
+    /** One-gesture mood, for the widget and schedules. Tapping "cinéma" a second time ends it. */
     fun ambience(act: String, room: String): String = choose(act, room).also { lastAct = if (act == "cinema") "" else act; changed() }
 
     private fun choose(act: String, room: String): String = when (act) {
@@ -723,7 +723,7 @@ class House(
         else -> setRoom(room, JSONObject().put("mood", act)).let { "Ambiance réglée.$it" }
     }
 
-    // ---- Lumières accordées aux images d'un diaporama, puis remises comme avant
+    // ---- Lights matched to a slideshow's images, then put back as before
 
     @Synchronized
     fun tint(hue: Int, saturation: Int, bright: Int, room: String) {
@@ -733,8 +733,8 @@ class House(
         if (saved == null) {
             unglow()
             refresh()
-            val here = devices.filter { isLight(it) && (room.isEmpty() || label(it).room == room) && states[it.id]?.via == "wifi" } // par internet, chaque image compterait
-            // Celles qui sont allumées ; dans le noir, seulement celles qui ont des couleurs.
+            val here = devices.filter { isLight(it) && (room.isEmpty() || label(it).room == room) && states[it.id]?.via == "wifi" } // over the Internet, each image would count
+            // Those that are on; in the dark, only those with colours.
             lights = here.filter { states[it.id]?.on == true }.ifEmpty { here.filter { it.colour != null } }
             if (lights.none { it.colour != null }) throw TvException("Aucune lumière en couleur n'est joignable ici.")
             store.put(TINT, snapshot(lights).toString())
@@ -756,36 +756,36 @@ class House(
         changed()
     }
 
-    // ---- Des lampes suivent doucement la musique, puis redeviennent comme avant
+    // ---- Lamps gently follow the music, then return to how they were
 
-    /** Ce qu'une lampe doit montrer. Une lampe blanche ne suit que l'intensité. */
+    /** What a lamp must show. A white lamp only follows the brightness. */
     class Glow(val id: String, val hue: Int, val saturation: Int, val bright: Int)
 
-    /** Dernière couleur donnée à chaque lampe qui suit. */
+    /** Last colour given to each following lamp. */
     private val glowing = ConcurrentHashMap<String, Glow>()
-    /** Lampes éteintes ou reprises par la personne : elles ne suivront plus avant la prochaine écoute, ou un nouveau choix. */
+    /** Lamps turned off or taken over by the person: they will not follow again until the next listening session, or a new choice. */
     private val taken: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    /** Lampes muettes : nombre d'échecs, et quand réessayer. Elles ne ralentissent pas les autres. */
+    /** Silent lamps: number of failures, and when to retry. They do not slow the others down. */
     private val mute = ConcurrentHashMap<String, Pair<Int, Long>>()
     private val book = Any()
     val glows: Boolean get() = store.get(GLOW) != null
 
-    /** État d'avant de chaque lampe qui suit. Les anciennes versions n'en gardaient qu'une, hors d'une liste. */
+    /** Previous state of each following lamp. Old versions kept only one, outside a list. */
     private fun before(): Map<String, JSONObject> = store.get(GLOW)?.let { if (it.startsWith("{")) JSONArray().put(JSONObject(it)) else JSONArray(it) }?.map { it }?.associateBy { it.getString("id") }.orEmpty()
     private fun keep(change: (Map<String, JSONObject>) -> Map<String, JSONObject>) = synchronized(book) { change(before()).values.let { store.put(GLOW, if (it.isEmpty()) null else JSONArray(it.toList()).toString()) } }
     private fun drop(id: String) { keep { it - id }; glowing.remove(id) }
 
-    /** Une prise ou un interrupteur n'en fait pas partie : allumer et éteindre sans cesse userait son relais. Par internet, chaque pas compterait dans l'accès gratuit de Tuya. */
+    /** A plug or switch is not included: turning on and off endlessly would wear out its relay. Over the Internet, each step would count against Tuya's free access. */
     private fun follows(d: Device) = isLight(d) && !d.wall && (d.colour != null || d.bright != null) && !d.sub && d.key.isNotEmpty()
 
-    /** Lampes qui peuvent suivre la musique : réglables, et joignables par le Wi-Fi. */
+    /** Lamps that can follow the music: dimmable, and reachable over the Wi-Fi. */
     fun followers(): JSONArray = devices.filter(::follows).toJson { d ->
         val l = label(d); put("id", d.id).put("name", l.name).put("room", l.room).put("on", states[d.id]?.on == true).put("colour", d.colour != null)
     }
 
     /**
-     * Donne à toutes ces lampes leur couleur, au même moment. Rend pour chacune la durée de l'échange en millisecondes, [LEFT] si elle ne doit pas suivre (éteinte, reprise à la main, ambiance cinéma) ou [MUTE] si elle ne répond pas.
-     * [fresh] : début d'une écoute. [light] : lampes que la personne vient de choisir, on peut les allumer. [among] : toutes celles qui suivent, même sans ordre cette fois.
+     * Gives all these lamps their colour, at the same moment. Returns for each the length of the exchange in milliseconds, [LEFT] if it must not follow (off, taken over by hand, cinema mood) or [MUTE] if it does not answer.
+     * [fresh]: start of a listening session. [light]: lamps the person has just chosen, they may be turned on. [among]: all those that follow, even without an order this time.
      */
     @Synchronized
     fun glow(steps: List<Glow>, fresh: Boolean = false, light: Set<String> = emptySet(), among: Set<String> = steps.map { it.id }.toSet()): Map<String, Int> {
@@ -823,7 +823,7 @@ class House(
             val sent = JSONObject()
             values.forEach { (name, value) -> sent.put(d.points.getValue(name).toString(), if (value is List<*>) hex(d, value) else value) }
             try {
-                // La personne a pu la reprendre entre-temps : son choix passe devant.
+                // The person may have taken it over meanwhile: their choice comes first.
                 val done = wifi(d, keep = true, quick = true) { if (d.id in taken) false else { it.set(sent); true } }
                 if (done) { read(d, points(d, sent), "wifi"); glowing[d.id] = Glow(d.id, step.hue.mod(360), step.saturation.coerceIn(0, 100), bright); mute.remove(d.id); said[d.id] = ((took.getValue(d.id) + System.nanoTime() - began) / 1_000_000).toInt() } else said[d.id] = LEFT
             } catch (_: IOException) { missed(d.id) }
@@ -831,7 +831,7 @@ class House(
         return said
     }
 
-    /** La lampe porte-t-elle encore ce qu'on lui a donné ? Une teinte très pâle ne se compare pas. */
+    /** Does the lamp still carry what it was given? A very pale hue cannot be compared. */
     private fun ours(s: State, d: Device) = s.on && tinted(s, d)
     private fun tinted(s: State, d: Device): Boolean {
         val g = glowing[d.id] ?: return d.colour == null || s.coloured
@@ -840,10 +840,10 @@ class House(
         return s.coloured && Math.abs(s.saturation - g.saturation) <= 12 && (apart <= 12 || g.saturation < 15)
     }
 
-    /** Éteinte pendant la chanson, par un autre appareil : elle reste éteinte, mais retrouve son réglage. */
+    /** Turned off during the song by another device: it stays off, but regains its setting. */
     private fun quitted(d: Device, s: State, l: JSONObject) { if (!s.on && tinted(s, d)) try { hush(d, l) } catch (_: TvException) {} }
 
-    /** Éteint la lampe en lui rendant aussi son réglage : rallumée plus tard, elle ne garde pas la couleur d'une chanson. */
+    /** Turns the lamp off while also giving back its setting: turned on later, it does not keep a song's colour. */
     private fun hush(d: Device, l: JSONObject) {
         val values = LinkedHashMap<String, Any>(); d.switches.forEach { values[it] = false }
         val coloured = l.getBoolean("coloured"); val bright = l.getInt("bright").coerceIn(1, 100)
@@ -852,7 +852,7 @@ class House(
         order(d, values)
     }
 
-    /** Rend à ces lampes, ou à toutes, leur état d'avant, sauf si quelqu'un les a changées depuis. */
+    /** Gives these lamps, or all of them, their previous state back, unless someone has changed them since. */
     @Synchronized
     fun unglow(ids: Set<String>? = null) {
         val saved = before().filterKeys { ids == null || it in ids }; if (saved.isEmpty()) return
@@ -869,15 +869,15 @@ class House(
         changed()
     }
 
-    /** Ces lumières reçoivent un ordre de la personne : certaines suivaient peut-être la musique. */
+    /** These lights receive an order from the person: some may have been following the music. */
     private fun release(list: List<Device>) { val following = before().keys; for (d in list) if (d.id in following) { taken += d.id; drop(d.id) } }
 
-    /** Un réglage à la main met fin à l'ambiance, sans toucher aux autres lumières. */
+    /** A setting by hand ends the mood, without touching the other lights. */
     private fun stopFilm() { lastAct = ""; for (key in listOf(CINEMA, TINT)) if (store.get(key) != null) store.put(key, null) }
 
-    // ---- Ordres en français, déjà réduits par LocalCommands.plain
+    // ---- Orders in French, already reduced by LocalCommands.plain
 
-    /** Null si la phrase ne parle pas de la maison. */
+    /** Null if the sentence is not about the home. */
     fun command(t: String): (() -> String)? {
         if (CINEMA_ON.matches(t)) return { cinema(true) }
         if (CINEMA_OFF.matches(t)) return { cinema(false) }
@@ -917,7 +917,7 @@ class House(
         return null
     }
 
-    /** Lumières désignées par un nom, une pièce, « la lumière » ou « le salon et la cuisine ». */
+    /** Lights designated by a name, a room, "la lumière" or "le salon et la cuisine". */
     private fun find(words: String): List<Device>? {
         if (!ready) return null
         val target = words.trim().replace(ARTICLES, "").trim()
@@ -941,7 +941,7 @@ class House(
 
     private fun room(name: String, all: List<Pair<Device, Label>>) = all.filter { it.second.room.isNotEmpty() && normalize(it.second.room) == normalize(name) && isLight(it.first) }.map { it.first }.ifEmpty { null }
 
-    /** Outils offerts à l'IA. */
+    /** Tools offered to the AI. */
     val tools: List<Tool> = listOf(
         Tool(
             "home_status", "Lumières de la maison",
@@ -1027,23 +1027,23 @@ class House(
         const val OTHERS = "home.others"
         const val BUTTONS = "home.buttons"
         const val CINEMA = "home.cinema"
-        /** Temps laissé à une ampoule pour démarrer après le retour du courant, en millisecondes. */
+        /** Time left for a bulb to start after the power returns, in milliseconds. */
         const val WAKING = 14_000L
-        /** Durée de garde d'une liaison après un ordre, en nanosecondes. */
+        /** How long a connection is kept after an order, in nanoseconds. */
         const val HOLD = 1_200_000_000L
         val NEWER = setOf("bright_value", "temp_value", "colour_data", "scene_data")
         val closer: java.util.concurrent.ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "lumieres").apply { isDaemon = true } }
 
-        /** Suites de couleurs : teinte et saturation, avec un passage net ou fondu. */
+        /** Colour sequences: hue and saturation, with a sharp or faded transition. */
         class Effect(val jump: Boolean, val slow: Long, val fast: Long, val colours: List<Pair<Int, Int>>)
         val EFFECTS = mapOf(
-            // Au plus deux changements par seconde : plus vite, les flashs deviennent dangereux pour les personnes photosensibles.
+            // At most two changes per second: any faster, flashes become dangerous for photosensitive people.
             "disco" to Effect(true, 2000, 500, listOf(300 to 100, 200 to 100, 0 to 100, 120 to 100, 270 to 100, 50 to 100, 330 to 90, 225 to 100)),
             "cycle" to Effect(false, 9000, 1500, listOf(0 to 100, 40 to 100, 80 to 100, 130 to 100, 180 to 100, 225 to 100, 275 to 100, 325 to 100)),
             "sunset" to Effect(false, 12000, 3000, listOf(18 to 100, 32 to 95, 5 to 100, 340 to 80)),
             "ocean" to Effect(false, 12000, 3000, listOf(190 to 100, 215 to 100, 170 to 85, 240 to 90)),
         )
-        /** Ambiances toutes faites : mots reconnus, puis réglage. */
+        /** Ready-made moods: words recognised, then setting. */
         val MOODS = listOf(
             Triple("normal", Regex("normale?s?"), "{\"white\":true,\"bright\":100,\"warmth\":45}"),
             Triple("dim", Regex("tamisee?s?|douces?|detente|cosy"), "{\"white\":true,\"bright\":20,\"warmth\":0}"),
@@ -1059,18 +1059,18 @@ class House(
         const val PAUSED = 45
         const val NOT_READY = "Aucune lumière n'est reliée. Dans Zappette, ouvre Zappette > Maison. Pour Claude Code sur le Mac, il faut y toucher « Piloter avec l'IA »."
 
-        /** Familles d'appareils Tuya. Chauffages, fours, serrures et volets n'y sont pas : un ordre mal compris y aurait d'autres conséquences. */
+        /** Tuya device families. Heaters, ovens, locks and shutters are not included: a misunderstood order would have other consequences there. */
         val LIGHTS = setOf("dj", "xdd", "fwd", "dc", "dd", "gyd", "tyndj", "tgq", "sxd")
         val PLUGS = setOf("cz", "pc")
-        /** Interrupteurs muraux et modules cachés derrière eux ; tgkg est un variateur. */
+        /** Wall switches and modules hidden behind them; tgkg is a dimmer. */
         val WALLS = setOf("kg", "tgkg", "tdq", "cjkg")
-        /** Boutons sans fil : ils envoient des ordres, mais n'en reçoivent pas. */
+        /** Wireless buttons: they send orders, but receive none. */
         val REMOTES = setOf("wxkg")
         val SWITCH = Regex("switch(_led)?(_\\d)?|switch_usb\\d")
         val GANG_BRIGHT = Regex("bright_value_\\d")
         val NOT_LAMP = Regex("chauff|radiateur|ballon|cumulus|clim|ventil|volet|store|rideau|portail|portillon|garage|porte|pompe|piscine|arros|box|routeur|internet|frigo|congel|four|machine|prise|alarme|camera|serrure")
 
-        /** Numéros habituels, si Tuya ne donne pas ceux du modèle. */
+        /** Usual numbers, if Tuya does not give the model's. */
         fun usual(codes: List<String>): Map<String, Int> {
             val recent = codes.any { it.endsWith("_v2") }
             val lamp = if (recent) mapOf("switch_led" to 20, "work_mode" to 21, "bright_value_v2" to 22, "temp_value_v2" to 23, "colour_data_v2" to 24, "scene_data_v2" to 25)

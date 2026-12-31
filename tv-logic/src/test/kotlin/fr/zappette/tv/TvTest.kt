@@ -40,14 +40,14 @@ class TvTest {
             listOf("2026-12-31T18:30", "2027-01-07T18:30").map(::at),
             starts("2026-12-30T00:00", "2027-01-09T00:00", "UID:s\r\nDTSTART;TZID=Europe/Paris:20250106T183000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TH\r\nEXDATE;TZID=Europe/Paris:20270104T183000\r\nSUMMARY:Piscine"),
         )
-        // Un rendez-vous déplacé remplace son occurrence d'origine.
+        // A moved appointment replaces its original occurrence.
         assertEquals(
             listOf("2027-01-04T10:00", "2027-01-05T15:00", "2027-01-06T10:00").map(::at),
             starts("2027-01-04T00:00", "2027-01-07T00:00", "UID:r\r\nDTSTART;TZID=Europe/Paris:20270101T100000\r\nRRULE:FREQ=DAILY;COUNT=20\r\nSUMMARY:Point", "UID:r\r\nRECURRENCE-ID;TZID=Europe/Paris:20270105T100000\r\nDTSTART;TZID=Europe/Paris:20270105T150000\r\nSUMMARY:Point"),
         )
         assertEquals(listOf(at("2027-01-29T09:00")), starts("2027-01-01T00:00", "2027-02-01T00:00", "UID:m\r\nDTSTART;TZID=Europe/Paris:20260130T090000\r\nRRULE:FREQ=MONTHLY;BYDAY=-1FR\r\nSUMMARY:Bilan"))
         assertEquals(listOf(at("2027-01-02T00:00")), starts("2027-01-01T00:00", "2027-01-31T00:00", "UID:y\r\nDTSTART;VALUE=DATE:19900102\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:Anniversaire"))
-        // L'heure d'été ne décale pas un rendez-vous hebdomadaire.
+        // Summer time does not shift a weekly appointment.
         assertEquals(listOf("2027-03-24T08:00", "2027-03-31T08:00").map(::at), starts("2027-03-22T00:00", "2027-04-03T00:00", "UID:h\r\nDTSTART;TZID=Europe/Paris:20270106T080000\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Marché"))
         assertTrue(starts("2027-01-01T00:00", "2027-02-01T00:00", "UID:u\r\nDTSTART;TZID=Europe/Paris:20261201T080000\r\nRRULE:FREQ=DAILY;UNTIL=20261215T230000Z\r\nSUMMARY:Fini").isEmpty())
     }
@@ -72,7 +72,7 @@ class TvTest {
         assertEquals("08:44", w.getJSONArray("days").getJSONObject(0).getString("sunrise"))
     }
 
-    // ---- Le téléphone confie ses chaînes et ses lumières
+    // ---- The phone hands over its channels and lights
 
     private fun TvHub.ask(method: String, args: JSONObject = JSONObject()): Any = CompletableFuture<Any>().also { f -> call(method, args) { ok, v -> if (ok) f.complete(v) else f.completeExceptionally(TvException("$v")) } }.get(20, TimeUnit.SECONDS)
 
@@ -95,7 +95,7 @@ class TvTest {
         assertEquals(2, state.getJSONArray("channels").length())
         assertTrue(state.getJSONArray("channels").let { a -> (0..1).any { a.getJSONObject(it).getBoolean("favorite") } })
         assertTrue(synchronized(seen) { seen.any { it.startsWith("state Reçu du téléphone") } })
-        // Sans le code, ni page ni réglage.
+        // Without the code, neither page nor setting.
         fun get(path: String) = Socket("127.0.0.1", port).use { s -> s.getOutputStream().write("GET $path HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray()); s.getInputStream().readBytes().toString(Charsets.UTF_8) }
         assertTrue(get("/$wrong").startsWith("HTTP/1.1 404"))
         assertTrue(get("/$code").startsWith("HTTP/1.1 200"))
@@ -119,7 +119,7 @@ class TvTest {
         hub.close()
     }
 
-    // ---- Pilotage depuis le téléphone
+    // ---- Control from the phone
 
     private fun until(what: String, test: () -> Boolean) { for (i in 1..100) { if (test()) return; Thread.sleep(30) }; fail(what) }
 
@@ -131,7 +131,7 @@ class TvTest {
         val links = java.util.concurrent.CopyOnWriteArrayList<String>(); val told = ArrayList<String>()
         var say: Boolean? = true
         val phone = FileStore(null)
-        // La TV reçoit le lien ; la personne répond.
+        // The TV receives the link; the person answers.
         fun client(store: FileStore, name: String) = PilotClient(store, { "127.0.0.1" }, { "fr.zappette.tv" }, { l ->
             links += l
             val q = java.net.URI(l).rawQuery?.split('&')?.associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }.orEmpty()
@@ -139,27 +139,27 @@ class TvTest {
         }, name, hub.pilotPort, onAsk = { told += it }, sleep = { Thread.sleep(5) })
         val pilot = client(phone, "Téléphone & co")
         assertTrue(pilot.state().getBoolean("ask")); assertFalse(pilot.known)
-        // La page n'est pas encore chargée : la demande l'attend.
+        // The page is not loaded yet: the request waits for it.
         assertEquals("La TV cherche « l'été ».", pilot.send(Pilot.order("search").put("query", " l'été ")))
         assertTrue(pilot.known); assertEquals(listOf(pilot.check), told); assertEquals(1, links.size)
         assertTrue(seen.none { it.first == "pilot" })
         hub.pageReady(true)
         assertEquals("l'été", seen.single { it.first == "pilot" }.second.getString("query"))
-        // Un autre appareil, refusé, n'obtient rien et ne fait pas reposer la question.
+        // Another device, refused, gets nothing and does not cause the question to be asked again.
         say = false
         val stranger = client(FileStore(null), "Autre")
         assertThrows(TvException::class.java) { stranger.send(Pilot.order("search").put("query", "x")) }
         assertThrows(TvException::class.java) { stranger.send(Pilot.order("search").put("query", "x")) }
         assertEquals(1, seen.count { it.first == "pilot" })
-        // Ce que la page raconte revient au téléphone.
+        // What the page tells comes back to the phone.
         hub.ask("here", JSONObject().put("page", "musique").put("music", JSONObject().put("title", "Clair de lune").put("playing", false).put("progress", 5000).put("duration", 60000)))
         pilot.state().let { assertEquals("musique", it.getString("page")); assertEquals(5000, it.getJSONObject("music").getInt("progress")); assertFalse(it.has("player")) }
         pilot.send(Pilot.order("key").put("key", "play")); assertEquals("toggle", seen.last { it.first == "pilot" }.second.getString("key"))
-        // Demandes sans objet, ou inconnues.
+        // Pointless or unknown requests.
         for (bad in listOf(Pilot.order("seek").put("at", 5), Pilot.order("stop"), Pilot.order("evening").put("on", true), Pilot.order("film").put("title", "Dune"), Pilot.order("ask").put("text", "?"), Pilot.order("page").put("page", "../x"),
             Pilot.order("key").put("key", "');alert(1)//"), Pilot.order("video").put("video", JSONObject().put("id", "\"onload=x")), Pilot.order("zut"), Pilot.order("search"), JSONObject()))
             assertThrows(bad.toString(), TvException::class.java) { pilot.send(bad) }
-        // Le lecteur est ouvert.
+        // The player is open.
         val orders = java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
         hub.playing(object : TvHub.Player { override fun order(o: JSONObject) { orders += o; if (o.getString("do") == "close") hub.playing(null) } })
         hub.played(JSONObject().put("video", JSONObject().put("id", "abcdefghijk").put("title", "Océan")).put("at", 12.4).put("duration", 600.7).put("playing", false).put("next", "Rivière"))
@@ -177,13 +177,13 @@ class TvTest {
         pilot.send(Pilot.order("wide")); assertEquals("full", orders.last().getString("do"))
         assertEquals("Plus rien ne joue.", pilot.send(Pilot.order("hush"))); assertEquals("close", orders.last().getString("do")); assertThrows(TvException::class.java) { pilot.send(Pilot.order("wide")) }
         assertEquals("« Rivière » démarre sur la TV.", pilot.send(Pilot.order("video").put("video", v))); assertEquals("video", seen.last { it.first == "pilot" }.second.getString("do"))
-        // Chemin court : la page change sans lien, un jour précis se montre, et le téléphone sait le temps qu'il fait.
+        // Short route: the page changes without a link, a specific day is shown, and the phone knows what the weather is like.
         links.clear(); assertEquals("C'est affiché sur la TV.", pilot.quick(Pilot.order("page").put("page", "photos"))); assertTrue(links.isEmpty())
         pilot.send(Pilot.order("day").put("page", "meteo").put("day", 99)); assertEquals(13, seen.last { it.first == "pilot" }.second.getInt("day"))
         assertEquals("La réponse est sur la TV.", pilot.send(Pilot.order("said").put("q", "Que voir ?").put("a", "Arte.\n« Dune » (2021)")))
         assertEquals("Arte.\n« Dune » (2021)", seen.last { it.first == "pilot" && it.second.getString("do") == "said" }.second.getString("a"))
         assertThrows(TvException::class.java) { pilot.send(Pilot.order("said").put("q", "Que voir ?").put("a", " ")) }
-        // Question en attente sur le téléphone : la TV l'affiche, suit les étapes, puis reçoit la réponse avec le même numéro.
+        // Question pending on the phone: the TV shows it, follows the steps, then receives the answer with the same number.
         fun last(what: String) = seen.last { it.first == "pilot" && it.second.getString("do") == what }.second
         assertEquals("La question est sur la TV.", pilot.quick(Pilot.order("asking").put("turn", 42L).put("q", "Que voir ?"))); assertEquals(42L, last("asking").getLong("turn"))
         pilot.quick(Pilot.order("askStep").put("turn", 42L).put("text", "Recherche : films")); assertEquals("Recherche : films", last("askStep").getString("text"))
@@ -193,7 +193,7 @@ class TvTest {
         pilot.send(Pilot.order("scene").put("value", "tunnel")); assertEquals("tunnel", seen.last { it.first == "pilot" }.second.getString("value"))
         assertEquals("tunnel", pilot.state().getString("scene"))
         assertThrows(TvException::class.java) { pilot.send(Pilot.order("scene").put("value", "../x")) }
-        // Les favorites se gardent depuis le téléphone comme depuis la TV.
+        // Favourites are kept from the phone just as from the TV.
         for (id in listOf("aurore", "feu", "aurore")) pilot.send(Pilot.order("sceneKeep").put("value", id).put("on", true))
         assertEquals("[\"feu\",\"aurore\"]", pilot.state().getJSONArray("kept").toString())
         assertEquals("[\"aurore\"]", (hub.ask("sceneKeep", JSONObject().put("value", "feu").put("on", false)) as JSONObject).getJSONArray("kept").toString())
@@ -202,21 +202,21 @@ class TvTest {
         assertThrows(TvException::class.java) { pilot.send(Pilot.order("glow").put("ids", JSONArray().put("inconnue"))) }; assertEquals("", pilot.state().getJSONObject("glow").getString("id"))
         assertThrows(TvException::class.java) { pilot.send(Pilot.order("day").put("page", "reglages").put("day", 1)) }
         assertNull(client(FileStore(null), "Inconnu").quick(Pilot.order("state")))
-        // Le téléphone lit ce qu'il lui faut pour ses écrans, et rien d'autre.
+        // The phone reads what it needs for its screens, and nothing else.
         fun read(what: String) = JSONObject().put("what", what)
         assertEquals(0, pilot.read(read("agenda")).getJSONObject("data").getJSONArray("events").length())
         assertEquals("later", pilot.read(read("videos")).getJSONObject("data").getJSONArray("lists").getJSONObject(0).getString("id"))
         for (no in listOf("state", "setup", "set", "homeSet", "musicForget", "macForget", "pilotForget", "claude", "", "read", "glow", "glowStop", "cover", "lyrics")) assertThrows(no, TvException::class.java) { pilot.read(read(no)) }
         assertThrows(TvException::class.java) { pilot.read(read("musicPlay").put("uris", JSONArray().put("spotify:track:a"))) }
         assertTrue(client(FileStore(null), "Inconnu").read(read("agenda")).getBoolean("ask"))
-        // Une playlist entière part à la suite, une photo précise s'affiche.
+        // A whole playlist goes into the queue, a specific photo is shown.
         assertThrows(TvException::class.java) { pilot.send(Pilot.order("video").put("list", "later")) }
         pilot.read(read("videoKeep").put("video", v)); pilot.read(read("videoKeep").put("video", JSONObject().put("id", "abcdefghijk").put("title", "Océan")))
         assertEquals("« À regarder plus tard » démarre sur la TV.", pilot.send(Pilot.order("video").put("list", "later")))
         assertEquals(2, seen.last { it.first == "pilot" }.second.getJSONArray("queue").length())
         pilot.send(Pilot.order("event").put("start", 1798635600000).put("title", "Dentiste")); seen.last { it.first == "pilot" }.second.let { assertEquals("event", it.getString("do")); assertEquals(1798635600000, it.getLong("start")) }
         pilot.send(Pilot.order("photo").put("url", "https://lh3.googleusercontent.com/pw/a")); assertEquals("photo", seen.last { it.first == "pilot" }.second.getString("do"))
-        // Retiré des réglages de la TV, l'appareil redevient un inconnu ; Zappette fermée, plus rien n'écoute.
+        // Removed from the TV's settings, the device becomes a stranger again; with Zappette closed, nothing listens any more.
         assertEquals(1, (hub.ask("state") as JSONObject).getJSONArray("pilots").length()); assertFalse(phone.getSecret("pilot.key")!! in hub.ask("state").toString())
         hub.ask("pilotForget"); assertTrue(pilot.state().getBoolean("ask")); assertFalse(pilot.known)
         val port = hub.pilotPort
@@ -246,9 +246,9 @@ class TvTest {
         try {
             val lyrics = Lyrics("http://127.0.0.1:${server.address.port}")
             assertEquals("yes", lyrics.find("Exact", "Moi, Toi", "", 200).getString("state")); assertTrue("artist_name=Moi&" in asked.last())
-            val n = asked.size; lyrics.find("Exact", "Moi, Toi", "", 200); assertEquals(n, asked.size) // gardées en mémoire
+            val n = asked.size; lyrics.find("Exact", "Moi, Toi", "", 200); assertEquals(n, asked.size) // kept in memory
             assertEquals("yes", lyrics.find("Cherche", "Moi", "", 200).getString("state"))
-            assertEquals("no", lyrics.find("Rien", "Moi", "", 200).getString("state")) // autre version, autre artiste : rien plutôt que des paroles décalées
+            assertEquals("no", lyrics.find("Rien", "Moi", "", 200).getString("state")) // another version, another artist: nothing rather than shifted lyrics
             assertEquals("instrumental", lyrics.find("Muet", "Moi", "", 200).getString("state"))
         } finally { server.stop(0) }
         assertThrows(TvException::class.java) { Lyrics("http://127.0.0.1:1").find("Exact", "Moi", "", 200) }
@@ -268,7 +268,7 @@ class TvTest {
         val done = java.util.concurrent.atomic.AtomicInteger()
         val server = PilotServer(0, FileStore(null)) { done.incrementAndGet(); JSONObject().put("ok", true) }
         val key = Pilot.bytes(32); server.allow(key, "Moi"); server.listen(true)
-        // Même clé, mais lié au nombre d'une autre connexion : refusé.
+        // Same key, but tied to another connection's number: refused.
         fun raw(bound: (ByteArray) -> ByteArray, with: ByteArray): Int = Socket("127.0.0.1", server.localPort).use { s ->
             val input = java.io.DataInputStream(s.getInputStream()); val challenge = ByteArray(16).also(input::readFully)
             val body = Pilot.seal(with, bound(challenge), Pilot.order("state"))
@@ -277,7 +277,7 @@ class TvTest {
         }
         assertEquals(Pilot.OK, raw({ it }, key)); assertEquals(1, done.get())
         assertEquals(Pilot.UNKNOWN, raw({ ByteArray(16) }, key)); assertEquals(Pilot.UNKNOWN, raw({ it }, Pilot.bytes(32))); assertEquals(1, done.get())
-        // Un message démesuré ou muet ne bloque pas les autres.
+        // An oversized or silent message does not block the others.
         Socket("127.0.0.1", server.localPort).use { s -> java.io.DataOutputStream(s.getOutputStream()).apply { write(ByteArray(8)); writeInt(Int.MAX_VALUE) }; assertEquals(16, s.getInputStream().readNBytes(16).size); assertEquals(-1, s.getInputStream().read()) }
         val quiet = List(3) { Socket("127.0.0.1", server.localPort) }
         assertEquals(Pilot.OK, raw({ it }, key)); quiet.forEach(Socket::close)
@@ -301,7 +301,7 @@ class TvTest {
         fun resume() = v.mine().getJSONArray("resume").items().map { it.getString("id") + it.getInt("at") }
         v.watched(a, 300.0, 754.0); time++; v.watched(b, 5.0, 3723.0)
         assertEquals(listOf(vid + "300"), resume())
-        v.watched(a, 740.0, 754.0); assertTrue(resume().isEmpty()) // finie
+        v.watched(a, 740.0, 754.0); assertTrue(resume().isEmpty()) // finished
         v.watched(a, 100.0, 754.0); v.forget(vid); assertTrue(resume().isEmpty())
         assertEquals("Ajoutée à « À regarder plus tard ».", v.keep(a, "")); assertTrue(v.about(vid, channel).getBoolean("kept"))
         assertEquals("Retirée de « À regarder plus tard ».", v.keep(a, ""))
@@ -314,7 +314,7 @@ class TvTest {
         pool.shutdown()
     }
 
-    // ---- Rappels
+    // ---- Reminders
 
     private val minute = 60_000L
     private fun event(title: String, start: Long, allDay: Boolean = false) = JSONObject().put("title", title).put("start", start).put("end", start + minute).put("allDay", allDay)
@@ -331,14 +331,14 @@ class TvTest {
         time = at("2026-12-30T21:00")
         val note = r.due(none, 60).single()
         assertEquals("Dans 5 minutes sur Arte, à 21:05", note.line(time).replace("21h05", "21:05"))
-        // Écran éteint : pas encore montré, donc réessayé une minute plus tard.
+        // Screen off: not shown yet, so retried a minute later.
         assertEquals(time + minute, r.next(none, 60, false))
         r.shown(listOf(note))
         assertTrue(r.due(none, 60).isEmpty()); assertNull(r.next(none, 60, false))
-        // Retirer un rappel avant l'heure.
+        // Remove a reminder before its time.
         val later = at("2026-12-30T23:00")
         assertTrue(r.toggle("TF1", "Film", later)); assertEquals(2, r.shows().length()); assertFalse(r.toggle("TF1", "Film", later)); assertEquals(1, r.shows().length())
-        // Un rappel dépassé n'est plus donné au réveil de la TV.
+        // An outdated reminder is no longer given when the TV wakes up.
         r.toggle("TF1", "Film", later); time = later + 6 * minute
         assertTrue(r.due(none, 60).isEmpty())
     }
@@ -348,7 +348,7 @@ class TvTest {
         val r = Reminders(FileStore(null)) { time }
         val events = JSONArray().put(event("Jour de l'an", at("2026-12-31T00:00"), true)).put(event("Dentiste", at("2026-12-31T15:00"))).put(event("Passé", at("2026-12-31T09:00")))
         assertTrue(r.due(events, 60).isEmpty())
-        assertEquals(time + 30 * minute, r.next(events, 60, true)) // l'agenda est relu entre-temps
+        assertEquals(time + 30 * minute, r.next(events, 60, true)) // the calendar is read again meanwhile
         time = at("2026-12-31T14:00")
         assertEquals(listOf("Dentiste"), r.due(events, 60).map { it.title })
         assertTrue(r.due(events, 60).single().line(time).startsWith("Dans une heure, à 15"))
@@ -358,7 +358,7 @@ class TvTest {
         r.shown(r.due(events, 60)); assertTrue(r.due(events, 60).isEmpty())
     }
 
-    // ---- Séries suivies et soirée film
+    // ---- Followed series and film evening
 
     @Test fun seriesTellWhenAnEpisodeComesOut() {
         var time = at("2026-12-30T12:00")
@@ -375,14 +375,14 @@ class TvTest {
         refresh(); refresh(); assertEquals(1, calls)
         val shown = s.json().getJSONObject(0)
         assertEquals("Prochain épisode demain : saison 2, épisode 4.", shown.getString("note")); assertEquals("Épisode demain", shown.getString("soon"))
-        // L'épisode d'avant le suivi ne s'annonce pas ; le passage à la télé, cinq minutes avant.
+        // The episode from before following is not announced; the TV broadcast is, five minutes before.
         assertTrue(r.due(none, 0).isEmpty()); assertEquals(tv - 5 * 60_000, r.next(none, 0, false))
         time = tv - 5 * 60_000
         r.due(none, 0).let { assertEquals("Dans 5 minutes sur Arte, à 21h10", it.single().line(time)); r.shown(it) }
         time = at("2026-12-31T18:01")
         r.due(none, 0).let { assertEquals("Le Phare", it.single().title); assertEquals("Nouvel épisode, sur Netflix : saison 2, épisode 4", it.single().line(time)); r.shown(it) }
         assertTrue(r.due(none, 0).isEmpty())
-        // Une panne garde ce que l'on savait, et sera réessayée.
+        // A failure keeps what was known, and will be retried.
         s.refresh(episodes = { throw TvException("coupé") }, airings = { throw TvException("coupé") })
         assertEquals("Prochain épisode aujourd'hui : saison 2, épisode 4.", s.json().getJSONObject(0).getString("note"))
         refresh(); assertEquals(2, calls)
@@ -401,11 +401,11 @@ class TvTest {
         }) { time }
         assertFalse(e.see(false))
         e.start("Salon")
-        e.see(true) // l'appli s'ouvre, encore en pause : rien ne se rallume
-        e.see(null); time += 10 * 60_000; assertTrue(e.see(null)) // on choisit encore
+        e.see(true) // the app opens, still paused: nothing comes back on
+        e.see(null); time += 10 * 60_000; assertTrue(e.see(null)) // still choosing
         e.see(false); e.see(true); e.see(false)
         assertEquals(listOf("baisse Salon", "lecture", "pause", "lecture"), said)
-        e.see(null); time += 30_000; assertTrue(e.see(null)); e.see(false) // entre deux épisodes
+        e.see(null); time += 30_000; assertTrue(e.see(null)); e.see(false) // between two episodes
         e.see(null); time += 61_000; assertFalse(e.see(null)); assertEquals("rallume", said.last())
         said.clear(); e.start(""); e.back(); assertTrue(e.on); e.see(false); time += 61_000; e.back(); assertFalse(e.on)
     }
@@ -440,7 +440,7 @@ class TvTest {
         assertTrue(videos.bestClips("", "", 0) { throw AssertionError() }.isEmpty())
     }
 
-    /** Une animation ajoutée à un endroit et oubliée à un autre serait refusée, ou sans image. */
+    /** An animation added in one place and forgotten in another would be refused, or have no picture. */
     @Test fun lesAnimationsSontLesMemesPartout() {
         fun ids(path: String, rule: String) = Regex(rule, RegexOption.MULTILINE).findAll(java.io.File(path).readText()).map { it.groupValues[1] }.toSet()
         val tv = ids("tv/src/main/assets/scenes.js", "^  (\\w+): \\{ name:") + ids("tv/src/main/assets/visu.js", "\\['(\\w+)', '[^']+', '(?:Rétro|Ciel|Nature|Formes|Calme)'\\]")

@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Recherches publiques, sans compte ni clé : vidéos YouTube et radios du monde entier. */
+/** Public searches, without an account or key: YouTube videos and radios from around the world. */
 class Lookup(private val fetch: (String) -> String = ::page) {
     class Video(val id: String, val title: String, val channel: String, val length: String)
 
@@ -40,19 +40,19 @@ class Lookup(private val fetch: (String) -> String = ::page) {
     private fun words(o: JSONObject?): String = o?.optString("simpleText")?.ifEmpty { null }
         ?: o?.optJSONArray("runs")?.let { runs -> (0 until runs.length()).joinToString("") { runs.getJSONObject(it).optString("text") } }.orEmpty()
 
-    /** Radio absente de la liste de la personne, cherchée dans l'annuaire libre Radio Browser : la plus appréciée d'abord. */
+    /** Radio missing from the person's list, looked up in the free Radio Browser directory: best loved first. */
     fun station(name: String): Station? {
         val answer = try {
             JSONArray(fetch("https://de1.api.radio-browser.info/json/stations/search?name=${URLEncoder.encode(name, "UTF-8")}&hidebroken=true&order=votes&reverse=true&limit=30"))
         } catch (_: IOException) { return null } catch (_: JSONException) { return null }
         val all = (0 until answer.length()).map { answer.getJSONObject(it) }.filter { it.optString("url_resolved").startsWith("http") && it.optString("codec").uppercase() in CODECS }
         val exact = all.filter { normalize(it.optString("name")) == normalize(name) }
-        // Un nom approchant ne vaut que s'il est français : ailleurs, trop de radios se ressemblent.
+        // An approximate name only counts if the radio is French: elsewhere, too many radios are alike.
         val best = exact.firstOrNull { it.optString("countrycode") == "FR" } ?: exact.firstOrNull() ?: all.firstOrNull { it.optString("countrycode") == "FR" }
         return best?.let { Station(it.optString("name").trim(), it.getString("url_resolved")) }
     }
 
-    /** Radios de l'annuaire, par nom ou par genre. Celles de France d'abord, puis les plus appréciées. */
+    /** Radios from the directory, by name or genre. Those from France first, then the best loved. */
     fun stations(query: String, tag: String): List<JSONObject> {
         val wanted = if (tag.isNotEmpty()) "tag=${URLEncoder.encode(tag, "UTF-8")}&countrycode=FR" else "name=${URLEncoder.encode(query, "UTF-8")}"
         val answer = try {
@@ -68,7 +68,7 @@ class Lookup(private val fetch: (String) -> String = ::page) {
     }
 
     companion object {
-        /** Titre annoncé dans le flux lui-même, vide si la radio n'en donne pas. Ne lit que le début du flux. */
+        /** Title announced in the stream itself, empty if the radio gives none. Only reads the start of the stream. */
         fun titleOf(address: String): String {
             val connection = try { URL(address).openConnection() as HttpURLConnection } catch (_: Exception) { return "" }
             return try {
@@ -78,7 +78,7 @@ class Lookup(private val fetch: (String) -> String = ::page) {
                 connection.setRequestProperty("User-Agent", "Mozilla/5.0 Zappette")
                 val gap = connection.getHeaderField("icy-metaint")?.toIntOrNull()?.takeIf { it in 1..200_000 } ?: return ""
                 val input = java.io.DataInputStream(connection.inputStream)
-                // Un premier bloc est parfois vide : on en lit deux au plus.
+                // A first block is sometimes empty: we read two at most.
                 for (turn in 1..2) {
                     input.readFully(ByteArray(gap))
                     val block = ByteArray(input.readUnsignedByte() * 16).also(input::readFully)
@@ -90,7 +90,7 @@ class Lookup(private val fetch: (String) -> String = ::page) {
             } catch (_: IOException) { "" } catch (_: SecurityException) { "" } finally { connection.disconnect() }
         }
 
-        /** Image d'un hôte déjà vérifié par l'appelant. */
+        /** Image from a host already checked by the caller. */
         fun bytes(address: String, max: Int): ByteArray {
             val connection = URL(address).openConnection() as HttpURLConnection
             try {
@@ -116,7 +116,7 @@ class Lookup(private val fetch: (String) -> String = ::page) {
                 connection.readTimeout = 15_000
                 connection.setRequestProperty("User-Agent", "Mozilla/5.0 Zappette")
                 connection.setRequestProperty("Accept-Language", "fr")
-                if ("youtube.com" in address) connection.setRequestProperty("Cookie", "SOCS=CAI") // refuse les cookies facultatifs, sans passer par la page de consentement
+                if ("youtube.com" in address) connection.setRequestProperty("Cookie", "SOCS=CAI") // refuses optional cookies, without going through the consent page
                 if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
                 return connection.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
             } finally {

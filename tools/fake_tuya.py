@@ -55,7 +55,7 @@ if '--murs' in sys.argv: DEVICES += [
 ]
 
 class Session(socketserver.BaseRequestHandler):
-    """Un appareil : une connexion à la fois, comme les vrais."""
+    """A device: one connection at a time, like the real ones."""
     def handle(self):
         d = self.server.device
         if not d.alive(): return
@@ -64,7 +64,7 @@ class Session(socketserver.BaseRequestHandler):
         except (ConnectionError, OSError, ValueError, KeyError) as e: log('coupure', d.name, type(e).__name__)
         finally: d.lock.release()
     def read(self, key):
-        # Deux messages peuvent arriver d'un bloc : le reste sert à la lecture suivante.
+        # Two messages may arrive in one block: the rest is used for the next reading.
         buf, self.rest = getattr(self, 'rest', b''), b''
         while len(buf) < 24:
             part = self.request.recv(4096)
@@ -88,7 +88,7 @@ class Session(socketserver.BaseRequestHandler):
                 body = AESCipher(key).encrypt(payload, use_base64=False) if v >= 3.2 and payload else payload
                 raw = (b'' if code is None else code.to_bytes(4, 'big')) + (d.version.encode() + bytes(12) if cmd == CT.STATUS and 3.2 <= v < 3.4 else b'') + body
                 data = pack_message(TuyaMessage(seq, cmd, 0, raw, 0, True, H.PREFIX_55AA_VALUE, None), hmac_key=key if v >= 3.4 else None)
-            # En morceaux : une réponse réelle n'arrive pas toujours d'un bloc.
+            # In pieces: a real answer does not always arrive in one block.
             self.request.sendall(data[:9]); time.sleep(.01); self.request.sendall(data[9:])
         while True:
             m = self.read(key if v >= 3.4 else None)
@@ -147,7 +147,7 @@ def announce():
         time.sleep(1)
 
 class Cloud(BaseHTTPRequestHandler):
-    """Vérifie la signature de chaque demande comme le décrit la documentation de Tuya."""
+    """Checks each request's signature as Tuya's documentation describes."""
     protocol_version = 'HTTP/1.1'
     def log_message(self, *a): pass
     def do_POST(self): self.do_GET()

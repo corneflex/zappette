@@ -8,8 +8,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
- * Programmes des chaînes de Free, pour celles que le guide de la TNT ne connaît pas.
- * Le service les donne par chaîne et par tranche de six heures ; elles restent en mémoire le temps que l'appli tourne.
+ * Programmes of Free's channels, for those the DTT guide does not know.
+ * The service gives them by channel and six-hour slice; they stay in memory while the app runs.
  */
 class FreeGuide(private val url: String = "https://api.oqee.net/api/v1/epg/by_channel/", private val now: () -> Long = System::currentTimeMillis) {
     private class Slice(val at: Long, val shows: List<Show>)
@@ -17,11 +17,11 @@ class FreeGuide(private val url: String = "https://api.oqee.net/api/v1/epg/by_ch
     private val slices = ConcurrentHashMap<String, Slice>()
     private val pool = Executors.newFixedThreadPool(6) { r -> Thread(r, "guide").apply { isDaemon = true } }
 
-    /** Émissions de la tranche où tombe [time] et de la suivante. Liste vide sans réseau : le guide n'est jamais indispensable. */
+    /** Shows of the slice containing [time] and of the next one. Empty list without a network: the guide is never essential. */
     fun shows(channel: Int, time: Long): List<Show> =
         listOf(time, time + SLICE).flatMap { slice(channel, it / SLICE) }.distinctBy { it.start }.sortedBy { it.start }
 
-    /** Charge d'avance plusieurs chaînes à la fois : une par une, l'écran attendrait trop. */
+    /** Loads several channels at once in advance: one by one, the screen would wait too long. */
     fun prepare(channels: List<Int>, times: List<Long>) {
         val wanted = channels.flatMap { c -> times.flatMap { listOf(it / SLICE, it / SLICE + 1) }.distinct().map { c to it } }
         pool.invokeAll(wanted.map { (c, n) -> Callable { slice(c, n) } })
@@ -34,7 +34,7 @@ class FreeGuide(private val url: String = "https://api.oqee.net/api/v1/epg/by_ch
             parse(JSONObject(String(download("$url$channel/${number * SLICE / 1000}", 2 * 1024 * 1024), Charsets.UTF_8)))
         } catch (e: Exception) {
             if (e !is IOException && e !is JSONException) throw e
-            // On garde ce qu'on avait, et on réessaiera dans cinq minutes.
+            // We keep what we had, and will try again in five minutes.
             val old = slices[key]?.shows.orEmpty()
             slices[key] = Slice(now() - FRESH + RETRY, old)
             return old

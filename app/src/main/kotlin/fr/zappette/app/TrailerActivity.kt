@@ -13,7 +13,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 
-/** Lit une bande-annonce avec le lecteur officiel de YouTube. Cette page distante n'a pas le pont natif de l'interface. */
+/** Plays a trailer with YouTube's official player. This remote page does not have the interface's native bridge. */
 class TrailerActivity : Activity() {
     private var web: WebView? = null
 
@@ -32,7 +32,7 @@ class TrailerActivity : Activity() {
         view.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
         view.setWebChromeClient(WebChromeClient())
         view.setWebViewClient(object : WebViewClient() {
-            /** « Regarder sur YouTube » et les autres liens s'ouvrent dans l'appli YouTube, jamais ici. */
+            /** "Watch on YouTube" and other links open in the YouTube app, never here. */
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame || request.url.host == "www.youtube.com" && request.url.path.orEmpty().startsWith("/embed/")) return false
                 if (request.hasGesture() && request.url.scheme == "https") try { startActivity(Intent(Intent.ACTION_VIEW, request.url)); finish() } catch (_: ActivityNotFoundException) {}
@@ -41,7 +41,7 @@ class TrailerActivity : Activity() {
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { finish(); return true }
         })
-        // YouTube demande aux applis de se nommer ainsi, sinon le lecteur refuse la vidéo (erreur 153).
+        // YouTube asks apps to identify themselves this way, otherwise the player refuses the video (error 153).
         view.loadUrl("https://www.youtube.com/embed/$video?autoplay=1&playsinline=1&rel=0&hl=fr", mapOf("Referer" to "https://$packageName"))
         setContentView(view)
     }

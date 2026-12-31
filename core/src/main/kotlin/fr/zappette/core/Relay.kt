@@ -16,24 +16,24 @@ import javax.crypto.spec.SecretKeySpec
 import javax.net.ssl.SSLSocket
 
 /**
- * Liaison chiffrée entre le téléphone et le Mac, où Claude Code répond aux questions.
- * Chaque côté reconnaît l'autre à l'empreinte de son certificat TLS, échangée une fois pour toutes à l'association.
+ * Encrypted connection between the phone and the Mac, where Claude Code answers questions.
+ * Each side recognises the other by the fingerprint of its TLS certificate, exchanged once and for all at pairing.
  */
 object Relay {
     const val PORT = 8766
     const val MAX_QUESTION = 4000
 
-    /** Une photo de la TV réduite par le téléphone pèse 100 à 400 Ko. */
+    /** A photo of the TV reduced by the phone weighs 100 to 400 KB. */
     const val MAX_PHOTO = 2_000_000
 
     fun isPhoto(bytes: ByteArray) = bytes.size in 4..MAX_PHOTO && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
 
-    /** Sans I, L, O ni U : rien qui se confonde en recopiant. */
+    /** No I, L, O or U: nothing that gets confused when copying. */
     private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
     private const val CODE_SIZE = 10
     private const val ROUNDS = 200_000
 
-    /** Dix caractères, soit 50 bits : trop pour être retrouvé par essais pendant les quelques minutes où le code sert. */
+    /** Ten characters, or 50 bits: too many to be found by trial during the few minutes the code is valid. */
     fun newCode(): String {
         val random = SecureRandom()
         return String(CharArray(CODE_SIZE) { ALPHABET[random.nextInt(ALPHABET.length)] })
@@ -45,8 +45,8 @@ object Relay {
     }
 
     /**
-     * Preuve que [side] connaît le code, liée aux deux certificats vus par la connexion. Un intermédiaire
-     * présenterait forcément un autre certificat : la preuve qu'il relaierait ne vaudrait rien.
+     * Proof that [side] knows the code, tied to the two certificates seen by the connection. A man in the middle
+     * would necessarily present another certificate: the proof they relayed would be worthless.
      */
     fun proof(code: String, side: String, phone: String, mac: String): String {
         val salt = "zappette-relais|$phone|$mac".toByteArray()
@@ -59,7 +59,7 @@ object Relay {
 
     fun same(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 
-    /** Un message JSON par ligne, dans les deux sens. */
+    /** One JSON message per line, both ways. */
     class Channel(private val socket: SSLSocket) : Closeable {
         private val input = BufferedInputStream(socket.inputStream)
 
@@ -89,7 +89,7 @@ object Relay {
             return try { JSONObject(String(line.toByteArray(), Charsets.UTF_8)) } catch (e: JSONException) { throw IOException("Message illisible", e) }
         }
 
-        /** Envoie un fichier par morceaux, assez petits pour tenir chacun sur une ligne. */
+        /** Sends a file in chunks, each small enough to fit on a line. */
         fun sendParts(input: java.io.InputStream) {
             val buffer = ByteArray(96 * 1024)
             while (true) {
@@ -106,7 +106,7 @@ object Relay {
     private const val MAX_LINE = 256 * 1024
 }
 
-/** Côté téléphone : s'associe au Mac, puis lui pose des questions. Avec [tv], côté Zappette TV, qui n'y prend que ses mises à jour et les réponses de Claude, sans accès aux fichiers. */
+/** Phone side: pairs with the Mac, then asks it questions. With [tv], Zappette TV side, which only takes its updates and Claude's answers from it, without access to files. */
 class RelayClient(private val identity: Identity, private val store: Store, private val port: Int = Relay.PORT, private val tv: Boolean = false) {
     val host: String get() = store.get("mac.host") ?: ""
     val name: String get() = store.get("mac.name") ?: ""
@@ -139,14 +139,14 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
 
     fun forget() = listOf("mac.pin", "mac.host", "mac.name").forEach { store.put(it, null) }
 
-    /** [fresh] commence une nouvelle conversation. [onAction] reçoit au fil de l'eau ce que Claude Code fait. */
+    /** [fresh] starts a new conversation. [onAction] receives what Claude Code does, as it happens. */
     fun ask(text: String, fresh: Boolean, photo: ByteArray? = null, onAction: (String) -> Unit): String {
         val pin = store.get("mac.pin") ?: throw TvException("Associe d'abord ton Mac dans les réglages.")
         if (text.length > Relay.MAX_QUESTION) throw TvException("Ta demande est trop longue : ${Relay.MAX_QUESTION} caractères au plus.")
         open(host, pin).use { channel ->
             channel.timeout(SILENCE)
             try {
-                // Un autre mot que « ask » : un Mac resté en 1.18 le refuse, au lieu de répondre en ignorant la photo.
+                // A word other than "ask": a Mac still on 1.18 refuses it, instead of answering while ignoring the photo.
                 channel.send(if (tv) "tvAsk" else if (photo == null) "ask" else "askPhoto", "text" to text, "fresh" to fresh)
                 while (true) {
                     val message = channel.receive()
@@ -163,7 +163,7 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
         }
     }
 
-    /** Demande au Mac un code pour la TV, qui s'associera elle-même. Ce code donne droit aux mises à jour et aux questions, jamais aux fichiers ni aux réglages du Mac. */
+    /** Asks the Mac for a code for the TV, which will pair by itself. This code gives access to updates and questions, never to the Mac's files or settings. */
     fun inviteTv(): String {
         val pin = store.get("mac.pin") ?: throw TvException("Associe d'abord ton Mac dans les réglages.")
         open(host, pin).use { channel ->
@@ -174,7 +174,7 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
         }
     }
 
-    /** Confie au Mac de quoi régler les lumières, ou les lui fait oublier. */
+    /** Hands the Mac what it takes to control the lights, or makes it forget them. */
     fun home(shared: JSONObject) {
         val pin = store.get("mac.pin") ?: throw TvException("Associe d'abord ton Mac dans les réglages.")
         open(host, pin).use { channel ->
@@ -184,7 +184,7 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
         }
     }
 
-    /** Version de l'appli que le Mac tient prête, et de quoi vérifier son fichier. Null si le Mac n'en a pas. */
+    /** App version the Mac holds ready, and what it takes to check its file. Null if the Mac has none. */
     class App(val version: String, val size: Long, val sha: String)
 
     fun app(): App? {
@@ -192,13 +192,13 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
         open(host, pin).use { channel ->
             channel.timeout(15_000)
             val reply = try { channel.send(if (tv) "tvApp" else "app"); channel.receive() } catch (e: IOException) { throw TvException("Le Mac a coupé la connexion. Réessaie.", e) }
-            // Un Mac resté en 1.16 ou avant répond par une erreur : il n'a rien à proposer.
+            // A Mac still on 1.16 or earlier answers with an error: it has nothing to offer.
             if (reply.optString("type") != "app" || reply.optString("version").isEmpty()) return null
             return App(reply.getString("version"), reply.getLong("size"), reply.getString("sha"))
         }
     }
 
-    /** Versions que le Mac connaît : la sienne, celles qu'il tient prêtes, celle de la TV. Null s'il est trop ancien pour répondre. */
+    /** Versions the Mac knows: its own, those it holds ready, the TV's. Null if it is too old to answer. */
     fun versions(): JSONObject? {
         val pin = store.get("mac.pin") ?: return null
         open(host, pin).use { channel ->
@@ -208,7 +208,7 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
         }
     }
 
-    /** Envoie au Mac un paquet choisi sur le téléphone. Le Mac en vérifie la signature avant de le garder. Renvoie sa version. */
+    /** Sends the Mac a package chosen on the phone. The Mac checks its signature before keeping it. Returns its version. */
     fun sendPackage(file: java.io.File, onProgress: (Int) -> Unit): String {
         val pin = store.get("mac.pin") ?: throw TvException("Associe d'abord ton Mac dans les réglages.")
         open(host, pin).use { channel ->
@@ -231,7 +231,7 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
         }
     }
 
-    /** Fait installer la version prête, sur le Mac (« macUpdate ») ou par lui sur la TV (« tvUpdate »). */
+    /** Has the ready version installed, on the Mac ("macUpdate") or by it on the TV ("tvUpdate"). */
     fun install(what: String): JSONObject {
         val pin = store.get("mac.pin") ?: throw TvException("Associe d'abord ton Mac dans les réglages.")
         open(host, pin).use { channel ->
@@ -249,7 +249,7 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
 
     private fun tooOld(reply: JSONObject) = reply.optString("text").ifEmpty { "Le Mac n'a pas pu le faire." }
 
-    /** Copie l'appli dans [target], qui n'existe à la fin que si le fichier est exactement celui annoncé. */
+    /** Copies the app into [target], which only exists at the end if the file is exactly the one announced. */
     fun download(app: App, target: java.io.File, onProgress: (Int) -> Unit) {
         val pin = store.get("mac.pin") ?: throw TvException("Associe d'abord ton Mac dans les réglages.")
         val part = java.io.File(target.path + ".part")
@@ -295,12 +295,12 @@ class RelayClient(private val identity: Identity, private val store: Store, priv
     }
 
     private companion object {
-        /** Le Mac donne signe de vie toutes les dix secondes. */
+        /** The Mac gives a sign of life every ten seconds. */
         const val SILENCE = 35_000
     }
 }
 
-/** Compare deux versions « 1.9 » et « 1.10 » nombre par nombre. */
+/** Compares two versions "1.9" and "1.10" number by number. */
 fun isNewer(version: String, than: String): Boolean {
     fun parts(v: String) = v.split('.').map { it.toIntOrNull() ?: 0 }
     val a = parts(version)

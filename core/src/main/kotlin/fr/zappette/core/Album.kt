@@ -6,8 +6,8 @@ import java.io.IOException
 import java.net.URI
 
 /**
- * Album Google Photos ouvert par son lien de partage. Google ne laisse plus une appli parcourir la photothèque ; la page
- * publique d'un album partagé contient, elle, ses photos. Elle n'en donne qu'environ 300 d'un coup.
+ * Google Photos album opened by its share link. Google no longer lets an app browse the photo library; a shared album's
+ * public page, however, contains its photos. It only gives about 300 at once.
  */
 class Album(private val hosts: Set<String> = HOSTS) {
 
@@ -15,7 +15,7 @@ class Album(private val hosts: Set<String> = HOSTS) {
         var address = link.trim()
         for (hop in 1..6) {
             check(address)
-            // Ce témoin refuse les cookies facultatifs, sans passer par la page de consentement.
+            // This cookie refuses optional cookies, without going through the consent page.
             val r = try { http(address, headers = mapOf("Cookie" to "SOCS=CAI"), max = 12 * 1024 * 1024, follow = false) } catch (e: IOException) { throw TvException("Google Photos est inaccessible pour le moment.", e) }
             if (r.status in 300..399 && r.location.isNotEmpty()) { address = URI(address).resolve(r.location).toString(); continue }
             if (r.status == 404) throw TvException("Cet album n'est plus partagé. Crée un nouveau lien dans Google Photos.")
@@ -33,7 +33,7 @@ class Album(private val hosts: Set<String> = HOSTS) {
     companion object {
         val HOSTS = setOf("photos.app.goo.gl", "photos.google.com", "goo.gl")
 
-        /** Chaque photo de la page : identifiant, puis adresse, largeur et hauteur, puis date de prise de vue. */
+        /** Each photo on the page: identifier, then address, width and height, then date taken. */
         private val PHOTO = Regex("\\[\"AF1Qip[\\w-]+\"\\s*,\\s*\\[\"(https://lh\\d\\.googleusercontent\\.com/[\\w/-]+)\"\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)[^\\]]*?(?:\\]|\\[)")
         private val DATE = Regex("\\]\\s*,\\s*(-?\\d{9,14})\\s*,\\s*\"")
         private val TITLE = Regex("<meta property=\"og:title\" content=\"([^\"]*)\"")

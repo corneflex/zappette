@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ma journée. Les textes d'ici ne servent qu'à l'aperçu : voir DayWidget.views. -->
+<!-- My day. The texts here are only for the preview: see DayWidget.views. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"

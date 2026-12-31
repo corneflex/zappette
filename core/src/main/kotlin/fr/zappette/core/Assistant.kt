@@ -6,14 +6,14 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Conversation avec Claude, qui pilote la TV au moyen des mêmes [Tools] que le serveur MCP. */
+/** Conversation with Claude, which drives the TV through the same [Tools] as the MCP server. */
 class Assistant(private val tools: Tools, private val baseUrl: String = "https://api.anthropic.com") {
     private val history = ArrayList<JSONObject>()
 
     @Synchronized
     fun reset() = history.clear()
 
-    /** [onAction] reçoit au fil de l'eau ce que chaque outil a fait. */
+    /** [onAction] receives what each tool did, as it happens. */
     @Synchronized
     fun ask(text: String, apiKey: String, model: String, photo: ByteArray? = null, onAction: (String) -> Unit): String {
         val rollback = history.size
@@ -38,7 +38,7 @@ class Assistant(private val tools: Tools, private val baseUrl: String = "https:/
             }
             throw TvException("La demande est trop longue. Découpe-la en plusieurs étapes.")
         } catch (e: Exception) {
-            // Un échange interrompu laisserait un historique que l'API refuserait ensuite.
+            // An interrupted exchange would leave a history the API would then refuse.
             while (history.size > rollback) history.removeAt(history.size - 1)
             throw e
         }
@@ -103,7 +103,7 @@ class Assistant(private val tools: Tools, private val baseUrl: String = "https:/
         }
     }
 
-    /** Oublie les échanges les plus anciens, en coupant toujours juste avant une question de la personne. */
+    /** Forgets the oldest exchanges, always cutting just before a question from the person. */
     private fun trim() {
         while (history.size > MAX_HISTORY) {
             val next = (1 until history.size).firstOrNull { isQuestion(history[it]) } ?: return
@@ -111,7 +111,7 @@ class Assistant(private val tools: Tools, private val baseUrl: String = "https:/
         }
     }
 
-    /** Une photo jointe fait d'une question une liste, comme les résultats d'outils. */
+    /** An attached photo turns a question into a list, like tool results. */
     private fun isQuestion(message: JSONObject) = message.getString("role") == "user" &&
         (message.optJSONArray("content")?.let { it.getJSONObject(0).optString("type") != "tool_result" } ?: true)
 
@@ -135,7 +135,7 @@ class Assistant(private val tools: Tools, private val baseUrl: String = "https:/
     }
 }
 
-/** Correspondance avec les skills du projet AndroidTv et règles d'usage, communes aux deux assistants. */
+/** Mapping to the AndroidTv project's skills and usage rules, shared by both assistants. */
 const val TV_RULES =
     "Avant d'agir dans un menu, lis l'écran ; après, vérifie ce que l'outil rend. Ne répète jamais une action dont tu ignores le résultat : relis d'abord. " +
         "Film ou série à lancer (Netflix, Prime Video, Disney+…) : tv_watch, et s'il échoue, tv_open_link avec l'adresse exacte trouvée sur le web. Fiche, note, distribution : tv_title_info, " +

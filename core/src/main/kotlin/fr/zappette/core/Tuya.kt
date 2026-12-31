@@ -27,12 +27,12 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** La clé enregistrée n'est plus celle de l'appareil : il a été réinitialisé ou ajouté de nouveau dans Smart Life. */
+/** The saved key is no longer the device's: it was reset or added again in Smart Life. */
 class WrongKey : IOException("Clé refusée")
 
 /**
- * Protocole local des appareils Tuya (Smart Life), versions 3.1 à 3.5. Il n'est pas publié par Tuya : cette version suit
- * la bibliothèque libre TinyTuya. L'appareil n'accepte qu'une connexion à la fois, donc on la ferme après chaque ordre.
+ * Local protocol of Tuya (Smart Life) devices, versions 3.1 to 3.5. Tuya does not publish it: this version follows
+ * the free TinyTuya library. The device accepts only one connection at a time, so we close it after each order.
  */
 class TuyaLink(ip: String, private val id: String, key: String, private val version: String, port: Int = PORT, connectMs: Int = 1500) : Closeable {
     private class Frame(val command: Int, val code: Int, val payload: ByteArray)
@@ -43,7 +43,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
     private val number = (version.toDoubleOrNull() ?: 3.3).let { Math.round(it * 10).toInt() }
     private val socket = Socket()
     private val input: DataInputStream
-    /** Certains appareils à identifiant de 22 caractères veulent la liste des points à lire. */
+    /** Some devices with a 22-character identifier want the list of points to read. */
     private var listed = false
 
     init {
@@ -60,7 +60,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
         }
     }
 
-    /** Lit tous les points de l'appareil. */
+    /** Reads all the device's points. */
     fun query(): JSONObject {
         for (attempt in 1..2) {
             if (number >= 34) send(QUERY_NEW, "{}")
@@ -75,10 +75,10 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
         throw IOException("Réponse vide")
     }
 
-    /** Écarte les messages arrivés depuis le dernier échange. */
+    /** Discards messages that arrived since the last exchange. */
     fun drain() { while (input.available() > 0) read() }
 
-    /** Change des points. Rend ceux que l'appareil a confirmés, parfois aucun. */
+    /** Changes points. Returns those the device confirmed, sometimes none. */
     fun set(points: JSONObject): JSONObject {
         val command: Int
         if (number >= 34) {
@@ -91,7 +91,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
         return collect(command) ?: JSONObject()
     }
 
-    /** Lit les réponses jusqu'à des points, ou jusqu'à l'accusé de réception de [acked]. Null si l'appareil demande une liste. */
+    /** Reads answers until points arrive, or until the acknowledgement of [acked]. Null if the device asks for a list. */
     private fun collect(acked: Int?): JSONObject? {
         val end = System.currentTimeMillis() + 3000
         while (System.currentTimeMillis() < end) {
@@ -104,7 +104,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
                 return null
             }
             val json = try { JSONObject(text) } catch (_: JSONException) { null }
-            // En 3.1 la lecture se fait en clair : seul l'identifiant dit si c'est le bon appareil.
+            // In 3.1 reading is done in clear text: only the identifier says whether it is the right device.
             if (acked == null && json != null && json.optString("devId", id) != id) throw IOException("Autre appareil")
             val points = json?.optJSONObject("dps") ?: json?.optJSONObject("data")?.optJSONObject("dps")
             if (points != null && points.length() > 0) return points
@@ -113,11 +113,11 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
         throw SocketTimeoutException("Pas de réponse")
     }
 
-    /** À partir de 3.4, une clé de session se tire de deux nombres au hasard, ce qui prouve aussi que la clé est la bonne. */
+    /** From 3.4 on, a session key is derived from two random numbers, which also proves that the key is right. */
     private fun negotiate() {
         val mine = ByteArray(16).also { SecureRandom().nextBytes(it) }
         write(SESSION_START, mine)
-        // Avec une mauvaise clé, l'appareil raccroche dès ce premier message.
+        // With a wrong key, the device hangs up at this very first message.
         val reply = try { generateSequence { read() }.first { it.command == SESSION_REPLY } } catch (_: EOFException) { throw WrongKey() }
         val payload = if (number == 34) unlock(reply.payload) else reply.payload.let { it.copyOfRange(maxOf(0, it.size - 48), it.size) }
         if (payload.size < 48 || !MessageDigest.isEqual(hmac(realKey, mine), payload.copyOfRange(16, 48))) throw WrongKey()
@@ -153,7 +153,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
 
     private fun read(): Frame {
         var prefix = input.readInt()
-        // Un reste de message précédent peut traîner : on avance jusqu'au prochain début.
+        // Remains of a previous message may linger: we move on to the next start.
         var skipped = 0
         while (prefix != PLAIN && prefix != SEALED) { if (skipped++ > MAX_FRAME) throw IOException("Réponse illisible"); prefix = (prefix shl 8) or input.readUnsignedByte() }
         val sealed = prefix == SEALED
@@ -166,7 +166,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
         if (length !in 8..MAX_FRAME) throw IOException("Réponse illisible")
         val body = ByteArray(if (sealed) length + 4 else length).also { input.readFully(it) }
         val payload = try { open(header, body, sessionKey, if (number >= 34) 32 else 4) } catch (e: GeneralSecurityException) { throw WrongKey() }
-        // Le code de retour est absent de certains messages ; il ne dépasse jamais un octet.
+        // The return code is absent from some messages; it never exceeds one byte.
         val code = if (payload.size >= 4) ByteBuffer.wrap(payload).int else -1
         return if (code in 0..255) Frame(command, code, payload.copyOfRange(4, payload.size)) else Frame(command, 0, payload)
     }
@@ -202,10 +202,10 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
         private const val CONTROL_NEW = 13
         private const val QUERY_NEW = 16
         private const val ASK_ALL = 0x25
-        /** Commandes envoyées sans l'en-tête de version. */
+        /** Commands sent without the version header. */
         private val BARE = setOf(QUERY, QUERY_NEW, HEARTBEAT, SESSION_START, SESSION_REPLY, SESSION_END)
         private val LISTED = listOf("1", "2", "3", "4", "5", "20", "21", "22", "23", "24")
-        /** Clé publique des annonces, la même pour tous les appareils. */
+        /** Public key of the announcements, the same for all devices. */
         private val HELLO = md5("yGAdlopoPVldABfn".toByteArray())
 
         private fun stamp() = System.currentTimeMillis() / 1000
@@ -230,7 +230,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
             return head + iv + gcm(true, key, iv, payload, head.copyOfRange(4, 18)) + byteArrayOf(0, 0, 0x99.toByte(), 0x66)
         }
 
-        /** Contrôle un message et rend son contenu, code de retour compris. */
+        /** Checks a message and returns its content, return code included. */
         private fun open(header: ByteArray, body: ByteArray, key: ByteArray, check: Int): ByteArray {
             if (header.size == 18) {
                 if (body.size < 32) throw IOException("Réponse illisible")
@@ -244,7 +244,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
             return body.copyOf(end)
         }
 
-        /** Annonce d'un appareil sur le Wi-Fi : son identifiant, son adresse et sa version. */
+        /** A device's announcement on the Wi-Fi: its identifier, address and version. */
         internal fun announcement(data: ByteArray): Pair<String, Host>? = try {
             val prefix = if (data.size > 28) ByteBuffer.wrap(data).int else 0
             var body = when (prefix) {
@@ -258,7 +258,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
             json.optString("gwId").ifEmpty { null }?.let { it to Host(json.getString("ip"), json.optString("version", "3.3")) }
         } catch (_: GeneralSecurityException) { null } catch (_: JSONException) { null } catch (_: IOException) { null } catch (_: IndexOutOfBoundsException) { null }
 
-        /** Écoute les annonces pendant [ms], ou jusqu'à avoir entendu tous les appareils [wanted]. */
+        /** Listens to announcements for [ms], or until all the [wanted] devices have been heard. */
         fun discover(wanted: Set<String>, ms: Long): Map<String, Host> {
             val found = ConcurrentHashMap<String, Host>()
             val end = System.currentTimeMillis() + ms
@@ -274,7 +274,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
                             val packet = DatagramPacket(ByteArray(4096), 4096)
                             var asked = 0L
                             while (waiting()) {
-                                // Les appareils en 3.5 ne s'annoncent que si on le leur demande.
+                                // 3.5 devices only announce themselves if asked to.
                                 if (port == 7000 && System.currentTimeMillis() - asked > 1500) { asked = System.currentTimeMillis(); askAll(socket) }
                                 packet.length = 4096
                                 try { socket.receive(packet) } catch (_: SocketTimeoutException) { continue }
@@ -282,7 +282,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
                             }
                         }
                     } catch (_: IOException) {
-                        // Port pris, ou Wi-Fi coupé : les autres écoutes et le balayage prennent le relais.
+                        // Port taken, or Wi-Fi off: the other listeners and the scan take over.
                     }
                 }.apply { isDaemon = true; start() }
             }
@@ -299,7 +299,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
             }
         }
 
-        /** Adresses du même réseau qui acceptent une connexion Tuya, pour les réseaux qui étouffent les annonces. */
+        /** Addresses on the same network that accept a Tuya connection, for networks that smother announcements. */
         fun neighbours(): List<String> {
             val own = AppController.localAddress() ?: return emptyList()
             val base = own.substringBeforeLast('.')
@@ -313,7 +313,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
             return open.toList()
         }
 
-        /** Version que parle l'appareil [id] à cette adresse, ou null si ce n'est pas lui. */
+        /** Version spoken by device [id] at this address, or null if it is not that device. */
         fun recognise(ip: String, id: String, key: String, port: Int): Host? {
             for (version in listOf("3.3", "3.4", "3.5", "3.1")) try {
                 return TuyaLink(ip, id, key, version, port, 700).use { it.socket.soTimeout = 900; it.query(); Host(ip, version) }
@@ -323,7 +323,7 @@ class TuyaLink(ip: String, private val id: String, key: String, private val vers
     }
 }
 
-/** Le service de Tuya sur internet : il donne la liste des appareils et leurs clés, et peut leur porter un ordre. */
+/** Tuya's Internet service: it gives the list of devices and their keys, and can carry an order to them. */
 class TuyaCloud(private val id: String, private val secret: String, private val base: String, private val now: () -> Long = System::currentTimeMillis) {
     class Refused(val code: Int, message: String) : TvException(message)
 
@@ -343,13 +343,13 @@ class TuyaCloud(private val id: String, private val secret: String, private val 
         return all
     }
 
-    /** Numéro local de chaque fonction : « bright_value_v2 » est par exemple le point 22. */
+    /** Local number of each function: "bright_value_v2" is for example point 22. */
     fun points(device: String): Map<String, Int> {
         val list = (call("GET", "/v2.0/cloud/thing/$device/shadow/properties") as? JSONObject)?.optJSONArray("properties") ?: return emptyMap()
         return list.map { it }.filter { it.optInt("dp_id") > 0 }.associate { it.getString("code") to it.getInt("dp_id") }
     }
 
-    /** Bornes de chaque réglage chiffré. */
+    /** Bounds of each numeric setting. */
     fun ranges(device: String): Map<String, IntRange> {
         val list = (call("GET", "/v1.0/iot-03/devices/$device/specification") as? JSONObject)?.optJSONArray("functions") ?: return emptyMap()
         return list.map { it }.mapNotNull { f ->
@@ -358,7 +358,7 @@ class TuyaCloud(private val id: String, private val secret: String, private val 
         }.toMap()
     }
 
-    /** Noms donnés dans Smart Life aux boutons d'un interrupteur. */
+    /** Names given in Smart Life to a switch's buttons. */
     fun gangs(device: String): Map<String, String> =
         (call("GET", "/v1.0/devices/$device/multiple-names") as? JSONArray)?.map { it }?.filter { it.optString("identifier").isNotEmpty() && it.optString("name").isNotBlank() }?.associate { it.getString("identifier") to it.getString("name").trim() }.orEmpty()
 
@@ -429,7 +429,7 @@ class TuyaCloud(private val id: String, private val secret: String, private val 
     }
 
     companion object {
-        /** Un compte français est d'ordinaire en Europe centrale ; les autres centres sont essayés ensuite. */
+        /** A French account is usually in Central Europe; the other centres are tried next. */
         val CENTERS = listOf("https://openapi.tuyaeu.com", "https://openapi-weaz.tuyaeu.com", "https://openapi.tuyaus.com", "https://openapi-ueaz.tuyaus.com")
     }
 }

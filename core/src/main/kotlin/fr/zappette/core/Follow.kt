@@ -5,14 +5,14 @@ import org.json.JSONObject
 import java.util.Calendar
 
 /**
- * Lumières qui suivent la TV : elles baissent quand un film joue, remontent pendant une pause et s'éteignent avec la TV.
- * Rien n'est rallumé d'office, et un réglage fait à la main pendant un film est respecté jusqu'au film suivant.
+ * Lights that follow the TV: they dim when a film plays, come back up during a pause and go off with the TV.
+ * Nothing is turned back on by itself, and a setting made by hand during a film is respected until the next film.
  */
 class Follow(private val store: Store, private val house: House, private val now: () -> Long) {
     private fun saved() = JSONObject(store.get(KEY) ?: "{}")
 
     val on: Boolean get() = saved().optBoolean("on")
-    /** Pièce de la TV, vide pour toutes. Elle sert aussi au widget et aux diaporamas. */
+    /** The TV's room, empty for all. It is also used by the widget and slideshows. */
     val room: String get() = saved().optString("room")
 
     fun json(): JSONObject = saved().let { s ->
@@ -33,7 +33,7 @@ class Follow(private val store: Store, private val house: House, private val now
 
     init { house.dimmed = json().getInt("level") }
 
-    /** Entre les heures choisies. Deux heures égales valent toute la journée. */
+    /** Between the chosen times. Two equal times mean the whole day. */
     fun awake(): Boolean {
         val s = json()
         val from = s.getInt("from")
@@ -48,10 +48,10 @@ class Follow(private val store: Store, private val house: House, private val now
     private var goneAt = 0L
     @Volatile private var keyAt = 0L
 
-    /** Une touche de lecture vient d'agir : l'état lu sur la TV peut encore dater d'avant. */
+    /** A playback key has just acted: the state read on the TV may still date from before. */
     fun onKey() { keyAt = now() }
 
-    /** [film] identifie ce qui joue, vide si ce n'est pas un film. [paused] est nul si la TV ne le dit pas. */
+    /** [film] identifies what is playing, empty if it is not a film. [paused] is null if the TV does not say. */
     @Synchronized
     fun see(film: String, paused: Boolean?) {
         val s = json()
@@ -59,7 +59,7 @@ class Follow(private val store: Store, private val house: House, private val now
         if (film.isEmpty()) {
             candidate = ""
             if (handled.isEmpty()) return
-            // Entre deux épisodes ou pendant un chargement, la lecture disparaît un instant.
+            // Between two episodes or while loading, playback disappears for a moment.
             if (goneAt == 0L) goneAt = now()
             if (now() - goneAt < GONE) return
             handled = ""
@@ -72,13 +72,13 @@ class Follow(private val store: Store, private val house: House, private val now
             return
         }
         if (film != candidate) { candidate = film; since = now() }
-        // Un extrait qui défile dans un menu ne doit pas plonger la pièce dans le noir.
+        // A preview running in a menu must not plunge the room into darkness.
         if (paused == true || now() - since < STEADY || !awake()) return
         handled = film
         if (s.getBoolean("dim") && !house.filmOn) house.cinema(true, s.getString("room"), byTv = true)
     }
 
-    /** La TV vient de s'éteindre. */
+    /** The TV has just turned off. */
     @Synchronized
     fun tvOff() {
         candidate = ""; handled = ""; goneAt = 0
@@ -95,9 +95,9 @@ class Follow(private val store: Store, private val house: House, private val now
     }
 }
 
-/** Ambiances à heure fixe, certains jours. */
+/** Moods at a set time, on some days. */
 class Plans(private val store: Store, private val now: () -> Long) {
-    /** [at] en minutes depuis minuit ; [days] de 1 (lundi) à 7. */
+    /** [at] in minutes since midnight; [days] from 1 (Monday) to 7. */
     class Plan(val at: Int, val days: Set<Int>, val room: String, val act: String, val on: Boolean)
 
     val all: List<Plan> get() = JSONArray(store.get(KEY) ?: "[]").map { p -> Plan(p.getInt("at"), p.getJSONArray("days").let { d -> (0 until d.length()).map { d.getInt(it) }.toSet() }, p.optString("room"), p.getString("act"), p.optBoolean("on", true)) }
@@ -128,10 +128,10 @@ class Plans(private val store: Store, private val now: () -> Long) {
         return null
     }
 
-    /** Prochain réveil utile. Un horaire manqué de peu est encore dû. */
+    /** Next useful wake-up. A schedule only just missed is still due. */
     fun next(): Long? = maxOf(last(), now() - LATE).let { from -> all.mapNotNull { next(it, from) }.minOrNull() }
 
-    /** Horaires arrivés à échéance depuis le dernier passage, dans l'ordre. */
+    /** Schedules that came due since the last pass, in order. */
     @Synchronized
     fun due(): List<Plan> {
         val from = maxOf(last(), now() - LATE)

@@ -1,10 +1,10 @@
 'use strict';
-// Interface de Zappette pour la TV. Tout se commande avec les flèches, OK et Retour.
+// Zappette's interface for the TV. Everything is controlled with the arrows, OK and Back.
 
 const $ = s => document.querySelector(s);
 const body = document.body, screen = $('#screen'), rail = $('#rail'), sheet = $('#sheet'), ambient = $('#ambient');
 
-// ---- Liaison avec l'appli (ou, sur l'ordinateur, avec le serveur d'essai)
+// ---- Connection with the app (or, on a computer, with the dev server)
 
 const waiting = new Map();
 let calls = 0;
@@ -16,7 +16,7 @@ function api(method, args = {}) {
   if (method === 'platform') return Promise.resolve(window.__platform ? window.__platform(args) : null);
   return fetch('/call/' + method, { method: 'POST', body: JSON.stringify(args) }).then(r => r.json()).then(r => { if (!r.ok) throw new Error(r.value); return r.value; });
 }
-/** Résultats d'une recherche, gardés dix minutes : y revenir les montre aussitôt, sans chercher à nouveau. */
+/** Results of a search, kept ten minutes: returning to it shows them at once, without searching again. */
 const known = new Map();
 function recall(method, args) {
   const key = method + JSON.stringify(args), old = known.get(key);
@@ -28,7 +28,7 @@ function recall(method, args) {
 }
 const platform = (action, more = {}) => api('platform', Object.assign({ action }, more));
 
-// ---- Construction. Les textes viennent du réseau : ils ne passent jamais par innerHTML.
+// ---- Building. Texts come from the network: they never go through innerHTML.
 
 function h(tag, more, ...kids) {
   const e = document.createElement(tag);
@@ -42,16 +42,16 @@ const NS = 'http://www.w3.org/2000/svg';
 function svg(tag, more = {}, ...kids) { const e = document.createElementNS(NS, tag); for (const k in more) e.setAttribute(k, more[k]); e.append(...kids); return e; }
 const icon = name => svg('svg', { class: 'i', viewBox: '0 0 24 24' }, svg('use', { href: '#i-' + name }));
 const seenPics = new Set(), lostPics = new Set();
-/** Une image déjà vue s'affiche d'un coup : la refondre à chaque retour ferait clignoter l'écran. */
+/** An image already seen shows in one go: fading it in again at each return would make the screen flicker. */
 function picture(url, cls = '') {
   if (lostPics.has(url)) return null;
   const i = new Image(); i.alt = ''; i.decoding = seenPics.has(url) ? 'sync' : 'async'; i.className = cls + (seenPics.has(url) ? ' ok now' : '');
   i.onload = () => { i.classList.add('ok'); if (seenPics.size > 900) seenPics.clear(); seenPics.add(i.getAttribute('src')); };
   i.onerror = () => { const u = i.getAttribute('src'); if (u) lostPics.add(u); setTimeout(() => lostPics.delete(u), 60000); i.remove(); };
-  i.referrerPolicy = 'no-referrer'; i.loading = 'lazy'; if (url) i.src = url; return i; // rien n'est chargé loin de l'écran
+  i.referrerPolicy = 'no-referrer'; i.loading = 'lazy'; if (url) i.src = url; return i; // nothing is loaded far from the screen
 }
 
-// ---- Mise à jour sur place. Un écran relu garde ses éléments : seul ce qui a changé bouge, donc rien ne clignote.
+// ---- Update in place. A screen read again keeps its elements: only what changed moves, so nothing flickers.
 
 const KEPT = ['on', 'ok', 'now'];
 function morph(a, b) {
@@ -65,7 +65,7 @@ function morph(a, b) {
   if (a.tagName !== 'IMG') sync(a, [...b.childNodes]);
 }
 const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType === 3 || a.tagName === b.tagName && a.dataset.key === b.dataset.key && (a.tagName !== 'IMG' || a.getAttribute('src') === b.getAttribute('src')) && a.classList[0] === b.classList[0]);
-/** Donne à [box] ces enfants, en réutilisant ceux qui s'y trouvent déjà. */
+/** Gives [box] these children, reusing those already in it. */
 function sync(box, kids) {
   kids = kids.flat(Infinity).filter(k => k || k === 0).map(k => k.nodeType ? k : document.createTextNode(k));
   const old = [...box.childNodes], by = new Map(old.filter(o => o.dataset && o.dataset.key).map(o => [o.dataset.key, o]));
@@ -79,10 +79,10 @@ function sync(box, kids) {
   while (at) { const n = at.nextSibling; at.remove(); at = n; }
 }
 
-// ---- Chargements
+// ---- Loading
 
 const loader = () => h('div', 'loader', h('i'), h('i'), h('i'), h('i'));
-/** Formes vides à la place de ce qui arrive : même taille, donc rien ne saute ensuite. */
+/** Empty shapes in place of what is coming: same size, so nothing jumps afterwards. */
 const ghosts = (cls, n = 6) => Array.from({ length: n }, () => h('div', cls + ' ghost'));
 const ghostRow = (title, cls, n) => h('div', { class: 'row', 'data-ghost': '' }, h('h3', '', title), h('div', 'hs', ghosts(cls, n)));
 const two = n => String(n).padStart(2, '0');
@@ -96,7 +96,7 @@ let toastEnd;
 function toast(text, bad) { if (bad) sounds.play('error'); const t = $('#toast'); t.textContent = text; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastEnd); toastEnd = setTimeout(() => t.className = '', bad ? 6000 : 3500); }
 const attempt = p => Promise.resolve(p).catch(e => toast(e.message, true));
 
-// ---- Logos, demandés une fois
+// ---- Logos, requested once
 
 const logoCache = new Map();
 const logoNow = new Map();
@@ -107,14 +107,14 @@ function chip(name) {
   if (known === undefined) logo('channel', name).then(d => { if (d) c.replaceChildren(drawn(d, name)); });
   return c;
 }
-/** Remplit [box] avec un logo : tout de suite s'il est connu. */
+/** Fills [box] with a logo: at once if it is known. */
 function logoIn(box, kind, name, none) {
   const put = d => box.replaceChildren(...[d ? picture(d) : none].filter(Boolean)), known = logoNow.get(kind + name);
   if (known !== undefined) put(known); else logo(kind, name).then(put);
   return box;
 }
 
-// ---- Sélection à la télécommande
+// ---- Selection with the remote
 
 let cur = null;
 const layer = () => !ambient.hidden ? ambient : !sheet.hidden ? sheet : null;
@@ -148,14 +148,14 @@ function focus(e) {
   hintLong(e);
   if (tvVideo.on && !tvVideo.full) { clearTimeout(dodging); dodging = setTimeout(dodge, 380); }
 }
-/** La petite vidéo change de coin quand elle cache ce qui est sélectionné : rien ne doit passer devant elle, ni disparaître derrière. */
+/** The small video changes corner when it hides what is selected: nothing must pass in front of it, or disappear behind. */
 let dodging, highVideo = false;
 function dodge() {
   if (!cur || !tvVideo.on || tvVideo.full) return;
   const r = cur.getBoundingClientRect(), hides = high => r.right > 616 && (high ? r.top < 204 : r.bottom > 336);
   if (hides(highVideo) && !hides(!highVideo)) { highVideo = !highVideo; platform('video', { do: highVideo ? 'high' : 'low' }).catch(() => {}); }
 }
-/** « Maintiens OK » se découvre mal : l'aide paraît quand la sélection se pose, jusqu'à ce que la personne s'en soit servie. */
+/** "Hold OK" is hard to discover: the hint appears when the selection settles, until the person has used it. */
 let hintWait, longs = 0;
 try { longs = +localStorage.getItem('longs') || 0; } catch {}
 function hintLong(e) {
@@ -163,14 +163,14 @@ function hintLong(e) {
   if (e.$long && longs < 3) hintWait = setTimeout(() => { if (cur === e && !layer()) tip.classList.add('on'); }, 900);
 }
 function usedLong() { longs++; $('#tip').classList.remove('on'); try { localStorage.setItem('longs', longs); } catch {} }
-/** Une fiche plus haute que l'écran glisse pour garder la sélection visible. */
+/** A sheet taller than the screen slides to keep the selection visible. */
 function scrollSheet(e) {
   const box = sheet.querySelector('.body'), was = box.$up || 0, a = e.getBoundingClientRect(), b = box.getBoundingClientRect();
-  const top = a.top - b.top, end = top + a.height; // position dans la fiche, où qu'elle soit
+  const top = a.top - b.top, end = top + a.height; // position in the sheet, wherever it is
   box.$up = top < 440 && end < 480 ? 0 : Math.max(0, Math.min(box.scrollHeight - box.clientHeight + 6, end - 400));
   if (box.$up !== was) box.style.transform = `translateY(${-box.$up}px)`;
 }
-/** Après un changement d'écran, la sélection revient au même élément s'il existe encore, repéré par sa clé. */
+/** After a screen change, the selection returns to the same element if it still exists, found by its key. */
 function refocus(root, key, fallback) { const all = usable(root); focus(all.find(e => key && e.dataset.key === key) || fallback || all[0]); }
 
 let step = function (dir) {
@@ -181,7 +181,7 @@ let step = function (dir) {
   if (rail.contains(from)) {
     if (dir === 'right') return focus(document.contains(screen.$last) && screen.$last || usable(screen)[0]);
     if (dir === 'left') return;
-    // Le menu tourne en rond : au-dessus du premier, le dernier.
+    // The menu goes round in a loop: above the first, the last.
     const all = usable(rail), at = all.indexOf(from) + (dir === 'up' ? -1 : 1);
     return focus(all[(at + all.length) % all.length]);
   }
@@ -211,7 +211,7 @@ let step = function (dir) {
 
 let held, heldFired = false, touched = Date.now();
 const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
-/** Une touche enfoncée ; vrai si l'interface s'en sert. Sur la TV, c'est Android qui appelle, sans dépendre du focus de la page. */
+/** A key pressed; true if the interface uses it. On the TV, Android makes the call, without depending on the page's focus. */
 window.__key = (name, repeat) => {
   touched = Date.now();
   if (!ambient.hidden && ambientKey(name)) { heldFired = true; return true; }
@@ -238,7 +238,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape' || e.key === 'GoBack') { e.preventDefault(); __back(); } else if (__key(e.key, e.repeat)) e.preventDefault();
 });
 addEventListener('keyup', e => __keyup(e.key));
-// Une souris ou le doigt marchent aussi : utile sur l'ordinateur.
+// A mouse or finger works too: useful on a computer.
 addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-f]'); if (t && e.isTrusted) { focus(t); if (t.$ok) t.$ok(); } });
 
 let typed = '', typedEnd;
@@ -253,7 +253,7 @@ function digit(d) {
   }, 1400);
 }
 
-/** Vrai si l'interface a trouvé quoi fermer ; faux laisse Android quitter l'appli. */
+/** True if the interface found something to close; false lets Android leave the app. */
 window.__back = () => {
   touched = Date.now();
   if (!ambient.hidden || !sheet.hidden || page.back || page.name !== 'accueil') sounds.play('back');
@@ -266,15 +266,15 @@ window.__back = () => {
   return false;
 };
 
-// ---- Écrans
+// ---- Screens
 
 const PAGES = [['recherche', 'Recherche', 'vert'], ['accueil', 'Accueil', 'jaune'], ['programmes', 'Programmes', 'jaune'], ['pourtoi', 'Pour toi', 'rose'], ['videos', 'YouTube', 'rouge'], ['musique', 'Musique', 'vert'], ['photos', 'Photos', 'rose'], ['meteo', 'Météo', 'bleu'], ['agenda', 'Agenda', 'mandarine'], ['maison', 'Maison', 'jaune'], ['reglages', 'Réglages', 'ivoire']];
 let state = { channels: [], reminders: [] }, page = { name: '' }, turn = 0;
 const alive = t => t === turn;
 
-let tvVideo = { on: false, full: false, title: '' }; // la vidéo ouverte dans Zappette : en grand, ou dans son coin pendant qu'on navigue
+let tvVideo = { on: false, full: false, title: '' }; // the video open in Zappette: large, or in its corner while browsing
 const PINS = ['programmes', 'pourtoi', 'videos', 'musique'], FIXED = ['recherche', 'accueil', 'plus', 'reglages'];
-/** Les pages que la personne garde dans le menu ; les autres sont dans « Tout ». */
+/** The pages the person keeps in the menu; the others are in "Tout". */
 const pins = () => { const l = String(state.menu || '').split(',').filter(id => PAGES.some(p => p[0] === id) && !FIXED.includes(id)); return l.length ? l : PINS; };
 function drawRail() {
   const on = cur && rail.contains(cur) ? cur.dataset.page || 'accueil' : '', mark = $('#mark'), was = rail.dataset.pins, now = pins().join() + (tvVideo.on ? '+' : '');
@@ -286,7 +286,7 @@ function drawRail() {
   if (page.name) markRail();
   if (on) focus(rail.querySelector(`[data-page=${on}]`) || rail.querySelector('[data-page=plus]'));
 }
-/** Allume dans le menu la page à l'écran ; « Tout » pour celles qui n'y sont pas. */
+/** Lights up in the menu the page on screen; "Tout" for those not in it. */
 function markRail() {
   const wanted = { matin: 'accueil', platine: 'musique', fonds: 'musique', claude: 'recherche' }[page.name] || page.name, e = rail.querySelector(`[data-page=${wanted}]`) || rail.querySelector('[data-page=plus]');
   for (const r of rail.querySelectorAll('[data-page]')) r.classList.toggle('here', r === e);
@@ -303,13 +303,13 @@ function pinSheet(id) {
 let wantFocus = false;
 drawRail();
 function focusScreen() { wantFocus = true; const f = usable(screen)[0]; if (f && screen.$ready) { wantFocus = false; focus(f); } }
-/** À appeler par un écran quand son contenu principal est posé. */
+/** To be called by a screen when its main content is in place. */
 function ready(key) { screen.$ready = true; if (wantFocus || !cur || !document.contains(cur)) { wantFocus = false; if (!layer()) refocus(screen, key); } }
 
-/** Pages quittées, de la plus ancienne à la plus récente. L'accueil est la racine : y revenir efface tout. */
+/** Pages left, from oldest to newest. Home is the root: returning to it erases everything. */
 const trail = [];
 let backing = false;
-/** Une recherche, une liste ou une chaîne est une page à part entière : Retour y ramène, comme à un menu. */
+/** A search, a list or a channel is a page in its own right: Back returns to it, as to a menu. */
 const inner = arg => (arg && typeof arg === 'object' && (arg.query || arg.channel || arg.list && (arg.list.uri || arg.list)) || typeof arg === 'string' && arg[0] === '?' && arg || '');
 const placeOf = (name, arg) => name + '|' + (name === 'claude' ? '' : inner(arg));
 const asks = arg => !!arg && (!!arg.query || arg[0] === '?');
@@ -317,13 +317,13 @@ function leaveTrail(id, arg) {
   if (id === 'accueil') { trail.length = 0; return; }
   const to = placeOf(id, arg), here = placeOf(page.name, page.from);
   if (backing || !page.name || to === here || page.name === 'accueil' || page.name === id && (!inner(arg) || asks(arg) && asks(page.from))) return;
-  for (let i = trail.length; i--;) if ([to, here].includes(placeOf(trail[i].name, trail[i].arg))) trail.splice(i, 1); // jamais deux fois la même page
+  for (let i = trail.length; i--;) if ([to, here].includes(placeOf(trail[i].name, trail[i].arg))) trail.splice(i, 1); // never the same page twice
   const e = screen.$last && document.contains(screen.$last) ? screen.$last : null, row = e && e.closest('[data-row], .row[data-key]');
-  // Une question déjà posée à Claude ne se repose pas au retour.
+  // A question already asked to Claude is not asked again on return.
   trail.push({ name: page.name, arg: page.name === 'claude' ? undefined : page.from, key: e && e.dataset.key, row: row && (row.dataset.row || row.dataset.key) });
   if (trail.length > 8) trail.shift();
 }
-/** La sélection revient sur ce qui était choisi, dès que la page l'a rechargé. Une touche appuyée entre-temps l'annule. */
+/** The selection returns to what was chosen, as soon as the page has reloaded it. A key pressed meanwhile cancels it. */
 function comeBack(last) {
   if (!last.key) return;
   const t = turn, at = touched, end = Date.now() + 4000;
@@ -337,12 +337,12 @@ function comeBack(last) {
 }
 
 const views = {};
-/** L'écran quitté s'efface pendant que le nouveau se pose : jamais d'instant vide entre les deux. */
+/** The screen being left fades while the new one settles: never an empty moment between the two. */
 function fadeOld() {
   if (!screen.firstChild || body.classList.contains('off') || screen.getElementsByTagName('*').length > 1200) return;
   const old = h('div', screen.classList.contains('platine') ? 'platine' : ''), was = $('#old'); old.id = 'old';
   if (was) was.remove();
-  // Les éléments eux-mêmes changent de place : les copier coûtait plus cher que le fondu.
+  // The elements themselves change place: copying them cost more than the fade.
   const moved = [...screen.querySelectorAll('.vs, .hs')].map(e => [e, e.scrollLeft, e.scrollTop]).filter(m => m[1] || m[2]);
   old.append(...screen.childNodes); screen.before(old);
   for (const [e, x, y] of moved) e.scrollTo(x, y);
@@ -371,7 +371,7 @@ function go(name, arg) {
   views[id](sub === undefined ? arg : sub, turn);
   tell();
 }
-/** Tient au courant le téléphone qui pilote : la page à l'écran et la musique, une fois les choses posées. */
+/** Keeps the controlling phone informed: the page on screen and the music, once things have settled. */
 let tellEnd;
 function tell() {
   platform('awake', { on: !ambient.hidden || page.name === 'matin' || watching() });
@@ -385,21 +385,21 @@ function tell() {
 const ALIAS = { maintenant: ['programmes', 'now'], soir: ['programmes', 'evening'], demain: ['programmes', 'tomorrow'], films: ['programmes', 'films'], grille: ['programmes', 'grid'] };
 
 let shown = '', backAt = 0, backWait;
-/** Peint l'image de fond et ses dégradés en une seule fois : la TV n'a plus qu'une couche opaque à montrer. */
+/** Paints the background image and its gradients in one go: the TV then only has one opaque layer to show. */
 function paintBack(box, i) {
   const g = box.getContext('2d', { alpha: false, willReadFrequently: true }), w = 640, h = 360, k = Math.max(w / i.width, h / i.height) * 1.02;
   const shade = (x0, y0, x1, y1, stops) => { const s = g.createLinearGradient(x0, y0, x1, y1); for (const [at, a] of stops) s.addColorStop(at, `rgba(16, 20, 55, ${a})`); g.fillStyle = s; g.fillRect(0, 0, w, h); };
-  if (body.classList.contains('mood')) { // la pochette, réduite à quelques points puis agrandie, donne ses couleurs à l'écran
+  if (body.classList.contains('mood')) { // the cover, reduced to a few pixels then enlarged, gives the screen its colours
     const s = document.createElement('canvas'); s.width = 5; s.height = 3; const c = s.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(i, 0, 0, 5, 3);
     g.imageSmoothingQuality = 'high'; g.filter = 'saturate(1.35)'; g.drawImage(s, -90, -80, w + 180, h + 160); g.filter = 'none';
     shade(0, h, 0, 0, [[0, .9], [.4, .62], [1, .42]]); shade(0, 0, w, 0, [[0, .3], [.55, .1], [1, .4]]); return;
   }
-  if (body.classList.contains('wide')) { // l'image garde le côté droit, le texte se pose à gauche
+  if (body.classList.contains('wide')) { // the image keeps the right side, the text sits on the left
     g.fillStyle = '#101437'; g.fillRect(0, 0, w, h);
     const z = Math.max(520 / i.width, h / i.height); g.drawImage(i, 120 + (520 - i.width * z) / 2, (h - i.height * z) * .2, i.width * z, i.height * z);
     shade(0, 0, w, 0, [[.18, 1], [.34, .88], [.56, .5], [.76, .12], [1, 0]]); shade(0, h, 0, 0, [[.1, 1], [.3, .84], [.62, 0]]); return;
   }
-  if (i.width < 300) g.filter = 'blur(12px)'; // une petite pochette agrandie montrerait ses carrés
+  if (i.width < 300) g.filter = 'blur(12px)'; // a small cover enlarged would show its squares
   g.drawImage(i, (w - i.width * k) / 2, (h - i.height * k) * .22, i.width * k, i.height * k);
   g.filter = 'none';
   shade(0, h, 0, 0, [[.12, 1], [.42, .9], [.78, 0]]);
@@ -408,10 +408,10 @@ function paintBack(box, i) {
 function backdrop(url, now) {
   clearTimeout(backWait);
   body.classList.toggle('plain', !url);
-  const look = url + (body.classList.contains('wide') ? '|wide' : body.classList.contains('mood') ? '|mood' : ''); // la même image se peint autrement selon l'écran
+  const look = url + (body.classList.contains('wide') ? '|wide' : body.classList.contains('mood') ? '|mood' : ''); // the same image is painted differently depending on the screen
   if (!url || look === shown) { if (!url) shown = ''; return; }
   const spare = Array.isArray(now) ? now[0] : '';
-  // On attend que la sélection se pose : charger chaque photo survolée ferait ramer la TV.
+  // We wait for the selection to settle: loading every photo passed over would slow the TV down.
   backWait = setTimeout(() => {
     const i = new Image(); i.referrerPolicy = 'no-referrer';
     i.onload = () => {
@@ -438,7 +438,7 @@ function openSheet(photo, ...kids) {
 const button = (name, text, ok, cls = '') => h('div', { class: 'pill ' + cls, ok }, name && icon(name), text);
 function guideTo(title, text) { return h('div', 'empty', h('h2', '', title), h('p', '', text), button('reglages', 'Ouvrir les réglages', () => go('reglages'))); }
 
-// ---- Émissions
+// ---- Shows
 
 function watch(open, name) {
   if (!open) return toast(`${name} ne s'ouvre pas dans OQEE.`, true);
@@ -479,11 +479,11 @@ function showSheet(s) {
 }
 const go2 = (name, arg) => go(name, arg);
 
-/** « Soirée film » : baisse les lumières, puis ouvre. Elles remontent pendant une pause et reviennent à la fin. */
+/** "Soirée film": dims the lights, then opens. They come back up during a pause and return at the end. */
 async function evening(open) {
   try {
     state.evening = await api('evening', { on: true });
-    // Sans cet accès, la TV ne voit pas les pauses des autres applis : autant le dire une fois.
+    // Without this access, the TV does not see other apps' pauses: worth saying once.
     const follows = await platform('evening').catch(() => true);
     await open();
     if (follows === false && !evening.told) { evening.told = true; toast('Les lumières reviendront quand tu rouvriras Zappette. Pour qu\'elles suivent aussi les pauses, vois « Soirée film » dans les réglages.'); }
@@ -496,7 +496,7 @@ function headline(s, label) {
     h('div', 'meta', h('span', '', [when(s), KIND[s.category]].filter(Boolean).join(', ')), stars(s.rating), running(s) && bar(progress(s))), h('p', 'two', s.description || (s.next ? 'Ensuite : ' + s.next : ''))];
 }
 
-// ---- Tout : chaque page en grand
+// ---- Tout: every page, large
 
 views.plus = async () => {
   backdrop('');
@@ -505,7 +505,7 @@ views.plus = async () => {
   screen.append(h('div', 'bandeau', h('h1', '', 'Tout')), box); page.state = draw; draw(); ready();
 };
 
-// ---- Accueil
+// ---- Home
 
 views.accueil = async (arg, t) => {
   const hero = h('div', 'hero'), rows = h('div', { class: 'vs', style: 'top:306px', 'data-snap': 1 }), clock = h('div', { id: 'clock' }, h('b'), h('small'));
@@ -552,10 +552,10 @@ function drawMinis(box) {
   if (cur && !document.contains(cur) && !layer()) focus(usable(box)[0]);
 }
 
-// ---- Recherche unique : chaînes, programmes, films, vidéos et musique, à la voix ou au clavier
+// ---- Single search: channels, programmes, films, videos and music, by voice or keyboard
 
 const past = [], TO_CLAUDE = /\?\s*$|^(conseille|propose|recommande|raconte|explique|dis[- ]moi|qu'est-ce|est-ce|j'ai envie|je cherche|quels? films?|quelles? s[ée]ries?|que regarder|quoi regarder)\b/i;
-/** Micro, ou clavier si la TV ne sait pas écouter. */
+/** Microphone, or keyboard if the TV cannot listen. */
 async function hear(title) { try { return (await platform('voice', { title }) || '').trim(); } catch (e) { toast(e.message, true); return (await platform('ask', { title }).catch(() => '') || '').trim(); } }
 const write = title => platform('ask', { title }).then(x => (x || '').trim()).catch(() => '');
 function seek(q) { if (!q) return; state.mac && TO_CLAUDE.test(q) ? go('claude', { text: q }) : go('recherche', { query: q }); }
@@ -584,7 +584,7 @@ views.recherche = async (arg, t) => {
   const show = (slot, list) => {
     const rows = list.filter(r => r.kids.length);
     if (!alive(t) || !rows.length) return;
-    // Une réponse tardive ne pousse pas ce qui est déjà regardé ; si personne n'a bougé, la meilleure rangée reste devant.
+    // A late answer does not push what is already being looked at; if nobody has moved, the best row stays in front.
     const moved = auto && cur !== auto, before = moved ? cur.getBoundingClientRect().top : 0;
     found += rows.length; dummy.remove();
     slots[slot].append(...rows.map(r => h('div', 'row', h('h3', '', r.title), h('div', 'hs', r.kids))));
@@ -608,10 +608,10 @@ views.recherche = async (arg, t) => {
   ready('speak');
 };
 
-// ---- Questions à Claude, posées par le Mac
+// ---- Questions to Claude, asked by the Mac
 
 const chat = [], early = {};
-/** Question et réponse venues du téléphone : on les montre sans les reposer. */
+/** Question and answer from the phone: we show them without asking again. */
 function said(o) {
   let c = o.turn && phoneTurn(o.turn);
   if (c) { clearTimeout(c.late); Object.assign(c, { a: o.a, n: o.id, films: early[o.id] || [], failed: '' }); }
@@ -622,25 +622,25 @@ function said(o) {
   if (page.name !== 'claude') go('claude');
   page.talk(c);
 }
-/** Question du téléphone encore sans réponse. */
+/** Question from the phone still without an answer. */
 const phoneTurn = turn => chat.find(x => x.phone && x.turn === turn && !x.a);
-/** Le téléphone vient de poser une question à Claude : elle s'affiche tout de suite, avec l'attente. */
+/** The phone has just asked Claude a question: it shows at once, with the loader. */
 function asked(o) {
   const c = { q: o.q, n: o.turn, turn: o.turn, step: '', phone: true };
   chat.splice(asking ? chat.length - 1 : chat.length, 0, c); if (chat.length > 12) chat.shift();
-  c.late = setTimeout(() => askedMore({ do: 'askFail', turn: o.turn, text: 'Le téléphone n\'a pas envoyé la réponse.' }), 16 * 60000); // pas d'attente sans fin
+  c.late = setTimeout(() => askedMore({ do: 'askFail', turn: o.turn, text: 'Le téléphone n\'a pas envoyé la réponse.' }), 16 * 60000); // no waiting without end
   if (!sheet.hidden) closeSheet();
   if (page.name !== 'claude') go('claude');
   page.talk(c);
 }
-/** Ce que Claude cherche, ou ce qui l'a arrêté. */
+/** What Claude is looking up, or what stopped it. */
 function askedMore(o) {
   const c = phoneTurn(o.turn); if (!c || c.failed) return;
   if (o.do === 'askFail') { clearTimeout(c.late); c.failed = o.text; if (page.films) page.films(); return; }
   c.step = o.text;
   const s = page.name === 'claude' && screen.querySelector(`.step[data-turn="${c.turn}"] span`); if (s) s.textContent = o.text;
 }
-/** Claude a ouvert une autre appli : la question n'attend plus à l'écran, sa réponse la ramènera s'il le faut. */
+/** Claude opened another app: the question no longer waits on screen, its answer will bring it back if needed. */
 function askedLeft() {
   const left = chat.filter(x => x.phone && !x.a && !x.failed); if (!left.length) return;
   for (const c of left) { clearTimeout(c.late); chat.splice(chat.indexOf(c), 1); }
@@ -653,9 +653,9 @@ function saidFilms(o) {
   if (page.films) page.films();
 }
 let asking = false;
-/** Claude répond parfois en Markdown : la TV n'en montre que les mots. */
+/** Claude sometimes answers in Markdown: the TV only shows the words. */
 const TAG = /\s*\[(cha[iî]ne|vid[ée]o|musique|page)\s*:\s*([^\]\n]{1,80})\]/gi, flat = s => String(s).normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-/** Ce qu'une ligne de Claude permet d'ouvrir : un film reconnu, une chaîne, une vidéo, une musique, une page ou un titre à chercher. Rien ne part sans un appui sur OK. */
+/** What a line from Claude can open: a recognised film, a channel, a video, a piece of music, a page or a title to search. Nothing starts without a press on OK. */
 function linksOf(line, films) {
   const out = [], cited = [...line.matchAll(/«\s*([^»]{1,120}?)\s*»(?:\s*\((\d{4})\))?/g)];
   const film = title => (films || []).find(f => { const a = flat(f.title), b = flat(title); return a === b || a.length > 5 && b.length > 5 && (a.includes(b) || b.includes(a)); });
@@ -680,7 +680,7 @@ views.claude = async (arg, t) => {
   const top = h('div', 'bandeau', h('h1', '', 'Claude'), h('div', 'pills', button('mic', 'Parler', () => say(() => hear('Pose ta question à Claude'))), button('pen', 'Écrire', () => say(() => write('Ta question à Claude'))), chat.length > 0 && button('plus', 'Nouvelle conversation', () => { if (asking) return; chat.length = 0; go('claude'); })));
   const box = h('div', { class: 'vs', style: 'top:104px' }), talk = h('div', 'talk'); box.append(talk); screen.append(top, box);
   const seen = f => backdrop(f.cover);
-  /** OK sur une ligne qui n'ouvre rien : continuer la conversation. */
+  /** OK on a line that opens nothing: continue the conversation. */
   const more = () => openSheet('', h('h2', '', 'Et maintenant ?'), h('p', '', 'Cette ligne ne mène à rien de précis. Demande la suite à Claude.'), h('div', 'push'), h('div', 'do', button('mic', 'Parler', () => { closeSheet(); say(() => hear('Continue avec Claude')); }), button('pen', 'Écrire', () => { closeSheet(); say(() => write('Continue avec Claude')); }), button('', 'Fermer', closeSheet)));
   const turnOf = c => [h('div', 'said', c.q), c.a ? plain(c.a).map((l, i) => { const { text, out } = linksOf(l, c.films); return (text || out.length > 0) && h('div', { class: 'words' + (out.length ? ' opens' : ''), 'data-key': c.n + '-' + i, ok: () => (out.length ? openLinks(out) : more()) }, h('span', '', text || out[0].name), out.length > 0 && icon(out[0].icon)); })
     : h('div', { class: 'step', 'data-turn': c.turn || '', 'data-key': c.failed && c.n + '-again', ok: c.failed ? () => { chat.splice(chat.indexOf(c), 1); put(c.q); } : undefined }, c.failed ? icon('refresh') : loader(), h('span', '', c.failed ? c.failed + ' Appuie sur OK pour réessayer.' : c.step || 'Claude réfléchit…')),
@@ -693,26 +693,26 @@ views.claude = async (arg, t) => {
   async function put(q) {
     if (asking) return toast('Claude répond encore à la question précédente.');
     const c = { q, n: Date.now(), step: '' }, fresh = !chat.some(x => !x.phone), last = chat[chat.length - 1];
-    // Ce qui s'est dit sur le téléphone, le Mac ne le sait pas : la suite le lui rappelle.
+    // What was said on the phone, the Mac does not know: the follow-up reminds it.
     const text = last && last.phone && last.a ? `[Juste avant, sur le téléphone, la personne a demandé « ${last.q} » et Claude a répondu : ${last.a.slice(0, 2500)}]\n${q}` : q;
     chat.push(c); if (chat.length > 12) chat.shift(); asking = true;
     if (alive(t)) { draw(); box.scrollTop = box.scrollHeight; }
     try { const r = await api('claude', { text, fresh }); c.a = r.text || 'Claude n\'a rien répondu.'; c.films = r.films; } catch (e) { c.failed = e.message; }
     asking = false;
-    // La réponse arrive peut-être après un aller-retour ailleurs : l'écran du moment se redessine lui-même.
+    // The answer may arrive after a round trip elsewhere: the current screen redraws itself.
     if (page.talk) page.talk(c); else if (page.name !== 'claude') toast('Claude a répondu.');
   }
   page.talk = c => { draw(); if (!layer()) { const l = usable(talk).filter(e => (e.dataset.key || '').startsWith(c.n + '-')), asked = l[0] && l[0].previousElementSibling; if (asked) box.scrollTop = asked.offsetTop - 6;
-    // La première ligne qui s'ouvre, si elle est déjà visible ; sinon le début du texte, à lire d'abord.
+    // The first line that opens, if already visible; otherwise the start of the text, to be read first.
     const f = l.find(e => e.classList.contains('opens') && e.getBoundingClientRect().bottom < 500) || l[0]; if (f) focus(f); else box.scrollTop = box.scrollHeight; } };
-  /** Les affiches arrivent après le texte : la ligne choisie le reste. */
+  /** Posters arrive after the text: the chosen line stays chosen. */
   page.films = () => { const key = cur && talk.contains(cur) ? cur.dataset.key : '', top = box.scrollTop; draw(); box.scrollTop = top; const e = key && [...talk.querySelectorAll('[data-key]')].find(e => e.dataset.key === key); if (e) focus(e); };
   page.step = text => { const c = chat[chat.length - 1]; if (c && !c.a && !c.failed) { c.step = text; const s = talk.querySelector('.step:last-child span'); if (s) s.textContent = text; } };
   draw(); ready();
   if (arg && arg.text) put(arg.text);
 };
 
-// ---- Pour toi : films et séries des abonnements
+// ---- For you: films and series from the subscriptions
 
 const ROWS = { you: 'Pour toi', best: 'Les mieux notés', rent: 'À louer', NETFLIX: 'Netflix', PRIME: 'Prime Video', DISNEY: 'Disney+', CANAL: 'Canal+', MAX: 'HBO Max', APPLE: 'Apple TV+', PARAMOUNT: 'Paramount+' };
 const KINDS = [['', 'Tout'], ['movie', 'Films'], ['tv', 'Séries']];
@@ -844,7 +844,7 @@ views.videos = async (arg, t) => {
     } catch (e) { if (alive(t)) { box.firstChild.replaceChildren(h('p', '', e.message)); tools.append(button('refresh', 'Réessayer', () => go('videos', arg))); ready(); } }
     return;
   }
-  // Le haut montre en grand ce qui est choisi en bas.
+  // The top shows large what is chosen at the bottom.
   body.classList.add('wide');
   const own = h('div'), rest = h('div', '', ghostRow('Un instant…', 'tube', 5)), top = h('div', 'show'), tabs = h('div', 'pills tabs');
   let big = null;
@@ -941,7 +941,7 @@ async function drawGrid(t, seen, dummy) {
   }
   const box = h('div', 'grid', h('div', 'hours', hoursIn), h('div', 'lines', lineIn, needle));
   screen.append(box); place();
-  // Dans la grille, haut et bas gardent la même heure ; la recherche par distance s'y perdrait.
+  // In the grid, up and down keep the same time; searching by distance would get lost there.
   page.step = dir => {
     if (!cur || !box.contains(cur)) return false;
     const list = cells[row], at = list.indexOf(cur);
@@ -958,14 +958,14 @@ async function drawGrid(t, seen, dummy) {
 }
 { const plain = step; step = dir => { if (!layer() && page.step && page.step(dir)) return; plain(dir); }; }
 
-// ---- Musique
+// ---- Music
 
 let music = { source: '', title: '', detail: '', image: '', tiny: '', playing: false, progress: 0, duration: 0, at: 0, device: '' };
 const store = { weather: null, events: [], home: null, album: null };
 function disc(url) { return h('div', 'disc', h('div', 'none'), url && picture(url)); }
 const clock = ms => Math.floor(ms / 60000) + ':' + two(Math.floor(ms / 1000) % 60);
 const played = () => Math.min(music.duration, music.progress + (music.playing ? Date.now() - music.at : 0));
-/** Une animation ou un clip se regarde : la TV reste allumée et la veille attend. */
+/** An animation or clip is being watched: the TV stays on and standby waits. */
 const watching = () => page.name === 'platine' && state.scene !== 'disc' && music.playing;
 function setMusic(m) {
   const before = music;
@@ -980,16 +980,16 @@ async function pollMusic() {
   const s = await api('musicState').catch(() => null);
   if (s) hear(s);
 }
-/** Montre ce que Spotify vient de dire, demandé d'ici ou par le téléphone. */
+/** Shows what Spotify has just said, asked from here or by the phone. */
 function hear(s) {
   if (music.source === 'radio' && music.playing) return;
   if (!s.track || !s.track.uri) { if (music.source === 'spotify') setMusic({}); return; }
-  // La réponse met un temps variable à arriver : un petit écart ne doit pas faire trembler les paroles.
+  // The answer takes a varying time to arrive: a small gap must not make the lyrics shake.
   const guess = played(), steady = music.uri === s.track.uri && music.playing && s.playing && Math.abs(guess - s.progress) < 450;
   if (steady) s.progress = guess;
   setMusic({ album: s.track.album, source: 'spotify', uri: s.track.uri, title: s.track.title, detail: s.track.detail, image: s.track.image, tiny: s.track.tiny, playing: s.playing, progress: s.progress, duration: s.track.duration, shuffle: s.shuffle, context: s.context, device: s.device });
 }
-/** Un seul média à la fois : la musique ou la radio qui démarre ferme la vidéo. Dans l'autre sens, c'est l'appli qui arrête tout avant de lancer. */
+/** One medium at a time: music or radio that starts closes the video. The other way round, the app stops everything before starting. */
 function videoStop() { if (tvVideo.on) platform('video', { do: 'close' }).catch(() => {}); }
 function radioStop() { if (music.source === 'radio') { platform('radio', { url: '' }); setMusic({}); } }
 async function playRadio(s) {
@@ -1005,7 +1005,7 @@ async function playMusic(what, name) {
   try { await api('musicPlay', what); setTimeout(pollMusic, 900); setTimeout(pollMusic, 3000); }
   catch (e) {
     if (!/Aucun appareil/.test(e.message)) return toast(e.message, true);
-    // Spotify n'est pas encore lancé sur la TV : on l'ouvre directement sur ce titre.
+    // Spotify is not running on the TV yet: we open it directly on this track.
     const uri = what.context && !/collection/.test(what.context) ? what.context : what.offset || (what.uris || [])[0] || '';
     toast('Spotify s\'ouvre pour lancer la musique. Reviens ensuite ici avec Retour.');
     attempt(platform('open', { pkg: 'com.spotify.tv.android', url: uri.replace(/^spotify:(\w+):(\w+)$/, 'https://open.spotify.com/$1/$2') }));
@@ -1016,7 +1016,7 @@ function control(action) {
   if (music.source === 'radio') { if (action === 'toggle') { platform('radio', { url: music.playing ? '' : music.url, name: music.title }); setMusic(Object.assign({}, music, { playing: !music.playing })); } return; }
   if (music.source !== 'spotify') return go('musique');
   const real = action === 'toggle' ? (music.playing ? 'pause' : 'resume') : action === 'shuffle' ? (music.shuffle ? 'shuffle-off' : 'shuffle-on') : action;
-  if (action === 'toggle') setMusic(Object.assign({}, music, { progress: played(), playing: !music.playing })); // sans attendre Spotify, le disque répond tout de suite
+  if (action === 'toggle') setMusic(Object.assign({}, music, { progress: played(), playing: !music.playing })); // without waiting for Spotify, the record responds at once
   attempt(api('musicDo', { action: real }).then(() => setTimeout(pollMusic, 700)));
 }
 function controls() {
@@ -1043,7 +1043,7 @@ const cover = (m, ok, extra = '') => h('div', { class: 'cover ' + extra, 'data-k
 function openItem(m) { return m.kind === 'artist' ? playMusic({ context: m.uri }, m.title) : m.kind === 'track' ? playMusic({ uris: [m.uri] }, m.title) : go('musique', { list: m }); }
 const strip = (title, items) => items.length ? h('div', 'row', h('h3', '', title), h('div', 'hs', items)) : '';
 
-/** La page d'accueil de la musique : ce qui joue en grand, sinon ce que l'on choisit. */
+/** The music home page: what is playing, large, otherwise what is being chosen. */
 function stage(pick) {
   const on = !!music.title, m = on ? music : pick || { title: 'De la musique ?', detail: 'Choisis une playlist ou une radio', image: '' };
   const act = !on && pick && pick.go ? h('div', 'keys', h('div', { class: 'pill main', 'data-key': 'go', ok: pick.go }, icon('play'), pick.open ? 'Ouvrir' : 'Lecture')) : null;
@@ -1131,7 +1131,7 @@ views.platine = async (arg, t) => {
   let mode = auto ? tour() : scene, dressed = auto ? null : undefined, quietEnd, told = music.title;
   screen.classList.add('platine'); body.classList.add('mood');
   if (!trail.length) page.back = () => go('musique');
-  /** Au repos, seule l'image reste. Une touche, ou un nouveau morceau, ramène le titre et les commandes. */
+  /** At rest, only the image stays. A key, or a new track, brings back the title and controls. */
   const quiet = () => { if (!alive(t) || mode === 'disc') return; if (layer() || rail.contains(cur) || !music.playing) return rouse(); body.classList.add('calm'); if (page.clip) page.clip(); };
   const rouse = () => { body.classList.remove('calm'); clearTimeout(quietEnd); if (mode !== 'disc') quietEnd = setTimeout(quiet, 6000); if (page.clip) page.clip(); };
   page.step = () => { if (!body.classList.contains('calm')) { rouse(); return false; } rouse(); return true; };
@@ -1151,7 +1151,7 @@ views.platine = async (arg, t) => {
   };
   const leave = () => { clearTimeout(quietEnd); songbook.close(); lamp.stop(); body.classList.remove('calm', 'visuel', 'enclip'); document.documentElement.classList.remove('enclip'); visu.stop(); if (mode !== 'disc' || heard) platform('sound', { on: false }).catch(() => {}); if (scene === 'clip') platform('clip', { off: true }).catch(() => {}); };
   page.leave = leave;
-  /** « Automatique » : les couleurs viennent de la pochette. Tant qu'elle arrive, celles d'avant restent. */
+  /** "Automatic": the colours come from the cover. While it is arriving, the previous ones stay. */
   let clad = '';
   const dress = async () => {
     if (!auto || clad === music.image + songKey()) return;
@@ -1162,7 +1162,7 @@ views.platine = async (arg, t) => {
     dressed = found || undefined; if (visu.on) visu.track(songKey(), music.playing, dressed);
   };
   let sung = songKey();
-  /** Nouveau titre : une autre animation prend la place, dans un fondu. */
+  /** New track: another animation takes its place, in a fade. */
   const turn = () => {
     if (sung === songKey()) return;
     sung = songKey(); songbook.open();
@@ -1170,7 +1170,7 @@ views.platine = async (arg, t) => {
     const next = tour(); dress();
     if (next !== mode) { mode = next; visu.swap(next, () => { screen.dataset.scene = next; }); }
   };
-  /** Dessine [name] derrière le titre, avec le vrai son si la TV le donne. */
+  /** Draws [name] behind the title, with the real sound if the TV gives it. */
   const animate = async name => {
     if (!visu.start(name, ears)) { mode = 'disc'; draw(); return toast('Cette TV ne sait pas dessiner les animations.', true); }
     body.classList.add('visuel'); screen.dataset.scene = name;
@@ -1178,7 +1178,7 @@ views.platine = async (arg, t) => {
     const said = await platform('sound', {}).catch(() => 'no');
     if (alive(t) && said === 'ask' && !state.deaf) askSound();
   };
-  /** La platine et les clips n'ont pas besoin du son ; les lampes, si. */
+  /** The turntable and clips do not need the sound; the lamps do. */
   let heard = false;
   const glows = () => lamp.start(ears);
   page.glows = async () => {
@@ -1195,9 +1195,9 @@ views.platine = async (arg, t) => {
   page.second = () => { const i = screen.querySelector('.about .bar i'); if (i && !body.classList.contains('calm')) { i.style.transform = `scaleX(${played() / music.duration})`; screen.querySelector('.times span').textContent = clock(played()); } };
   pollMusic();
 };
-/** Ce qui distingue un morceau d'un autre. Une radio ne change que de détail. */
+/** What tells one track from another. A radio only changes its detail. */
 const songKey = () => (music.source === 'radio' && /\s[-–]\s/.test(music.detail) ? music.detail : music.title + '|' + (music.source === 'radio' ? '' : music.detail));
-/** Animation du titre en cours : une favorite s'il y en a au moins deux, sinon n'importe laquelle. Les dernières vues attendent leur tour, et revenir sur l'écran garde la même. */
+/** Animation of the current track: a favourite if there are at least two, otherwise any. The last ones seen wait their turn, and returning to the screen keeps the same one. */
 function tour() {
   const song = songKey();
   if (tour.song !== song) {
@@ -1209,7 +1209,7 @@ function tour() {
 tour.late = [];
 const keptScenes = () => (state.kept || []).filter(id => DRAWN.some(x => x[0] === id));
 
-/** Paroles calées sur le morceau, par-dessus l'animation. Chaque ligne ne fait que glisser : la TV n'a rien à recalculer. */
+/** Lyrics timed to the track, over the animation. Each line only slides: the TV has nothing to recompute. */
 const songbook = (() => {
   let box = null, lines = [], at = -2, timer = 0, song = '', said = '';
   const CENTRE = 232, SMALL = .6, GAP = 20;
@@ -1220,13 +1220,13 @@ const songbook = (() => {
     const near = [at - 1, at, at + 1].filter(i => i >= 0 && i < lines.length), rows = new Map(near.map(i => [i, row(i)]));
     const tall = rows.has(at) ? rows.get(at).offsetHeight : 0, top = CENTRE - tall / 2;
     for (const [i, e] of rows) if (e.$new) { put(e, top + tall + GAP + 70, false, 0); }
-    if ([...rows.values()].some(e => e.$new)) box.offsetHeight; // la ligne part d'en bas
+    if ([...rows.values()].some(e => e.$new)) box.offsetHeight; // the line starts from the bottom
     for (const [i, e] of rows) { e.$new = false; i === at ? put(e, top, true, 1) : i > at ? put(e, top + tall + GAP, false, .8) : put(e, top - GAP - e.offsetHeight * SMALL, false, .38); }
     for (const e of [...box.children]) if (!near.includes(+e.dataset.n)) { if (+e.dataset.n < at) put(e, top - 150, false, 0); else e.style.opacity = 0; clearTimeout(e.$gone); e.$gone = setTimeout(() => { if (box && Math.abs(+e.dataset.n - at) > 1) e.remove(); }, 500); }
   }
   function step() {
     if (!box || !lines.length || asleep) return;
-    const now = played() + (+state.lag || 0) + 120; // l'œil lit un peu avant la voix
+    const now = played() + (+state.lag || 0) + 120; // the eye reads a little ahead of the voice
     let i = at >= 0 && at < lines.length && lines[at].at <= now ? at : -1;
     while (i + 1 < lines.length && lines[i + 1].at <= now) i++;
     if (i !== at) { at = i; draw(); }
@@ -1245,30 +1245,30 @@ const songbook = (() => {
       if (!r) { setTimeout(() => { if (box && song === mine) { song = ''; songbook.open(); } }, 30000); return; }
       lines = r.lines; if (lines.length) document.body.classList.add('sings'); step();
     },
-    /** Le décalage ou le choix a changé. */
+    /** The offset or the choice changed. */
     redo() { if (!box) return; if (state.lyrics === 'non') { this.open(); } else { at = -2; this.open(); step(); } },
     close() { clearInterval(timer); if (box) { empty(); box.remove(); box = null; } song = ''; said = ''; },
   };
 })();
 
-/** Des lampes suivent la musique. Au rythme : elles changent à tour de rôle, sur le temps, jamais plus de deux fois par seconde en tout. En douceur, ou sans rythme net : un pas lent.
-    La TV leur rend leur couleur à la fin. */
+/** Lamps follow the music. On the beat: they change in turn, on the beat, never more than twice a second in all. Gently, or without a clear rhythm: a slow step.
+    The TV gives them their colour back at the end. */
 const lamp = (() => {
   let timer = 0, on = false, off = false, busy = false, first = true, miss = 0, n = 0, bright = 55, sent = false, ears = null, delay = 160, tones = null, dressedFor = '';
   const PACE = 2600, EACH = 900, ALL = 500, hue = c => { const [x, s] = toHsv(...c); return { hue: Math.round(x), saturation: Math.round(Math.max(.4, s) * 100) }; };
   const next = ms => { clearTimeout(timer); if (on && !off) timer = setTimeout(step, ms); };
   const rhythm = () => state.pulse !== 'doux' && pulse.period;
-  /** Sans animation à l'écran, les couleurs viennent de la pochette. */
+  /** With no animation on screen, the colours come from the cover. */
   async function dress() {
     const src = music.tiny || music.image; if (dressedFor === src) return; dressedFor = src;
     const picture = /^data:/.test(src) ? src : src ? await api('cover', { url: src }).catch(() => '') : '', trio = picture ? await coverTrio(picture) : null;
     if (dressedFor === src) tones = trio && trio.map(x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255));
   }
   const WARM = [[1, .55, .2], [.95, .25, .5], [.35, .45, 1]];
-  /** Combien de temps musicaux entre deux changements, et combien de groupes de lampes se relaient. */
+  /** How many musical beats between two changes, and how many groups of lamps take turns. */
   function plan(period, lamps) {
     for (const beats of [1, 2, 4, 8]) {
-      const gap = beats * period; if (gap < ALL - 15 || gap < delay * 1.15) continue; // des lampes lentes reçoivent moins d'ordres
+      const gap = beats * period; if (gap < ALL - 15 || gap < delay * 1.15) continue; // slow lamps receive fewer orders
       const groups = Math.min(lamps, Math.ceil(EACH / gap - .02)); if (groups * gap >= EACH - 20) return { gap, groups };
     }
     return { gap: 8 * period, groups: 1 };
@@ -1278,22 +1278,22 @@ const lamp = (() => {
     if (!state.glow.length || !music.playing || asleep || !ambient.hidden) return next(1500);
     if (state.pulse !== 'doux') pulse.start(ears); else pulse.stop();
     if (!visu.on) dress();
-    if (step.song !== songKey()) { step.song = songKey(); pulse.forget(); } // un autre titre, un autre tempo
+    if (step.song !== songKey()) { step.song = songKey(); pulse.forget(); } // another track, another tempo
     const m = visu.on ? visu.mood() : { colours: tones || WARM, force: pulse.lift * .6 }, beat = !first && rhythm();
     let sendAt = 0, wait = PACE; const order = { fresh: first };
     if (beat) {
       const { gap, groups } = plan(beat, state.glow.length), goal = 40 + pulse.lift * 35, turn = Math.floor(n / groups);
       order.only = state.glow.map((_, i) => i).filter(i => i % groups === n % groups);
-      // Une couleur de plus à chaque tour, et un pas de lumière mesuré : cela bat, cela ne clignote pas.
+      // One more colour each round, and a measured step of light: it beats, it does not flash.
       bright += Math.max(-18, Math.min(18, goal + (turn % 2 ? -8 : 8) - bright));
       order.colours = state.glow.map((_, i) => ({ ...hue(m.colours[(turn + i) % 3]), bright: Math.round(bright) }));
-      // L'ordre part en avance, du temps que mettent ces lampes à répondre.
+      // The order leaves early, by the time these lamps take to respond.
       const now = performance.now(), hit = pulse.next(Math.max(now + delay, step.last ? step.last + gap * .75 : 0));
       sendAt = hit - delay; step.last = hit; n++;
       if (sendAt - now > 8) { busy = true; await new Promise(r => { clearTimeout(timer); timer = setTimeout(r, sendAt - now); step.wake = r; }); busy = false; if (!on || off || !music.playing) return next(300); }
     } else {
       const goal = 30 + Math.min(1, m.force * 1.7) * 55, turn = Math.floor(n++ / 2); bright += Math.max(-14, Math.min(14, goal - bright)); step.last = 0;
-      // Chaque lampe porte une des trois couleurs, et les couleurs passent de l'une à l'autre.
+      // Each lamp carries one of the three colours, and the colours pass from one to the other.
       order.colours = [0, 1, 2].map(i => ({ ...hue(m.colours[(turn + i) % 3]), bright: Math.round(bright) }));
     }
     busy = true;
@@ -1306,10 +1306,10 @@ const lamp = (() => {
     busy = false; next(wait);
   }
   return {
-    /** [hear] rend le son du moment, comme pour les animations. */
+    /** [hear] returns the sound of the moment, as for the animations. */
     start(hear) { if (hear) ears = hear; if (on) return; on = true; off = busy = false; first = true; miss = 0; step.last = 0; next(900); },
     stop() { clearTimeout(timer); if (step.wake) step.wake(); if (on && sent) api('glowStop').catch(() => {}); on = sent = false; pulse.stop(); },
-    /** La personne vient de changer le choix des lampes. */
+    /** The person has just changed the choice of lamps. */
     pick(ids, name) { state.glow = ids; state.glowName = name || ''; off = false; miss = 0; first = true; if (!ids.length) api('glowStop').catch(() => {}); if (on && !busy) next(100); },
     pace(value) { state.pulse = value; if (on && !busy) next(100); },
   };
@@ -1331,7 +1331,7 @@ function setLyrics(on) {
   state.lyrics = on ? '' : 'non'; songbook.redo();
   api('set', { key: 'lyrics', value: state.lyrics }).then(s => { state = s; }).catch(e => toast(e.message, true));
 }
-/** Android appelle cela « enregistrer du son » : on dit d'abord ce qui est lu, et pourquoi. */
+/** Android calls this "record audio": we first say what is read, and why. */
 function askSound() {
   const no = () => { closeSheet(); api('set', { key: 'deaf', value: 'oui' }).then(s => { state = s; }).catch(() => {}); };
   openSheet('', h('h2', '', 'Suivre vraiment la musique ?'), h('p', '', 'Pour bouger en rythme, Zappette lit le son que la TV est en train de jouer. Elle n\'écoute pas la pièce, ne garde rien et n\'envoie rien.'), h('p', '', 'Android appelle cela « enregistrer du son ». Sans cet accord, l\'animation invente son mouvement.'), h('div', 'push'),
@@ -1348,7 +1348,7 @@ function sceneSheet() {
     h('div', 'push'), h('div', 'do', button('tout', `Les ${DRAWN.length} animations`, () => { closeSheet(); go('fonds'); }), shown && button('heart', keptScenes().includes(shown[0]) ? 'Retirer des favorites' : 'Garder en favorite', () => { closeSheet(); keepScene(shown[0]); }),
       state.scene !== 'disc' && button('pen', state.lyrics === 'non' ? 'Afficher les paroles' : 'Masquer les paroles', () => { closeSheet(); setLyrics(state.lyrics === 'non'); }), state.house && drawn && button('maison', state.glow.length ? (state.glow.length > 1 ? 'Lumières : ' : 'Lampe : ') + state.glowName : 'Des lampes suivent les couleurs', glowSheet), drawn && !visu.real && button('musique', 'Suivre le vrai son', () => { closeSheet(); askSound(); }), button('', 'Fermer', closeSheet)));
 }
-/** Garde une animation en favorite, ou la retire. « Automatique » fait tourner les favorites dès qu'il y en a deux. */
+/** Keeps an animation as a favourite, or removes it. "Automatic" rotates the favourites as soon as there are two. */
 function keepScene(id) {
   const on = !keptScenes().includes(id), name = DRAWN.find(x => x[0] === id)[1];
   state.kept = on ? [...keptScenes(), id] : keptScenes().filter(x => x !== id);
@@ -1356,7 +1356,7 @@ function keepScene(id) {
   toast(on ? `« ${name} » est dans tes favorites.` : `« ${name} » n'est plus dans tes favorites.`);
   api('sceneKeep', { value: id, on }).then(s => { state = s; if (page.kept) page.kept(); }).catch(e => toast(e.message, true));
 }
-/** La bibliothèque : une image par animation, rangées par famille. */
+/** The library: one picture per animation, arranged by family. */
 views.fonds = async () => {
   body.classList.add('mood');
   if (!trail.length) page.back = () => go(music.title ? 'platine' : 'musique');
@@ -1375,13 +1375,13 @@ views.fonds = async () => {
   if (!layer()) { wantFocus = false; focus(own.querySelector('.fond.here') || own.querySelector('.fond')); }
 };
 
-/** Le clip du morceau : muet, calé sur la musique. Il est derrière l'interface, qui devient transparente dès que l'image bouge. Sans clip sûr, une animation prend le relais. */
+/** The track's clip: muted, timed to the music. It is behind the interface, which becomes transparent as soon as the picture moves. Without a sure clip, an animation takes over. */
 function clipShow(t, on) {
   let list = [], at = 0, song = '', seen = '', sought = 0, began = 0, ready = false;
   const FULL = [0, 0, 960, 540];
   const send = o => platform('clip', o).catch(() => {});
   const free = () => ready && ambient.hidden && !asleep;
-  /** Dit au clip où se mettre, seulement quand cela change. */
+  /** Tells the clip where to go, only when that changes. */
   page.clip = () => {
     if (!alive(t)) return;
     const spot = free() ? FULL : null, key = JSON.stringify(spot) + music.playing;
@@ -1389,21 +1389,21 @@ function clipShow(t, on) {
     seen = key;
     send(spot ? { place: spot, playing: music.playing } : { place: null });
   };
-  /** Tant que l'image du clip n'est pas là, le fond reste celui de Zappette. */
+  /** Until the clip's picture is there, the background remains Zappette's. */
   const see = on => { body.classList.toggle('enclip', on); document.documentElement.classList.toggle('enclip', on); };
   const look = setInterval(() => (alive(t) && page.clip ? page.clip() : clearInterval(look)), 250);
   const give = () => { ready = false; seen = ''; clearInterval(look); page.clip = null; page.track = again; send({ off: true }); see(false); on.animate(); };
   const play = () => { const v = list[at]; if (!v) return give(); ready = true; seen = ''; began = Date.now(); body.classList.add('visuel'); send({ id: v.id, at: music.duration ? Math.floor(played() / 1000) : 0, playing: music.playing }); on.draw(); on.rouse(); };
   const find = async () => {
     song = music.title + music.detail; list = []; at = 0; see(false); songbook.open();
-    // Une radio donne « Artiste - Titre » quand elle le veut bien ; sinon il n'y a rien à chercher.
+    // A radio gives "Artist - Title" when it feels like it; otherwise there is nothing to look for.
     const cut = music.source === 'radio' ? music.detail.split(/\s+[-–]\s+/) : [music.detail, music.title], mine = song;
     if (cut.length < 2) return give();
     try { list = await recall('clips', { title: cut[1], artist: cut[0], seconds: Math.round(music.duration / 1000) }); } catch (e) { list = []; }
     if (!alive(t) || mine !== song) return;
     play();
   };
-  /** Morceau suivant : on cherche son clip, même si une animation avait pris le relais. */
+  /** Next track: we look for its clip, even if an animation had taken over. */
   const again = () => { if (song === music.title + music.detail) return; go('platine'); };
   page.track = () => { if (song !== music.title + music.detail) { ready = false; page.clip(); find(); } else page.clip(); };
   page.clipSays = o => {
@@ -1412,8 +1412,8 @@ function clipShow(t, on) {
     if (o.id && o.id !== list[at].id) return;
     if (o.state === 1) see(true);
     if (o.failed || o.state !== 1 && o.state !== 3 && !o.at && music.playing && Date.now() - began > 12000) { at++; return play(); }
-    if (o.state === 0) return give(); // le clip est plus court que le morceau
-    // Même durée à peu près : la même version, on la garde calée. Sinon le clip suit son propre fil.
+    if (o.state === 0) return give(); // the clip is shorter than the track
+    // Roughly the same length: the same version, we keep it in time. Otherwise the clip follows its own thread.
     const now = played() / 1000;
     if (o.state === 1 && music.playing && music.duration && Math.abs(o.duration - music.duration / 1000) < 13 && Math.abs(now - o.at) > 1.6 && Date.now() - sought > 9000 && now < o.duration - 4) { sought = Date.now(); send({ seek: now + .4 }); }
   };
@@ -1456,7 +1456,7 @@ function openAmbient(asked, first) {
   if (!photos.length && state.album) loadAlbum().then(a => { if (show && a) { ambient.hidden || (show.photos = a.photos, show.order = a.photos.map((p, i) => i).sort(() => Math.random() - .5), slide(0)); } }).catch(() => {});
   if (photos.length) slide(0); else ambient.style.background = 'linear-gradient(150deg,#101437,#39439a 60%,#ff82c0 130%)';
 }
-/** Photo choisie sur le téléphone : elle reste affichée jusqu'à la suivante. */
+/** Photo chosen on the phone: it stays shown until the next one. */
 async function showPhoto(url) {
   if (!page.name) go('photos');
   const a = store.album || await loadAlbum().catch(() => null), i = a ? a.photos.findIndex(p => p.url === url) : -1;
@@ -1480,7 +1480,7 @@ function slide(by) {
   img.onload = () => {
     if (show !== s) return;
     img.className = tall ? 'tall' : 'move';
-    // Une photo verticale garde ses bords : la même, minuscule et étirée, remplit les côtés.
+    // A vertical photo keeps its edges: the same one, tiny and stretched, fills the sides.
     const halo = tall && picture(shot(p, 32, 32), 'halo');
     face.replaceChildren(...[halo, img].filter(Boolean));
     face.classList.add('on'); ambient.children[s.face].classList.remove('on'); s.face ^= 1; s.failed = 0;
@@ -1501,14 +1501,14 @@ function drawAmbient() {
 }
 function ambientKey(key) {
   if (key === 'Escape' || key === 'GoBack') return false;
-  if (!show.asked) { closeAmbient(); return true; } // la veille s'efface à la première touche
+  if (!show.asked) { closeAmbient(); return true; } // standby disappears at the first key
   if (key === 'ArrowRight') slide(1); else if (key === 'ArrowLeft') slide(-1);
   else if (key === 'Enter' && show.photos.length) { show.paused = !show.paused; toast(show.paused ? 'Diaporama en pause.' : 'Diaporama relancé.'); show.paused ? clearTimeout(show.next) : slide(1); }
   else if (key === 'ArrowDown' || key === 'ArrowUp') { const i = ambient.children[3]; i.style.opacity = i.style.opacity === '0' ? 1 : 0; }
   return true;
 }
 
-// ---- Météo
+// ---- Weather
 
 const SKY = code => code <= 1 ? 'clear' : code === 2 ? 'partly' : code === 3 ? 'cloud' : code < 50 ? 'mist' : code < 70 || code >= 80 && code < 85 ? 'rain' : code < 80 || code < 90 ? 'snow' : 'storm';
 const label = code => code === 0 ? 'Ciel dégagé' : code === 1 ? 'Plutôt dégagé' : code === 2 ? 'Quelques nuages' : code === 3 ? 'Couvert' : code < 50 ? 'Brouillard' : code < 60 ? 'Bruine' : code < 66 ? 'Pluie' : code < 68 ? 'Pluie verglaçante' : code < 80 ? 'Neige' : code < 83 ? 'Averses' : code < 90 ? 'Averses de neige' : 'Orage';
@@ -1519,13 +1519,13 @@ function sky(code, day = true) {
   return svg('svg', { class: 'w', viewBox: '0 0 48 48' }, ...parts);
 }
 const cloudShape = (x, y, k, o, grey) => svg('g', { transform: `translate(${x} ${y}) scale(${k})`, opacity: o }, svg('use', { href: grey ? '#w-grey' : '#w-cloud' }));
-/** Le paysage du jour : le soleil avance sur sa course et la colline de devant est la courbe des températures. */
+/** The day's landscape: the sun moves along its path and the front hill is the temperature curve. */
 function landscape(w) {
   const k = SKY(w.code), night = !w.day, box = $('#sky'), L = w.hours.slice(0, 25), d0 = w.days[0] || {}, d1 = w.days[1] || d0;
   const [high, mid, low, far, near] = night ? (k === 'clear' || k === 'partly' ? ['#070a26', '#1a2468', '#3a4aa0', '#26337f', '#1b2563'] : ['#0b0f2e', '#232c62', '#454f8c', '#2c3670', '#1f2859'])
     : { clear: ['#1246b8', '#2c86ea', '#9ad4ff', '#4384d8', '#2b5cb6'], partly: ['#173f9e', '#2f7ede', '#8cc7f7', '#3f78cf', '#2a55ac'], cloud: ['#3b4c80', '#6176ad', '#a9b8dc', '#5a6da3', '#3f4f86'], mist: ['#4d5b85', '#7d8cb4', '#bcc6de', '#6e7da8', '#4c5a8a'], rain: ['#22315e', '#41578f', '#7d95c4', '#3d5289', '#2b3b6c'], snow: ['#4b68a4', '#86a3d6', '#dbe7fb', '#8fa9d8', '#5f7cb6'], storm: ['#15193f', '#363a72', '#6b6ba6', '#34386d', '#242852'] }[k];
   const T = L.map(x => x.temp), lo = Math.min(...T), hi = Math.max(...T), X = i => 100 + i * 34, Y = v => 366 - (v - lo) / Math.max(6, hi - lo) * 80;
-  // Une heure sur trois porte la courbe : entre elles, elle ondule sans marche d'escalier.
+  // One hour in three carries the curve: between them, it undulates without stair steps.
   const marks = L.map((x, i) => [i, x]).filter(([i]) => i % 3 === 0), P = marks.map(([i, x]) => [X(i), Y(x.temp)]);
   const flow = l => l.reduce((d, [x, y], i) => { if (!i) return `M${x} ${y}`; const [a, b] = l[i - 1], m = (a + x) / 2; return d + `C${m} ${b} ${m} ${y} ${x} ${y}`; }, '');
   const minutes = t => { const [a, b] = String(t || '').split(':'); return a * 60 + +b || 0; }, now = minutes(w.time.slice(11, 16)), up = minutes(d0.sunrise) || 480, down = minutes(d0.sunset) || 1080;
@@ -1574,7 +1574,7 @@ views.meteo = async (arg, t) => {
   } catch (e) { if (alive(t)) { screen.append(h('div', { style: 'position:absolute;top:100px' }, guideTo('Pas de météo', e.message))); ready(); } }
 };
 
-// ---- Matin : la journée d'un coup d'œil, avec la radio
+// ---- Morning: the day at a glance, with the radio
 
 views.matin = async (arg, t) => {
   backdrop('');
@@ -1603,7 +1603,7 @@ views.matin = async (arg, t) => {
   draw();
 };
 
-// ---- Agenda
+// ---- Calendar
 
 async function loadAgenda(fresh) { if (!state.calendars) { store.events = []; return {}; } const a = await api('agenda', { fresh: !!fresh }); store.events = a.events; if (page.minis) page.minis(); return a; }
 function nextEvent() { const n = Date.now(); return store.events.find(e => !e.allDay && e.end > n && e.start < n + 7 * 864e5) || store.events.find(e => e.allDay && e.end > n && e.start < n + 2 * 864e5); }
@@ -1627,7 +1627,7 @@ views.agenda = async (arg, t) => {
     const detail = e => openSheet('', h('h2', '', e.title), h('p', '', e.allDay ? 'Toute la journée' : `${cap(dayName(e.start, true))}, de ${hour(e.start)} à ${hour(e.end)}`), e.place && h('p', '', e.place), e.notes && h('p', 'notes', e.notes), h('div', 'push'), h('div', 'do', button('', 'Fermer', closeSheet), button('refresh', 'Relire l\'agenda', () => { closeSheet(); go('agenda', true); })));
     const draw = () => Array.from({ length: 14 }, (_, i) => {
       const from = midnight(Date.now(), i), to = midnight(Date.now(), i + 1), l = a.events.filter(e => e.start < to && (e.end > from || e.start === from)).sort((x, y) => y.allDay - x.allDay || x.start - y.start), n = Date.now();
-      // Aujourd'hui, ce qui est passé laisse la place à ce qui vient.
+      // Today, what is past gives way to what is coming.
       const left = i ? l : l.filter(e => e.allDay || e.end > n), kept = left.length ? left : l, room = i ? 5 : kept.length > 3 ? 5 : 3, next = !i && kept.find(e => !e.allDay && e.end > n);
       return h('div', { class: 'jour' + (i ? '' : ' today') + (i || kept.length > 3 ? ' tight' : ''), 'data-key': 'j' + from, style: `--c:var(--${DAYS[i % 7]})` },
         h('header', '', h('span', '', i === 0 ? 'Aujourd\'hui' : i === 1 ? 'Demain' : cap(dayName(from))), h('b', '', new Date(from).getDate()), (new Date(from).getDate() === 1 || i === 0) && h('small', '', new Date(from).toLocaleDateString('fr-FR', { month: 'long' }))),
@@ -1638,7 +1638,7 @@ views.agenda = async (arg, t) => {
     cols.replaceChildren(...draw());
     page.minute = () => { sync(cols, draw()); if (cur && !document.contains(cur) && !layer()) focus(usable(cols)[0]); };
     const reach = c => { const by = c.offsetLeft - 16; cols.scrollTo({ left: Math.max(0, c.offsetLeft + c.offsetWidth > cols.scrollLeft + 850 ? c.offsetLeft + c.offsetWidth - 850 : by < cols.scrollLeft ? by : cols.scrollLeft), behavior: 'smooth' }); };
-    // Les colonnes se parcourent en largeur : gauche et droite changent de jour.
+    // Columns are browsed sideways: left and right change day.
     page.step = dir => {
       if (!cur || !cols.contains(cur)) return false;
       const c = cur.closest('.jour'), all = usable(c), at = all.indexOf(cur);
@@ -1648,7 +1648,7 @@ views.agenda = async (arg, t) => {
       return true;
     };
     page.day = i => { const c = cols.children[i]; if (c) { focus(usable(c)[0]); reach(c); } };
-    // Rendez-vous choisi sur le téléphone : sa colonne arrive, puis son détail s'ouvre par-dessus.
+    // Appointment chosen on the phone: its column arrives, then its details open over it.
     page.event = o => {
       const e = a.events.find(x => x.start === o.start && x.title === o.title);
       if (!e) return toast('Ce rendez-vous a changé. Relis l\'agenda sur le téléphone.', true);
@@ -1661,7 +1661,7 @@ views.agenda = async (arg, t) => {
   } catch (e) { if (alive(t)) { cols.remove(); screen.append(h('div', { style: 'position:absolute;top:100px' }, guideTo('L\'agenda ne s\'ouvre pas', e.message))); ready(); } }
 };
 
-// ---- Maison
+// ---- Home and lights
 
 const MOODS = [['normal', 'Normale'], ['dim', 'Tamisée'], ['read', 'Lecture'], ['night', 'Veilleuse'], ['sunset', 'Coucher de soleil'], ['ocean', 'Océan'], ['cycle', 'Couleurs qui alternent'], ['disco', 'Boîte de nuit']];
 const COLOURS = [[0, 100], [25, 100], [45, 90], [120, 90], [165, 90], [200, 85], [230, 90], [275, 85], [310, 80], [340, 70]];
@@ -1693,13 +1693,13 @@ views.maison = async (arg, t) => {
   if (store.home) draw();
   const load = () => api('home').then(d => { if (alive(t)) { store.home = d; page.home(); } });
   load().catch(e => { if (alive(t)) { toast(e.message, true); ready(); } });
-  // Une lampe changée depuis le téléphone ou au mur se voit ici sans attendre la minute.
+  // A lamp changed from the phone or at the wall shows here without waiting for the minute.
   let count = 0; page.second = () => { if (++count % 20 === 0 && ambient.hidden && sheet.hidden) load().catch(() => {}); };
 };
 function tile(d) {
   const lit = d.on && d.via && !d.cut;
   const e = h('div', { class: 'tile' + (lit ? ' lit' : '') + (d.known && !d.via && !d.cut ? ' lost' : ''), 'data-key': d.id, style: `--lamp:${lampColour(d)}`, ok: () => {
-    // La tuile répond tout de suite ; la vraie réponse la corrigera au besoin.
+    // The tile responds at once; the real answer will correct it if needed.
     d.on = !(d.on && !d.cut); if (page.home) page.home(); order(api('homeSet', { id: d.id, change: { on: d.on } }).catch(x => { api('home').then(events_home).catch(() => {}); throw x; }));
   }, long: () => lampSheet(d) }, lit && h('div', { class: 'fill', style: `transform:scaleX(${d.dims || d.coloured ? Math.max(.06, d.bright / 100) : 1})` }), icon(d.wall ? 'wall' : d.lamp || d.light ? 'maison' : 'plug'), h('b', 'cut', d.name), h('small', '', says(d)));
   return e;
@@ -1720,7 +1720,7 @@ function lampSheet(d) {
 }
 { const plain = closeSheet; closeSheet = () => { plain(); if (sheet.$stale) { sheet.$stale = false; if (page.home) page.home(); } }; }
 
-// ---- Réglages
+// ---- Settings
 
 function qr(text) {
   const q = qrcode(0, 'M'); q.addData(text); q.make();
@@ -1787,16 +1787,16 @@ views.reglages = async (arg, t) => {
   } catch (e) { if (alive(t)) left.append(h('p', '', e.message)); }
 };
 
-// ---- Ce que l'appli annonce
+// ---- What the app announces
 
 let remindEnd;
-/** Même bandeau que celui des autres applis, dessiné par la page quand Zappette est à l'écran. */
+/** Same banner as over other apps, drawn by the page when Zappette is on screen. */
 function remindBanner(n) {
   const box = $('#remind');
   box.replaceChildren(h('i'), h('div', '', h('b', 'two', n.title), h('span', '', n.line)));
   box.hidden = false; sounds.play('remind'); clearTimeout(remindEnd); remindEnd = setTimeout(() => { box.hidden = true; }, 12000);
 }
-/** La sélection quitte le menu : la page demandée la prendra. */
+/** The selection leaves the menu: the requested page will take it. */
 function leaveRail() { wantFocus = true; if (cur && rail.contains(cur)) cur.classList.remove('on'); cur = null; }
 function pairSheet(p) {
   if (!ambient.hidden) closeAmbient();
@@ -1823,13 +1823,13 @@ const events = {
     if (o.full && !ambient.hidden) closeAmbient();
     if (was.on !== o.on || was.full !== o.full) { drawRail(); if (was.full && !o.full) { sounds.play('back'); if (o.on) toast('La vidéo continue. « En lecture », dans le menu, la remet en grand.'); if (page.name === 'platine') go('platine'); else if (page.shown) page.shown(); } }
   },
-  /** L'appli reprend ce que l'animation tenait : une chaîne ou une vidéo arrive. */
+  /** The app takes back what the animation held: a channel or video is coming. */
   rid() {
     if (page.name !== 'platine' || !page.leave) return;
     const mine = page; mine.leave();
-    setTimeout(() => { if (page === mine && !asleep && !tvVideo.full) go('platine'); }, 6000); // rien n'est venu : l'animation reprend
+    setTimeout(() => { if (page === mine && !asleep && !tvVideo.full) go('platine'); }, 6000); // nothing came: the animation resumes
   },
-  /** Demandes d'un appareil autorisé, déjà vérifiées par le cœur. */
+  /** Requests from an authorised device, already checked by the core. */
   pilot(o) {
     if (o.do === 'music') {
       if (o.key !== 'refresh' && o.key !== 'started') return control(o.key);
@@ -1865,7 +1865,7 @@ const events = {
     else if (o.do === 'event') { if (page.name !== 'agenda') go('agenda'); if (page.event) page.event(o); else page.wantEvent = o; }
     else if (o.do === 'day') { if (!sheet.hidden) closeSheet(); if (page.name !== o.page) go(o.page); if (page.day) page.day(o.day); else page.want = o.day; }
   },
-  hidden(o) { body.hidden = false; asleep = o.on; clearTimeout(resting); if (o.on) { askedLeft(); resting = setTimeout(() => { known.clear(); if (page.name !== 'platine') backdrop(''); }, 60000); // longtemps cachée, l'appli rend ce qu'elle sait redemander
+  hidden(o) { body.hidden = false; asleep = o.on; clearTimeout(resting); if (o.on) { askedLeft(); resting = setTimeout(() => { known.clear(); if (page.name !== 'platine') backdrop(''); }, 60000); // hidden for long, the app gives up what it can request again
     sounds.sleep(); if (!ambient.hidden) closeAmbient(); if (page.name === 'reglages') go('accueil'); } else { touched = Date.now(); refresh(); minuteWork(); if (page.name === 'platine') go('platine'); if (page.shown) page.shown(); } },
 };
 let asleep = false, resting = 0;
@@ -1883,7 +1883,7 @@ setInterval(() => {
   if (m !== minute) { minute = m; minuteWork(); if (m % 15 === 0) { loadWeather().catch(() => {}); loadAgenda().catch(() => {}); } }
   if (page.second) page.second();
   const near = page.name === 'musique' || page.name === 'platine';
-  if (music.source === 'spotify' && music.playing && music.duration && music.progress + Date.now() - music.at > music.duration + 300 && beat % 2 === 0) pollMusic(); // le titre est fini : le suivant a commencé
+  if (music.source === 'spotify' && music.playing && music.duration && music.progress + Date.now() - music.at > music.duration + 300 && beat % 2 === 0) pollMusic(); // the track is over: the next one has started
   else if (beat % (near ? 5 : 15) === 0 && (near || music.playing || !ambient.hidden)) pollMusic();
   if (music.source === 'radio' && music.playing && beat % 25 === 5) api('stationTitle', { url: music.url }).then(x => { if (music.source === 'radio' && x) setMusic(Object.assign({}, music, { detail: x })); }).catch(() => {});
   if (+state.idle && ambient.hidden && page.name !== 'reglages' && !tvVideo.on && !watching() && Date.now() - touched > (page.name === 'matin' ? Math.max(60, state.idle) : state.idle) * 60000) openAmbient(false);
@@ -1898,7 +1898,7 @@ if (!native) setInterval(async () => { if (window.__seen === undefined) window._
   if (skip) splash.remove(); else { splash.className = 'go'; sounds.play('intro'); }
   const first = await platform('ready').catch(() => null);
   if (first && first.pair) { go('accueil'); setTimeout(() => pairSheet(first.pair), 300); } else if (first && first.video) { go('videos'); playVideo(first.video); } else go(first && first.page || (location.hash.slice(1)) || 'accueil');
-  // L'accueil se charge derrière le logo : quand il s'efface, tout est là. Au plus quatre secondes, réseau ou pas.
+  // Home loads behind the logo: when it fades, everything is there. Four seconds at most, network or not.
   if (!skip) (function lift() { const t = Date.now() - began; if (t < 2100 || !screen.$ready && t < 4000) return setTimeout(lift, 80); splash.classList.add('off'); setTimeout(() => splash.remove(), 700); })();
   refresh();
   if (state.album) loadAlbum().catch(() => {});

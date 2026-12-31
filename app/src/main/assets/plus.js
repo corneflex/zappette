@@ -1,12 +1,12 @@
 'use strict';
-/* Lumières qui suivent la TV, horaires, « Ce soir », images gardées et radio. */
+/* Lights that follow the TV, schedules, "Tonight", saved images and radio. */
 
-// ---- Maison : suivre la TV
+// ---- Home: follow the TV
 const timeOf = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const hourWords = m => Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '');
 const minutesOf = text => { const [a, b] = text.split(':').map(Number); return a * 60 + b; };
 const setFollow = change => { Object.assign(state.home.follow, change); return act('homeFollow', { change }, true); };
-/** Choix d'une pièce parmi celles qui ont des lumières. */
+/** Choice of a room among those with lights. */
 function roomChips(value, pick) {
   const rooms = ['', ...homeRooms().filter(Boolean)];
   if (rooms.length < 2) return null;
@@ -49,7 +49,7 @@ function followSheet() {
     h('p', { class: 'hint' }, 'Un film est reconnu au bout d’une minute environ, pour ignorer les extraits des menus. Si tu règles une lumière pendant un film, Zappette n’y touche plus jusqu’au suivant.'));
 }
 
-// ---- Horaires
+// ---- Schedules
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const PLAN_ACTS = () => [['on', 'Allumer'], ['off', 'Éteindre'], ['cinema', 'Cinéma'], ...MOODS.filter(m => !m.effect || state.home.devices.some(d => d.colours)).map(m => [m.key, m.name])];
@@ -86,7 +86,7 @@ function planEditor(plan, at) {
     plan && h('button', { class: 'wide danger', onclick: async () => { if ((await savePlans(others)).ok) closeSheet(); } }, 'Supprimer'));
 }
 
-// ---- Ce soir : trois idées en un écran
+// ---- Tonight: three ideas on one screen
 let evening = null; // { el, turn }
 const lasting = m => (m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min');
 const tonightEntry = () => h('button', { class: 'tonightEntry', onclick: openTonight }, h('b', {}, 'Ce soir'), h('span', {}, 'Trois idées, prêtes à lancer'), icon('go'));
@@ -149,11 +149,11 @@ function tonightCard(item) {
   return card(f.cover || f.poster, f.title, [item.service, f.kind === 'tv' ? 'série' : 'film', f.length].filter(Boolean).join(', '), why, () => filmSheet(f), 'Regarder sur ' + item.service, b => watchOn(f, { name: item.service, tv: item.tv }, b));
 }
 
-// ---- Images gardées
+// ---- Saved images
 let myImages = [];
 const imageKey = i => i.full || i.photo;
 const imageKept = item => myImages.some(i => imageKey(i) === imageKey(item));
-async function loadImages() { try { myImages = await call('images'); } catch { /* la prochaine fois */ } }
+async function loadImages() { try { myImages = await call('images'); } catch { /* next time */ } }
 async function keepImage(item, on) {
   const { photo, full, name, label, text, credit, page, film, person } = item;
   if (!(await act('imageKeep', { item: JSON.parse(JSON.stringify({ photo, full, name, label, text, credit, page, film, person })), on })).ok) return false;
@@ -167,9 +167,9 @@ function imagesRow() {
     h('img', { src: item.photo || item.full, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' }))));
   return [h('div', { class: 'rowHead' }, h('h2', {}, 'Mes images'), h('button', { class: 'link', onclick: () => openViewer([...myImages], 0, { play: true, cast: true, from: n => box.children[n] }) }, 'Diaporama sur la TV')), box];
 }
-/** Lampes en couleur que l'on peut accorder à une image, dans la pièce de la TV. */
+/** Colour lamps that can be matched to an image, in the TV's room. */
 const glowable = () => state.home.ready && state.home.devices.some(d => d.light && d.colours && (!d.known || d.via === 'wifi') && (!state.home.follow.room || d.room === state.home.follow.room));
-/** Couleur qui domine une image : la teinte la plus présente, sans compter les gris et les noirs. */
+/** An image's dominant colour: the most present hue, leaving out greys and blacks. */
 async function mainColour(url) {
   const img = new Image();
   const data = await call('imageData', { url });
@@ -190,8 +190,8 @@ async function mainColour(url) {
     total += weight;
   }
   const best = bins.reduce((a, b) => (b.weight > a.weight ? b : a));
-  if (total < 12) return { hue: 32, saturation: 35 }; // image grise ou sombre : un blanc chaud
-  // Une lampe rend les couleurs plus pâles qu'un écran.
+  if (total < 12) return { hue: 32, saturation: 35 }; // grey or dark image: a warm white
+  // A lamp renders colours paler than a screen.
   return { hue: (Math.round(Math.atan2(best.y, best.x) * 180 / Math.PI) + 360) % 360, saturation: Math.min(100, Math.round(best.s / best.weight * 100 * 1.25)) };
 }
 
@@ -200,7 +200,7 @@ const RADIO_TAGS = [['jazz', 'Jazz'], ['classical', 'Classique'], ['rock', 'Rock
 const SLEEP = 'arrete la radio';
 let radioTitle = '', radioFor = '', radioFind = null; // { label, items, error }
 const lastStation = { name: '', url: '' };
-/** La radio en cours : lancée d'ici, ou depuis Zappette sur la TV. */
+/** The radio now playing: started here, or from Zappette on the TV. */
 const radioOn = () => { const m = tvNow && tvNow.open && tvNow.music; return state.radio || (m && m.source === 'radio' && m.playing ? m.title : ''); };
 const radioStop = () => (state.radio ? act('radioStop') : pilot({ do: 'music', key: 'toggle' }, true));
 const nowStation = () => state.stations.find(s => s.name === radioOn()) || (lastStation.name === radioOn() ? lastStation : { name: radioOn(), url: '' });
@@ -247,12 +247,12 @@ function radioHero() {
     own ? h('button', { class: 'chip', 'aria-pressed': String(!!s.favorite), onclick: () => act('saveStations', { items: state.stations.map(x => (x.name === s.name ? { ...x, favorite: !x.favorite } : x)) }, true) }, s.favorite ? '★ Favorite' : '☆ Mettre en favorite')
       : s.url && h('button', { class: 'chip', onclick: () => addStation(s) }, 'Ajouter à mes radios'))];
 }
-/** Ajoute une radio de l'annuaire, avec son logo s'il est lisible. */
+/** Adds a radio from the directory, with its logo if readable. */
 async function addStation(s, el) {
   if (state.stations.some(x => x.name === s.name)) return toast(s.name + ' est déjà dans tes radios.');
   if (el) el.disabled = true;
   let image = '';
-  try { const data = s.logo && await call('radioLogo', { url: s.logo }); if (data) image = await call('saveImage', { data: await plate(data, 198) }); } catch { /* une lettre la remplacera */ }
+  try { const data = s.logo && await call('radioLogo', { url: s.logo }); if (data) image = await call('saveImage', { data: await plate(data, 198) }); } catch { /* a letter will replace it */ }
   if ((await act('saveStations', { items: [...state.stations, { name: s.name, url: s.url, image, favorite: false }] }, true)).ok) toast(s.name + ' est dans tes radios.');
   if (el) el.disabled = false;
 }
@@ -299,7 +299,7 @@ $('radioForm').onsubmit = e => { e.preventDefault(); const q = $('radioInput').v
 $('radioInput').oninput = () => { if (!$('radioInput').value && radioFind && !radioFind.tag) { radioTurn++; radioFind = null; renderRadio(); } };
 loadImages().then(() => { if (state && tab === 'films') drawFilms(); });
 
-// ---- Zappette TV : l'appli installée sur la TV, pilotée d'ici
+// ---- Zappette TV: the app installed on the TV, driven from here
 const TV_APP = 'fr.zappette.tv';
 const TV_PAGES = [['accueil', 'Accueil'], ['maintenant', 'En ce moment'], ['soir', 'Ce soir'], ['demain', 'Demain soir'], ['grille', 'Grille'], ['pourtoi', 'Pour toi'], ['videos', 'YouTube'], ['musique', 'Musique'], ['platine', 'Platine'], ['photos', 'Photos'], ['diaporama', 'Diaporama'], ['meteo', 'Météo'], ['agenda', 'Agenda'], ['maison', 'Maison'], ['claude', 'Claude'], ['recherche', 'Recherche']];
 let tvNow = null, tvSeen = 0, tvAsking = false, tvDrag = false, tvBusy = '';
@@ -307,25 +307,25 @@ const tvFilm = f => ({ kind: f.kind, id: f.id, title: f.title, poster: f.poster 
 const onTvPage = () => !document.hidden && !setup && (typeof quickOpen === 'function' && quickOpen() || tab === 'settings' && settingsPage === 'zappetteTv');
 function openTvApp() { show('settings'); fromApps = true; openSettings('zappetteTv'); }
 $('tvAppOpen').onclick = openTvApp;
-/** Envoie une demande à l'appli de la TV, puis relit ce qu'elle montre. */
+/** Sends a request to the TV app, then reads again what it shows. */
 async function pilot(order, quiet) {
   tvBusy = order.do; drawTvNow(); tvHold(3000);
   const r = await act('pilot', order, quiet);
   tvBusy = ''; tvHold(400);
   setTimeout(readTv, 500);
-  if (/^(music|scene)$/.test(order.do)) setTimeout(readTv, 1500); // Spotify met une seconde à dire le nouveau titre
+  if (/^(music|scene)$/.test(order.do)) setTimeout(readTv, 1500); // Spotify takes a second to give the new title
   return r;
 }
-/** Une commande part : ce que la TV disait juste avant ne doit pas défaire ce que le doigt vient de changer. */
+/** A command goes out: what the TV said just before must not undo what the finger just changed. */
 let tvHeld = 0, tvMissed = 0;
 function tvHold(ms) { tvHeld = Date.now() + ms; tvAsking = 0; }
 async function readTv() {
   if (Date.now() < tvHeld || tvAsking && Date.now() - tvAsking < 9000 || !onTvPage() && !beaming && !followReady()) return;
   const mine = tvAsking = Date.now();
   let said; try { said = await call('pilotState'); } catch (e) { said = { open: false, error: e.message }; }
-  if (tvAsking !== mine) return; // une demande plus récente est partie
+  if (tvAsking !== mine) return; // a more recent request has been sent
   tvAsking = false;
-  // Une réponse perdue sur le Wi-Fi n'efface pas l'écran : il en faut trois de suite.
+  // An answer lost on the Wi-Fi does not clear the screen: it takes three in a row.
   if (!said.open && !said.ask && tvNow && tvNow.open && onTvApp() && ++tvMissed < 3) return;
   tvMissed = 0;
   const was = tvNow; tvNow = said; tvSeen = Date.now();
@@ -333,7 +333,7 @@ async function readTv() {
   followTv();
   if (onTvPage()) drawTvNow();
 }
-/** Ce qui a changé sur la TV périme ce que l'écran d'ici en montrait. */
+/** What changed on the TV makes the screen's copy here stale. */
 function tvChanged(was, now) {
   const stale = key => { const d = roomData[key]; if (d && !d.busy) d.at = 0; };
   if (was.open && now.open && (was.player || {}).id !== (now.player || {}).id) { stale('mine'); if (room === 'videos') loadRoom(); }
@@ -342,7 +342,7 @@ function tvChanged(was, now) {
   if (tab === 'radio') renderRadio();
 }
 setInterval(readTv, 2000);
-/** Le titre est arrivé au bout : le suivant joue déjà, on le demande sans attendre. */
+/** The track reached its end: the next one is already playing, we ask for it without waiting. */
 let songEnd = 0;
 setInterval(() => { const m = onTvPage() && tvNow && tvNow.music; if (m && m.playing && m.duration > 0 && m.progress + Date.now() - tvSeen > m.duration + 400 && Date.now() - songEnd > 1200) { songEnd = Date.now(); readTv(); } }, 300);
 setInterval(() => { if (onTvPage() && tvNow && tvNow.player && tvNow.player.playing && !tvDrag) tvProgress(); }, 500);
@@ -388,7 +388,7 @@ function drawTvNow() {
   if (p && !tvDrag) tvProgress();
 }
 
-/** Une vidéo trouvée sur le téléphone : la lire tout de suite, ou après celle en cours. */
+/** A video found on the phone: play it now, or after the current one. */
 function tvVideo(v) {
   const video = { id: v.id, title: v.title, channel: v.channel || '', length: v.length || '' };
   const send = add => { closeSheet(); pilot({ do: 'video', video, add }); };

@@ -1,4 +1,4 @@
-/* Tout mettre à jour d'un seul bouton : le Mac, puis la TV par le Mac, puis ce téléphone, qui se ferme en dernier. */
+/* Update everything with one button: the Mac, then the TV through the Mac, then this phone, which closes last. */
 const UP = [['mac', 'Mac', 'mac'], ['tv', 'TV', 'tv'], ['phone', 'Ce téléphone', 'remote']];
 let upInfo = null, upPack = false, upSteps = {}, upRunning = false;
 const upShown = () => !!$('upList') && !$('sheetBack').hidden;
@@ -55,7 +55,7 @@ async function updateAll() {
         updateStep('mac', 'Vérification et installation…', 'busy');
         await call('updateMac');
         updateStep('mac', 'Le Mac redémarre Zappette…', 'busy');
-        // Le relais se coupe quelques secondes, puis répond avec sa nouvelle version.
+        // The relay goes down for a few seconds, then answers with its new version.
         let back = null;
         for (let i = 0; i < 25 && !back; i++) { await upWait(2500); try { const v = await call('updates'); if (v.mac && v.mac.has === to) back = v; } catch {} }
         if (!back) throw new Error('Le Mac n’a pas répondu avec sa nouvelle version. Il revient seul à l’ancienne si elle ne démarre pas.');
@@ -82,5 +82,5 @@ async function updateAll() {
     }
   } finally { upRunning = false; drawUpdates(); }
 }
-/** Un paquet partagé vers Zappette ouvre cet écran. */
+/** A package shared to Zappette opens this screen. */
 setTimeout(async () => { try { const p = await platform('package'); if (p && p.open) openUpdates(); } catch {} }, 600);

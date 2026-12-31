@@ -14,9 +14,9 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 /**
- * Le clip muet du morceau en cours, dans une fenêtre à part, derrière l'interface qui devient transparente.
- * Sa page contient du code de YouTube : elle n'a aucun pont natif, on la commande et on l'interroge d'ici.
- * Le menu, le titre et les paroles passent devant, à la demande de la personne pour sa propre TV. Les règles de YouTube l'interdisent aux applis publiées.
+ * The muted clip of the current track, in a separate window, behind the interface which becomes transparent.
+ * Its page contains YouTube code: it has no native bridge, we control and query it from here.
+ * The menu, title and lyrics pass in front, at the person's request for their own TV. YouTube's rules forbid this to published apps.
  */
 class Clip(private val activity: Activity, private val room: ViewGroup, private val open: (Boolean) -> Unit, private val tell: (JSONObject) -> Unit) {
     private var web: WebView? = null
@@ -24,10 +24,10 @@ class Clip(private val activity: Activity, private val room: ViewGroup, private 
     private var wanted: String? = null
     private val pulse = object : Runnable { override fun run() { read(); room.postDelayed(this, 1000) } }
 
-    /** [o] : id, at, playing, seek, et la place « x, y, w, h » dans un écran de 960 par 540. Sans place, le clip se cache et s'arrête. */
+    /** [o]: id, at, playing, seek, and the place "x, y, w, h" on a 960 by 540 screen. Without a place, the clip hides and stops. */
     fun order(o: JSONObject) {
         if (o.optBoolean("off")) return close()
-        val view = web ?: if (o.has("id")) create() else return // YouTube n'est joint qu'une fois un clip trouvé
+        val view = web ?: if (o.has("id")) create() else return // YouTube is only contacted once a clip is found
         o.optJSONArray("place")?.let { place(view, it.getInt(0), it.getInt(1), it.getInt(2), it.getInt(3)) }
         if (o.has("place") && o.isNull("place")) { view.visibility = View.INVISIBLE; run("__do({\"playing\":false})") }
         o.remove("place")

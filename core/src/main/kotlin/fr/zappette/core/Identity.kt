@@ -28,7 +28,7 @@ import javax.net.ssl.X509TrustManager
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
-/** Stockage clé/valeur fourni par la plateforme. Les secrets sont chiffrés côté Android. */
+/** Key/value storage provided by the platform. Secrets are encrypted on Android. */
 interface Store {
     fun get(key: String): String?
     fun put(key: String, value: String?)
@@ -38,7 +38,7 @@ interface Store {
     fun putBlob(key: String, value: ByteArray?)
 }
 
-/** Certificat de cet appareil. La TV le mémorise à l'appairage : c'est lui qui nous authentifie ensuite. */
+/** This device's certificate. The TV remembers it at pairing: it is what authenticates us afterwards. */
 class Identity private constructor(val certificate: X509Certificate, private val privateKey: PrivateKey) {
 
     private val keyManager = object : X509ExtendedKeyManager() {
@@ -52,8 +52,8 @@ class Identity private constructor(val certificate: X509Certificate, private val
     }
 
     /**
-     * Ouvre une connexion TLS vers la TV. Son certificat est auto-signé, donc invérifiable par une autorité :
-     * on compare plutôt son empreinte à celle vue la première fois ([pinned]).
+     * Opens a TLS connection to the TV. Its certificate is self-signed, hence not verifiable by an authority:
+     * instead we compare its fingerprint with the one seen the first time ([pinned]).
      */
     fun connect(host: String, port: Int, pinned: String? = null, timeoutMs: Int = 5000): SSLSocket {
         val trust = object : X509TrustManager {
@@ -81,8 +81,8 @@ class Identity private constructor(val certificate: X509Certificate, private val
     }
 
     /**
-     * Habille en TLS une connexion entrante, en exigeant un certificat du visiteur. TLS vérifie qu'il en détient la clé ;
-     * décider si son empreinte est la bienvenue revient à l'appelant.
+     * Wraps an incoming connection in TLS, requiring a certificate from the visitor. TLS checks that they hold its key;
+     * deciding whether its fingerprint is welcome is up to the caller.
      */
     fun accept(plain: Socket): SSLSocket {
         val trust = object : X509TrustManager {
@@ -109,7 +109,7 @@ class Identity private constructor(val certificate: X509Certificate, private val
     companion object {
         private const val ALIAS = "zappette"
 
-        /** Une identité illisible est recréée : il faudra réappairer. */
+        /** An unreadable identity is recreated: pairing will have to be done again. */
         fun loadOrCreate(store: Store): Identity = load(store, "identity") ?: create("zappette").also { it.save(store, "identity") }
 
         fun load(store: Store, slot: String): Identity? {
@@ -132,7 +132,7 @@ class Identity private constructor(val certificate: X509Certificate, private val
         private fun parseKey(pkcs8: ByteArray): PrivateKey =
             KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(pkcs8))
 
-        /** Certificat X.509 v3 auto-signé, écrit directement en DER pour éviter d'embarquer BouncyCastle. */
+        /** Self-signed X.509 v3 certificate, written directly in DER to avoid bundling BouncyCastle. */
         private fun selfSigned(commonName: String, publicKeyInfo: ByteArray, key: PrivateKey): ByteArray {
             val sha256WithRsa = der(0x30, der(0x06, hex("2A864886F70D01010B")), der(0x05))
             val name = der(0x30, der(0x31, der(0x30, der(0x06, hex("550403")), der(0x0C, commonName.toByteArray()))))
@@ -178,17 +178,17 @@ class Identity private constructor(val certificate: X509Certificate, private val
     }
 }
 
-/** Ferme sans attendre l'accord d'une TV qui ne répond plus : par défaut, TLS patiente jusqu'au délai de lecture. */
+/** Closes without waiting for the agreement of a TV that no longer answers: by default, TLS waits until the read timeout. */
 internal fun SSLSocket.closeNow() {
     try {
         soTimeout = 200
         close()
     } catch (_: Exception) {
-        // Déjà coupée. Android lève parfois autre chose qu'une IOException quand deux threads ferment à la fois.
+        // Already cut. Android sometimes throws something other than an IOException when two threads close at once.
     }
 }
 
-/** La TV présente un autre certificat que celui mémorisé : réinitialisation d'usine, ou usurpation. */
+/** The TV presents a different certificate from the one remembered: factory reset, or impersonation. */
 class CertificateChanged : CertificateException("Le certificat de la TV a changé")
 
 fun Throwable.isCertificateChanged(): Boolean = generateSequence(this) { it.cause }.take(8).any { it is CertificateChanged }

@@ -15,22 +15,22 @@ class EveningTest {
 
     @Test fun horaires() {
         val plans = Plans(FileStore(null)) { time }
-        time = at(29, 20, 0) // un mardi
+        time = at(29, 20, 0) // a Tuesday
         assertNull(plans.next()); assertTrue(plans.due().isEmpty())
         plans.save(JSONArray(listOf(plan(21 * 60, "dim", 1, 2, 3, 4, 5, 6, 7), plan(30, "off", 3), plan(20 * 60 + 30, "on", 2, on = false))))
         assertEquals(at(29, 21, 0), plans.next())
         time = at(29, 21, 0); assertEquals(listOf("dim"), plans.due().map { it.act }); assertTrue(plans.due().isEmpty())
-        assertEquals(at(30, 0, 30), plans.next()) // mercredi, minuit et demi
-        time = at(30, 0, 40); assertEquals(listOf("off"), plans.due().map { it.act }) // dix minutes de retard passent
-        time = at(30, 22, 0); assertTrue(plans.due().isEmpty()) // une heure, non
-        // Un horaire ajouté à l'instant ne part pas pour une heure déjà passée.
+        assertEquals(at(30, 0, 30), plans.next()) // Wednesday, half past midnight
+        time = at(30, 0, 40); assertEquals(listOf("off"), plans.due().map { it.act }) // ten minutes late passes
+        time = at(30, 22, 0); assertTrue(plans.due().isEmpty()) // an hour does not
+        // A schedule added just now does not go off for a time already past.
         time = at(30, 21, 5); plans.save(JSONArray(listOf(plan(21 * 60, "dim", 3)))); assertTrue(plans.due().isEmpty()); assertEquals(Calendar.JANUARY, Calendar.getInstance(Guide.PARIS).apply { timeInMillis = plans.next()!! }.get(Calendar.MONTH))
         for (bad in listOf(plan(21 * 60, "dim"), plan(1500, "dim", 1), plan(60, "exploser", 1), plan(60, "dim", 8))) try { plans.save(JSONArray(listOf(bad))); fail("$bad") } catch (_: TvException) {}
     }
 
     @Test fun `changement d'heure`() {
         val plans = Plans(FileStore(null)) { time }
-        time = at(24, 12, 0, Calendar.OCTOBER); plans.save(JSONArray(listOf(plan(7 * 60, "on", 7)))) // passage à l'heure d'hiver ce dimanche 25
+        time = at(24, 12, 0, Calendar.OCTOBER); plans.save(JSONArray(listOf(plan(7 * 60, "on", 7)))) // change to winter time on this Sunday the 25th
         assertEquals(at(25, 7, 0, Calendar.OCTOBER), plans.next())
     }
 

@@ -8,7 +8,7 @@ let bad = 0; const X = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'ok
   const st = JSON.parse(fs.readFileSync(ps)), tvs = JSON.parse(fs.readFileSync(ts)); tvs.mac = true;
   st.pilot = true; st.mac = { ...st.mac, on: true, paired: true, name: 'Mac' }; st.tv = { ...st.tv, link: 'CONNECTED', on: true, app: 'fr.zappette.tv', appName: 'Zappette', name: 'Séjour', host: '192.168.1.20', volume: 14, volumeMax: 50 };
   const page = async (size, file, init, arg) => { const p = await (await b.newContext({ locale: 'fr-FR', viewport: size })).newPage(); p.setDefaultTimeout(4000); p.on('pageerror', e => errs.push(e.stack.slice(0, 300))); await p.route(/^https/, r => r.abort()); await p.addInitScript(init, arg); await p.goto('file://' + dir + file); return p; };
-  async function pair(old) { // [old] : une TV d'avant, qui ne connaît pas l'attente
+  async function pair(old) { // [old]: an earlier TV, which does not know about waiting
     const tv = await page({ width: 960, height: 540 }, '/tv/src/main/assets/index.html?direct', st => { window.ZappetteNative = window.Native = { call(id, m) { const v = m === 'state' ? st : m === 'platform' ? null : m === 'claude' ? { text: 'x', films: [] } : null; setTimeout(() => __reply(id, true, v), 10); } }; }, tvs);
     const ph = await page({ width: 390, height: 700 }, '/app/src/main/assets/index.html', st => {
       window.LOG = []; window.ZappetteNative = { call(id, m, a) { const x = typeof a === 'string' ? JSON.parse(a) : a || {};
@@ -24,7 +24,7 @@ let bad = 0; const X = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'ok
   const talk = tv => tv.evaluate(() => ((document.querySelector('.talk') || {}).textContent || ''));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const shot = (p, n) => shots && p.screenshot({ path: shots + '/' + n + '.png' });
-  await Promise.all([async () => { // Claude cherche sur le web
+  await Promise.all([async () => { // Claude searches the web
     const [ph, tv] = await pair(); await ph.evaluate(() => { beaming = true; beamHere = true; drawBeam(); });
     await ph.evaluate(() => { ask('Quel film ce soir ?'); }); await wait(500);
     X('téléphone : attente visible', await inView(ph) === true, await inView(ph)); X('TV : question et attente aussitôt', (await talk(tv)).includes('Quel film ce soir ?') && await tv.isVisible('.step .loader'), await talk(tv));
@@ -33,16 +33,16 @@ let bad = 0; const X = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'ok
     await ph.evaluate(() => ANSWER(true, { answer: 'Regarde « Dune » (2021).' })); await wait(700);
     const t = await talk(tv); X('TV : réponse après une recherche', t.includes('Regarde') && !await tv.$('.step'), t); X('TV : question une seule fois', t.split('Quel film').length === 2, t); X('téléphone : attente partie', await inView(ph) === 'absent'); await shot(tv, 'tv-reponse');
     await ph.evaluate(() => { ask('Et demain ?'); }); await wait(300); await ph.evaluate(() => ANSWER(false, 'Le Mac ne répond pas.')); await wait(400); X('TV : échec dit, attente finie', (await talk(tv)).includes('Le Mac ne répond pas.') && !await tv.$('.step .loader'), await talk(tv));
-  }, async () => { // Claude agit dans Zappette, puis ouvre une autre appli
+  }, async () => { // Claude acts in Zappette, then opens another app
     const [ph, tv] = await pair(); await ph.evaluate(() => { beaming = true; beamHere = true; drawBeam(); ask('Montre la météo'); }); await wait(400);
     await tv.evaluate(() => __event('pilot', { do: 'page', page: 'meteo' })); await ph.evaluate(() => __event('action', { text: 'C\'est affiché sur la TV.' })); await ph.evaluate(() => ANSWER(true, { answer: 'Voilà la météo.' })); await wait(500);
     X('ce que Claude a montré reste', await tv.evaluate(() => page.name) === 'meteo'); await tv.evaluate(() => go('claude')); await wait(200); X('sa réponse est rangée', (await talk(tv)).includes('Voilà la météo.') && !await tv.$('.step'), await talk(tv));
     await ph.evaluate(() => { ask('Mets Arte'); }); await wait(300); await tv.evaluate(() => { __event('hidden', { on: true }); __event('hidden', { on: false }); }); await wait(200); X('autre appli : plus d’attente au retour', !await tv.$('.step'), await talk(tv));
-  }, async () => { // bouton TV éteint, puis allumé pendant la question
+  }, async () => { // TV button off, then turned on during the question
     const [ph, tv] = await pair(); await ph.evaluate(() => { ask('Un bon livre ?'); }); await wait(300); X('bouton éteint : rien sur la TV', await ph.evaluate(() => !LOG.some(x => x.do === 'asking')));
     await ph.evaluate(() => { beamToggle(); }); await wait(500); X('allumé en route : la TV rejoint l’attente', (await talk(tv)).includes('Un bon livre ?') && await tv.isVisible('.step .loader'), await talk(tv));
     await ph.evaluate(() => ANSWER(true, { answer: 'Dune.' })); await wait(500); X('puis la réponse', (await talk(tv)).includes('Dune.'), await talk(tv));
-  }, async () => { // TV pas encore à jour
+  }, async () => { // TV not up to date yet
     const [ph, tv] = await pair(true); await ph.evaluate(() => { beaming = true; beamHere = true; drawBeam(); ask('Quoi voir ?'); }); await wait(300); await ph.evaluate(() => __event('action', { text: 'Recherche : x' })); await ph.evaluate(() => ANSWER(true, { answer: 'Arte.' })); await wait(600);
     X('TV plus ancienne : reçoit la réponse', (await talk(tv)).includes('Arte.'), await talk(tv)); X('sans message d’erreur', !(await ph.evaluate(() => (document.getElementById('toast') || {}).textContent || '')).includes('inconnue'));
   }].map(f => f().catch(e => { bad++; console.log('FAIL', String(e).slice(0, 400)); })));

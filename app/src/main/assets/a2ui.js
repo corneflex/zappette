@@ -1,18 +1,18 @@
 'use strict';
-/* Interfaces composées par l'IA, à la norme A2UI 1.0 de Google (https://a2ui.org).
- * L'IA envoie une description en JSON ; ce fichier la dessine avec les composants ci-dessous et rien d'autre.
- * Aucun code, HTML ou style venu de l'IA n'est exécuté, et rien n'agit sans un appui de la personne. */
+/* Interfaces composed by the AI, following Google's A2UI 1.0 standard (https://a2ui.org).
+ * The AI sends a JSON description; this file draws it with the components below and nothing else.
+ * No code, HTML or style from the AI is run, and nothing acts without a tap from the person. */
 
 const GX_BASIC = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 const GX_OWN = 'urn:zappette:a2ui:v1';
 const GX_DEPTH = 50, GX_NODES = 500;
-const surfaces = new Map(); // surfaceId : { id, catalog, parts, model, send, el, watchers }
-let gxTrouble = ''; // erreur à signaler à l'IA avec la prochaine question
+const surfaces = new Map(); // surfaceId: { id, catalog, parts, model, send, el, watchers }
+let gxTrouble = ''; // error to report to the AI with the next question
 
 class GxError extends Error { constructor(code, message, path = '') { super(message); this.code = code; this.path = path; } }
 const own = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 
-// ---- Données : pointeurs JSON, lus et écrits dans le modèle de la surface
+// ---- Data: JSON pointers, read and written in the surface's model
 
 const pointer = path => path.split('/').slice(1).map(k => k.replace(/~1/g, '/').replace(/~0/g, '~'));
 const absolute = (path, base) => (path.startsWith('/') ? path : path ? base + '/' + path : base);
@@ -39,7 +39,7 @@ function writeModel(s, path, value) {
   else delete at[last];
 }
 
-// ---- Valeurs : littérales, liées au modèle ou calculées
+// ---- Values: literal, bound to the model or computed
 
 const words = v => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 const truth = v => (typeof v === 'boolean' ? v : own(v, 'valid') ? v.valid === true : typeof v === 'string' ? v.toLowerCase() === 'true' : typeof v === 'number' && v !== 0);
@@ -50,7 +50,7 @@ const digits = (v, a, more) => {
   const d = a.decimals === undefined ? undefined : Math.min(20, Math.max(0, Math.round(number(a.decimals)) || 0));
   return new Intl.NumberFormat('fr-FR', { useGrouping: a.grouping === undefined || truth(a.grouping), ...(d !== undefined && { minimumFractionDigits: d, maximumFractionDigits: d }), ...more }).format(n);
 };
-/** Une expression qui peut boucler presque sans fin figerait l'appli : au moindre doute, elle est refusée. */
+/** An expression that can loop almost forever would freeze the app: at the slightest doubt, it is refused. */
 function safeRegex(pattern) {
   if (pattern.length > 256 || /\\[1-9k]|\(\?<|\\p/i.test(pattern)) throw new GxError('EXPRESSION_ERROR', 'Expression régulière refusée.');
   const bare = pattern.replace(/\\./g, 'x').replace(/\[[^\]]*\]/g, 'x');
@@ -67,7 +67,7 @@ function dated(value, format) {
   return format.replace(/'([^']*)'|yyyy|yy|MMMM|MMM|MM|M|dd|d|EEEE|E{1,3}|HH|H|hh|h|mm|ss|a/g, (m, quoted) => (quoted !== undefined ? quoted || "'" : parts[m] ?? parts.E));
 }
 const verdict = (valid, code, message) => (valid ? { valid } : { valid, code, message });
-/** Fonctions de calcul, sans effet : celles qui agissent sont dans GX_ACTS, à part. */
+/** Computing functions, without side effects: those that act are in GX_ACTS, kept apart. */
 const GX_CALLS = {
   required: a => verdict(!(a.value === null || a.value === undefined || a.value === '' || Array.isArray(a.value) && !a.value.length), 'REQUIRED', 'À remplir.'),
   regex: a => { const re = safeRegex(words(a.pattern)); const text = words(a.value); return verdict(text.length <= 1000 && re.test(text), 'PATTERN', 'Format incorrect.'); },
@@ -99,7 +99,7 @@ function value(v, ctx, depth = 0) {
   if (own(v, '@call')) return compute(words(v['@call']), value(v.args || {}, ctx, depth + 1), ctx);
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, value(x, ctx, depth + 1)]));
 }
-/** « Bonjour ${/prenom}, il est ${formatDate(value:${/h}, format:'HH:mm')} » */
+/** "Hello ${/name}, it is ${formatDate(value:${/h}, format:'HH:mm')}" */
 function template(text, ctx) {
   let i = 0;
   const bad = () => { throw new GxError('EXPRESSION_ERROR', 'Expression mal écrite : ' + text.slice(0, 80)); };
@@ -148,13 +148,13 @@ function template(text, ctx) {
   return out;
 }
 
-// ---- Dessin
+// ---- Drawing
 
-/** Une erreur dans un composant n'efface que lui. */
+/** An error in a component only erases that component. */
 function report(s, e, path) {
   if (!s.error) s.error = { version: '1.0', error: { code: e.code || 'VALIDATION_FAILED', surfaceId: s.id, path: e.path || path || '/', message: String(e.message).slice(0, 160) } };
 }
-/** Refait [draw] à chaque changement des données. */
+/** Runs [draw] again on every data change. */
 function live(ctx, draw) {
   const run = () => { try { draw(); } catch (e) { if (!(e instanceof GxError)) console.warn(e); report(ctx.s, e, ctx.path); } };
   ctx.watch.push(run);
@@ -168,7 +168,7 @@ const text = (v, ctx) => words(value(v, ctx));
 function part(id, ctx, depth) {
   const { s } = ctx;
   const p = s.parts.get(id);
-  // Un composant peut arriver dans un message suivant : sa place reste vide en attendant.
+  // A component may arrive in a later message: its place stays empty meanwhile.
   if (!p) { report(s, new GxError('VALIDATION_FAILED', 'Composant absent : ' + id)); return h('span', { hidden: true }); }
   if (depth > GX_DEPTH || ++s.count > GX_NODES) { report(s, new GxError('RECURSION_LIMIT_EXCEEDED', 'Interface trop profonde ou trop longue.')); return h('span', { hidden: true }); }
   const inner = { ...ctx, path: '/components/' + id, id, p, child: (key, more) => part(key, { ...ctx, ...more }, depth + 1) };
@@ -187,7 +187,7 @@ function part(id, ctx, depth) {
   if (a11y && a11y.label) live(inner, () => el.setAttribute('aria-label', text(a11y.label, inner)));
   return el;
 }
-/** Enfants fixes, ou un modèle répété pour chaque élément d'une liste. */
+/** Fixed children, or a template repeated for each item of a list. */
 function fill(box, children, ctx) {
   if (Array.isArray(children)) return box.append(...children.map(id => ctx.child(words(id))));
   if (!own(children, 'componentId')) throw new GxError('VALIDATION_FAILED', 'children manque.', ctx.path + '/children');
@@ -207,7 +207,7 @@ function fill(box, children, ctx) {
   draw();
 }
 const bound = v => (own(v, '@path') ? v['@path'] : null);
-/** Lit et écrit la valeur d'un champ. Sans liaison, elle ne vit que dans le champ. */
+/** Reads and writes a field's value. Without a binding, it only lives in the field. */
 function field(ctx, v, draw) {
   const path = bound(v);
   live(ctx, () => draw(value(v, ctx)));
@@ -221,7 +221,7 @@ function checks(ctx) {
   }
   return '';
 }
-/** Le reproche n'apparaît qu'une fois le champ touché : personne n'aime être grondé d'avance. */
+/** The complaint only appears once the field has been touched: nobody likes being scolded in advance. */
 function checked(ctx, el) {
   if (!ctx.p['@checks']) return el;
   const note = h('small', { class: 'gxBad', role: 'alert' });
@@ -233,7 +233,7 @@ function checked(ctx, el) {
   return el;
 }
 
-/** Markdown simple, sans HTML ni lien : titres, listes, gras, italique. */
+/** Simple Markdown, without HTML or links: headings, lists, bold, italic. */
 function rich(source) {
   const inline = line => line.replace(/\[([^\]\n]+)\]\([^)\s]*\)/g, '$1').split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/).filter(Boolean).map(bit => (/^\*\*.+\*\*$/.test(bit) ? h('b', {}, bit.slice(2, -2)) : /^\*.+\*$/.test(bit) ? h('em', {}, bit.slice(1, -1)) : /^`.+`$/.test(bit) ? bit.slice(1, -1) : bit));
   return source.split('\n').filter(l => l.trim()).map(line => {
@@ -243,13 +243,13 @@ function rich(source) {
     return h('span', { class: point ? 'gxPoint' : '' }, ...inline(point ? point[1] : line));
   });
 }
-/** Les adresses viennent de l'IA : seulement des banques d'images connues, pour qu'aucune image ne serve à faire fuiter des données. */
+/** Addresses come from the AI: only known image banks, so that no image can be used to leak data. */
 const GX_IMAGES = /^https:\/\/(upload\.wikimedia\.org|image\.tmdb\.org|i\.ytimg\.com|img\d*\.oqee\.net|focus\.telerama\.fr)\/[^\s\\]+$/;
 const gxWeb = url => (/^https:\/\/[a-z0-9.-]+(:\d+)?(\/[^\s\\]*)?$/i.test(url) ? url : '');
 const gxTube = url => (/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(url) || [])[1];
 const face = (p, src) => h('i', {}, src && h('img', { src, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: e => e.currentTarget.replaceWith(initials(p.name)) }), !src && initials(p.name));
 const initials = name => name.split(/\s+/).map(w => w[0]).slice(0, 2).join('');
-/** Contenu que le téléphone va chercher lui-même. */
+/** Content the phone fetches by itself. */
 function fetched(ctx, props, ask, draw, shape = '') {
   const box = h('div', { class: 'gxFetched' });
   let asked = '';
@@ -257,9 +257,9 @@ function fetched(ctx, props, ask, draw, shape = '') {
     const want = JSON.stringify(props());
     if (want === asked) return;
     asked = want;
-    // Le contenu arrive après coup : si l'on était en bas de la conversation, on y reste.
+    // Content arrives later: if we were at the bottom of the conversation, we stay there.
     const settle = el => { const chat = box.closest('#chat'), low = chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 60; box.replaceChildren(el); if (!still()) el.animate([{ opacity: 0 }, { opacity: 1 }], 300); if (low) chat.scrollTop = chat.scrollHeight; };
-    // L'attente a la forme de ce qui arrive : rien ne saute quand les images la remplacent.
+    // The placeholder has the shape of what is coming: nothing jumps when the images replace it.
     box.replaceChildren(shape ? h('div', { class: 'gxHold gxWait ' + shape }, h('i'), h('i'), h('i')) : h('div', { class: 'cards cast gxWait' }, ...[1, 2, 3, 4].map(() => h('div', {}, h('i')))));
     Promise.resolve().then(() => ask(JSON.parse(want))).then(found => { if (asked === want) settle(draw(found) || h('p', { class: 'hint' }, 'Rien trouvé.')); },
       e => { if (asked === want) settle(h('p', { class: 'hint' }, e.message)); });
@@ -281,7 +281,7 @@ async function personSheet(p) {
   $('sheet').className = 'tall';
   let o;
   try { o = await call('person', { id: p.id }); } catch (e) { return toast(e.message, true); }
-  if (!title.isConnected) return; // fermée, ou remplacée, entre-temps
+  if (!title.isConnected) return; // closed, or replaced, in the meantime
   if (cover) { cover.swap(o.photo); cover.large = o.photo; }
   const about = [o.born && (o.died ? o.born + ' – ' + o.died : 'Naissance en ' + o.born), o.place].filter(Boolean).join(', ');
   fillSheet(cover, title, role(), about && h('p', { class: 'hint' }, about),
@@ -319,7 +319,7 @@ const GX_PARTS = {
       box.classList.remove('gxNone');
       box.replaceChildren(img);
     });
-    // Les images d'une même interface se suivent en plein écran. Dans un bouton, c'est le bouton qui répond.
+    // Images of the same interface follow one another in full screen. Inside a button, the button is what responds.
     box.onclick = () => {
       if (!box.picture || box.classList.contains('gxNone') || box.closest('button')) return;
       const all = [...ctx.s.el.querySelectorAll('.gxImage')].filter(x => x.picture && !x.classList.contains('gxNone') && !x.closest('button'));
@@ -376,7 +376,7 @@ const GX_PARTS = {
     const trigger = ctx.child(words(p.trigger));
     const content = h('div', { class: 'gxSurface' }, ctx.child(words(p.content)));
     const box = h('div', {}, trigger);
-    // Le premier appui ouvre la fenêtre, même si le déclencheur est un bouton qui a sa propre action.
+    // The first tap opens the window, even if the trigger is a button with its own action.
     box.addEventListener('click', e => { e.stopPropagation(); sheet(content); }, true);
     return box;
   },
@@ -387,7 +387,7 @@ const GX_PARTS = {
     return b;
   },
   TextField(p, ctx) {
-    // Un champ secret n'a rien à faire dans une conversation avec une IA.
+    // A secret field has no place in a conversation with an AI.
     if (p.variant === 'obscured') return h('p', { class: 'hint' }, 'Zappette ne demande jamais de mot de passe ni de code ici.');
     const input = h(p.variant === 'longText' ? 'textarea' : 'input', { class: 'calm', maxLength: 1000, autocomplete: 'off', ...(p.variant === 'number' && { inputMode: 'decimal' }), ...(p.variant === 'longText' && { rows: 3 }) });
     const write = field(ctx, p.value, v => { if (input.value !== words(v)) input.value = words(v); });
@@ -450,7 +450,7 @@ const GX_PARTS = {
     return checked(ctx, labelled(p, ctx, input));
   },
 
-  // ---- Composants de Zappette : l'IA donne des noms, le téléphone trouve images et réglages.
+  // ---- Zappette's components: the AI gives names, the phone finds images and settings.
   People: (p, ctx) => fetched(ctx, () => ({ film: text(p.film, ctx), names: listed(p.names, ctx) }), want => call('people', want), found => peopleRow(found.people)),
   Pictures: (p, ctx) => fetched(ctx, () => listed(p.subjects, ctx), subjects => call('pictures', { subjects }), found => galleryView(found, 'carousel'), 'strip'),
   Gallery: (p, ctx) => fetched(ctx, () => ({ film: text(p.film, ctx), person: text(p.person, ctx), subject: text(p.subject, ctx),
@@ -472,7 +472,7 @@ const GX_PARTS = {
   },
   Channels: (p, ctx) => fetched(ctx, () => listed(p.channels, ctx), async names => {
     let shows = {};
-    try { shows = await call('guide', { when: 'now' }); } catch { /* sans programme, la chaîne reste utile */ }
+    try { shows = await call('guide', { when: 'now' }); } catch { /* without a programme, the channel is still useful */ }
     return names.map(channelOf).filter(Boolean).map(c => ({ c, show: shows[c.number] }));
   }, found => found.length > 0 && h('div', { class: 'cards' }, ...found.map(({ c, show }) => h('button', { class: 'card', onclick: () => (show ? showSheet(c, show) : tune(c)) }, show && photo(show.cover || show.image), channelLogo(c),
     h('div', {}, h('b', {}, show ? show.title : c.name), h('small', {}, show ? 'En ce moment, ' + c.name : 'Mettre la chaîne')))))),
@@ -494,9 +494,9 @@ const GX_PARTS = {
 const tubeCard = v => h('button', { class: 'card gxTube', 'aria-label': 'Lire sur la TV : ' + (v.title || 'vidéo YouTube'), onclick: () => act('openLink', { url: 'https://www.youtube.com/watch?v=' + v.id }) }, thumb(v.id), h('div', {}, h('b', {}, v.title || 'Vidéo YouTube'), h('small', {}, 'YouTube, à lire sur la TV')));
 const channelOf = name => state.channels.find(c => String(c.number) === name.trim()) || state.channels.find(c => plain(c.name) === plain(name));
 
-// ---- Boutons
+// ---- Buttons
 
-/** Gestes que l'IA peut mettre sur un bouton. Ils ne partent que d'un appui. */
+/** Gestures the AI can put on a button. They only start from a tap. */
 const GX_ACTS = {
   tune(a) { const c = channelOf(words(a.channel)); if (!c) throw new Error('Cette chaîne n’est pas dans ta liste.'); return tune(c); },
   playVideo(a) { const id = gxTube(words(a.url)); if (!id) throw new Error('Cette vidéo n’est pas sur YouTube.'); return act('openLink', { url: 'https://www.youtube.com/watch?v=' + id }); },
@@ -551,7 +551,7 @@ async function press(action, ctx, b) {
   } finally { b.classList.remove('busy'); }
 }
 
-// ---- Messages de l'IA
+// ---- Messages from the AI
 
 const compose = s => {
   s.watch.length = 0;
@@ -566,7 +566,7 @@ function store(s, components) {
     s.parts.set(c.id, c);
   });
 }
-/** Dessine les nouvelles interfaces avec [place], met les autres à jour. Rend les composants utilisés. */
+/** Draws new interfaces with [place], updates the others. Returns the components used. */
 function showInterface(messages, place) {
   const fresh = [], touched = new Set(), kinds = new Set();
   let trouble = null;
@@ -580,7 +580,7 @@ function showInterface(messages, place) {
       if (!id) throw new GxError('VALIDATION_FAILED', 'surfaceId manque.', '/surfaceId');
       let s = surfaces.get(id);
       if (m.createSurface) {
-        // La norme refuse un nom déjà pris. Ici l'ancienne interface reste dans la conversation, la nouvelle prend son nom.
+        // The standard refuses a name already taken. Here the old interface stays in the conversation and the new one takes its name.
         s = { id, catalog: body.catalogId || GX_OWN, parts: new Map(), model: own(body, 'dataModel') ? body.dataModel : {}, send: body.sendDataModel === true, el: h('div', { class: 'gxSurface' }), watch: [], count: 0, error: null };
         if (![GX_BASIC, GX_OWN].includes(s.catalog)) throw new GxError('CATALOG_NOT_FOUND', 'Catalogue inconnu : ' + s.catalog);
         if (body.components) store(s, body.components);
@@ -602,17 +602,17 @@ function showInterface(messages, place) {
     if (s.error) trouble = trouble || s.error;
     if (!surfaces.has(s.id)) continue;
     s.parts.forEach(p => kinds.add(p.component));
-    // Rien de visible : mieux vaut aucune bulle qu'une bulle vide.
+    // Nothing visible: better no bubble than an empty one.
     if (fresh.includes(s) && s.parts.has('root') && s.el.firstChild && !s.el.firstChild.hidden) place(s.el);
     else if (!fresh.includes(s)) { s.el.classList.remove('gxFlash'); void s.el.offsetWidth; s.el.classList.add('gxFlash'); }
   }
   if (trouble) gxTrouble = JSON.stringify(trouble);
   return kinds;
 }
-/** L'état des lampes a changé : les tuiles affichées dans la conversation suivent. */
+/** The lamps' state changed: tiles shown in the conversation follow. */
 function refreshInterfaces() { surfaces.forEach(s => { if (s.house && s.el.isConnected) changed(s); }); }
 
-/** Dessins de la liste d'icônes de la norme, au trait, sur 24 × 24. */
+/** Drawings of the standard's icon list, as outlines, on 24 × 24. */
 const GX_ICONS = {
   accountCircle: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7a3 3 0 100 6 3 3 0 000-6zM6.5 18.5c1-2.5 3-3.5 5.5-3.5s4.5 1 5.5 3.5', add: 'M12 5v14M5 12h14', arrowBack: 'M19 12H5M11 6l-6 6 6 6', arrowForward: 'M5 12h14M13 6l6 6-6 6',
   attachFile: 'M8 12l6-6a3 3 0 014 4l-8 8a4.5 4.5 0 01-6-6l7-7', calendarToday: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', event: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M13 14h3v3h-3z', call: 'M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z',

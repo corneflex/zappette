@@ -10,10 +10,10 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
-/** Animations de la musique, telles que scenes.js et visu.js les nomment. */
+/** Music animations, as scenes.js and visu.js name them. */
 internal val DRAWN = setOf("spectre", "onde", "miroir", "sillons", "aiguilles", "route", "pixels", "arcade", "soleil", "etoiles", "galaxie", "trounoir", "aurore", "planete", "lanternes", "feuartifice", "ocean", "feu", "pluie", "lucioles", "montagnes", "fleur", "tunnel", "kaleido", "mosaique", "spirale", "rubans", "ville", "nebuleuse", "bulles", "encre", "soie")
 
-/** Point d'entrée de l'interface de la TV : [call] exécute une commande, [listener] reçoit ce qui change. */
+/** Entry point of the TV interface: [call] runs a command, [listener] receives what changes. */
 class TvHub(
     private val store: Store,
     private val version: String,
@@ -21,13 +21,13 @@ class TvHub(
     private val urls: Urls = Urls(),
     private val setupPort: Int = Handover.PORT,
     pilotPort: Int = Pilot.PORT,
-    /** Page de réglages, où {{…}} attend l'état en JSON. */
+    /** Settings page, where {{…}} awaits the state as JSON. */
     private val setupPage: () -> String = { "" },
     listening: (() -> Unit) -> Unit = { it() },
     private val now: () -> Long = System::currentTimeMillis,
     private val onError: (Throwable) -> Unit = {},
     centers: List<String>? = null,
-    /** Appelé quand les rappels ont changé : à Android de prévoir son prochain réveil. */
+    /** Called when the reminders have changed: it is up to Android to plan its next wake-up. */
     private val onPlan: () -> Unit = {},
 ) {
     class Urls(
@@ -51,7 +51,7 @@ class TvHub(
     private val series = Series(store, now)
     val evening = Evening(house, now)
     private val reminders = Reminders(store, { series.notes() }, now)
-    /** Sert seulement à chercher les nouvelles versions de cette appli sur le Mac. */
+    /** Only used to look for new versions of this app on the Mac. */
     private val mac by lazy { RelayClient(Identity.loadOrCreate(store), store, urls.relay, tv = true) }
     @Volatile private var update: RelayClient.App? = null
     private val setup = SetupServer(setupPort, { setupPage().replace("{{STATE}}", state().toString().replace("<", "\\u003c")) }, ::submit, ::receive)
@@ -64,7 +64,7 @@ class TvHub(
     private fun homeChanged() { listener?.invoke("home", house.json()) }
     private fun changed(text: String = "") { listener?.invoke("state", state().put("text", text)) }
 
-    /** [reply] reçoit (réussite, valeur ou phrase d'erreur), depuis n'importe quel fil. */
+    /** [reply] receives (success, value or error sentence), from any thread. */
     fun call(method: String, a: JSONObject, reply: (Boolean, Any) -> Unit) = work.execute {
         try {
             reply(true, run(method, a) ?: JSONObject.NULL)
@@ -146,7 +146,7 @@ class TvHub(
 
     private fun strings(a: JSONObject, key: String) = a.optJSONArray(key)?.let { l -> (0 until minOf(l.length(), 100)).map(l::getString) }.orEmpty()
 
-    /** Pochette en miniature, donnée à la page comme un texte : le navigateur refuse sinon d'en lire les couleurs. */
+    /** Thumbnail cover, given to the page as text: the browser otherwise refuses to read its colours. */
     private fun cover(url: String): String {
         if (!COVER.matches(url)) throw TvException("Image inconnue.")
         val r = try { http(url, max = 400 * 1024) } catch (e: java.io.IOException) { throw TvException("Pochette inaccessible.", e) }
@@ -154,38 +154,38 @@ class TvHub(
         return "data:image/jpeg;base64," + encode64(r.body)
     }
 
-    // ---- Les lampes qui suivent la musique
+    // ---- The lamps that follow the music
 
     @Volatile private var glowAt = 0L
     @Volatile private var glowMs = -1
     @Volatile private var glowMute = 0
     private val glowWatch = java.util.concurrent.atomic.AtomicBoolean()
 
-    /** Lampes choisies à l'instant : elles seules peuvent être allumées par la musique. */
+    /** Lamps chosen just now: only they may be turned on by the music. */
     private val glowNew = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
-    /** Lampes choisies, dans l'ordre. */
+    /** Lamps chosen, in order. */
     private fun glowIds(): List<String> = option("glow").split(',').filter { it.isNotEmpty() }
 
-    /** Un pas : [a] donne quelques couleurs, réparties entre les lampes dans l'ordre du choix. */
+    /** One step: [a] gives a few colours, spread among the lamps in the order of choice. */
     private fun glow(a: JSONObject): JSONObject {
         val ids = glowIds()
         if (ids.isEmpty() || !house.ready) return JSONObject().put("on", false)
         glowAt = System.currentTimeMillis()
         val colours = a.getJSONArray("colours").items().toList().ifEmpty { throw TvException("Il manque les couleurs.") }
         val light = glowNew.keys.toSet().filter { System.currentTimeMillis() - (glowNew.remove(it) ?: 0) < 600_000 }.toSet()
-        // Au rythme, les lampes se relaient : seules celles de ce temps reçoivent un ordre.
+        // On the beat, the lamps take turns: only those of this beat receive an order.
         val turn = a.optJSONArray("only")?.let { l -> (0 until l.length()).map(l::getInt).toSet() }
         val steps = ids.mapIndexed { i, id -> colours[i % colours.size].let { House.Glow(id, it.getInt("hue"), it.getInt("saturation"), it.getInt("bright")) } }.filterIndexed { i, _ -> turn == null || i in turn }
         val said = house.glow(steps, a.optBoolean("fresh"), light, ids.toSet())
         glowAt = System.currentTimeMillis()
         val live = said.values.filter { it >= 0 }; val mute = said.values.count { it == House.MUTE }; glowMs = live.maxOrNull() ?: -1; glowMute = mute
-        // La page peut s'arrêter sans prévenir (pause, appli fermée) : les lampes reprennent alors leur couleur toutes seules.
+        // The page may stop without warning (pause, app closed): the lamps then regain their colour by themselves.
         if (house.glows && glowWatch.compareAndSet(false, true)) work.execute {
             try { while (house.glows && System.currentTimeMillis() - glowAt < GLOW_GONE) Thread.sleep(500); house.unglow() } finally { glowWatch.set(false) }
         }
         if (live.isEmpty() && mute > 0) throw TvException(if (ids.size > 1) "aucune ne répond par le Wi-Fi." else "« ${glowName()} » ne répond pas par le Wi-Fi.")
-        // Une lampe seule a pu être reprise à la main sans que les autres s'arrêtent.
+        // A single lamp may have been taken over by hand without the others stopping.
         return JSONObject().put("on", live.isNotEmpty() || turn != null && house.glows).put("ms", glowMs.takeIf { it >= 0 } ?: 200)
     }
 
@@ -199,9 +199,9 @@ class TvHub(
         return if (ids.isEmpty()) "Les lampes ne suivent plus la musique." else if (ids.size == 1) "« ${glowName()} » suivra les couleurs de l'animation." else "${ids.size} lampes suivront les couleurs de l'animation."
     }
 
-    // ---- Pilotage depuis le téléphone, le Mac ou une IA
+    // ---- Control from the phone, the Mac or an AI
 
-    /** Le lecteur de vidéos, quand il est à l'écran. */
+    /** The video player, when it is on screen. */
     interface Player { fun order(o: JSONObject) }
 
     private val pilots = PilotServer(pilotPort, store, ::obey)
@@ -216,18 +216,18 @@ class TvHub(
     private val pending = ArrayList<Pair<Long, () -> Unit>>()
     @Volatile private var asking: Pair<ByteArray, String>? = null
 
-    /** Un écran de Zappette arrive ou s'en va. On n'écoute que tant qu'il en reste un. */
+    /** A Zappette screen arrives or leaves. We only listen while one remains. */
     fun screen(on: Boolean) {
         synchronized(pending) { screens = maxOf(0, screens + if (on) 1 else -1) }
         work.execute { synchronized(pilots) { pilots.listen(synchronized(pending) { screens > 0 }) } }
-        // En arrivant : l'appli a pu être coupée pendant que la lampe suivait. En partant : la musique n'a plus d'image à suivre.
+        // On arrival: the app may have been cut off while the lamp was following. On leaving: the music no longer has a picture to follow.
         if (synchronized(pending) { screens } == (if (on) 1 else 0)) work.execute { house.unglow() }
     }
 
     fun playing(p: Player?) { player = p; playerState = null }
     fun played(state: JSONObject) { playerState = state; playerAt = now() }
 
-    /** La page est chargée, ou ne l'est plus : ce qui l'attendait part alors. */
+    /** The page is loaded, or no longer is: what was waiting for it then goes out. */
     fun pageReady(on: Boolean) { synchronized(pending) { ready = on }; flush() }
 
     private fun flush() {
@@ -238,20 +238,20 @@ class TvHub(
         jobs.forEach { it() }
     }
 
-    /** Arrête la musique qui sort de cette TV, et attend que Spotify le confirme. Celle d'une enceinte ou du téléphone continue. */
+    /** Stops the music coming out of this TV, and waits for Spotify to confirm it. Music on a speaker or the phone continues. */
     fun hush() = contents.hush(name)
 
-    /** Montre quelque chose dans la page. La vidéo qui la couvre continue dans son coin. */
+    /** Shows something in the page. The video covering it continues in its corner. */
     private fun show(order: JSONObject) {
         player?.order(Pilot.order("mini"))
         synchronized(pending) {
-            pending.clear() // une demande plus récente remplace celle qui attendait
+            pending.clear() // a more recent request replaces the one that was waiting
             pending += now() to { listener?.invoke("pilot", order); Unit }
         }
         flush()
     }
 
-    /** Un appareil demande à piloter. Renvoie de quoi poser la question, ou null s'il n'y a rien à demander. */
+    /** A device asks to take control. Returns what it takes to ask the question, or null if there is nothing to ask. */
     fun introduce(code: String, name: String): JSONObject? {
         val key = Pilot.decode(code) ?: return null
         if (pilots.knows(key)) return null
@@ -275,7 +275,7 @@ class TvHub(
     } catch (e: JSONException) { JSONObject().put("ok", false).put("text", "La TV n'a pas compris cette demande.")
     } catch (e: Exception) { onError(e); JSONObject().put("ok", false).put("text", "Quelque chose n'a pas marché sur la TV.") }
 
-    /** Contenu de la TV pour l'écran d'un appareil autorisé. Les réglages, les comptes et leurs clés n'y sont pas : seulement cette liste. */
+    /** TV content for an authorised device's screen. Settings, accounts and their keys are not in it: only this list. */
     private fun read(o: JSONObject): Any? {
         val what = o.getString("what")
         if (what !in READS) throw TvException("Mets Zappette à jour sur la TV : elle ne connaît pas encore cette demande.")
@@ -283,7 +283,7 @@ class TvHub(
         if (sound && !spotify.linked) throw TvException("Spotify n'est pas encore relié sur la TV.")
         val done = try { run(what, o) } catch (e: Spotify.NoDevice) {
             if (what != "musicPlay") throw e
-            // La page de la TV sait ouvrir Spotify directement sur ce titre.
+            // The TV page can open Spotify directly on this track.
             show(Pilot.order("play").put("what", o).put("name", o.optString("name").take(200)))
             return JSONObject().put("opening", true)
         }
@@ -310,15 +310,15 @@ class TvHub(
             if (store.get("mac.pin") == null) throw TvException("Sur la TV, Claude répond par ton Mac : envoie d'abord tes réglages à la TV, avec le Mac allumé.")
             show(Pilot.order("ask").put("text", text)); "Question posée. Claude répond sur la TV."
         }
-        // Question posée sur le téléphone, qui attend sa réponse : la TV la montre et patiente avec lui.
+        // Question asked on the phone, which is waiting for its answer: the TV shows it and waits along.
         "asking" -> { show(Pilot.order("asking").put("turn", o.getLong("turn")).put("q", words(o, "q", "Il manque la question."))); "La question est sur la TV." }
         "askStep", "askFail" -> { listener?.invoke("pilot", Pilot.order(o.getString("do")).put("turn", o.getLong("turn")).put("text", o.optString("text").trim().take(300))); "C'est noté." }
-        // Question déjà posée sur le téléphone : sa réponse s'affiche telle quelle, les affiches des films suivent.
+        // Question already asked on the phone: its answer shows as is, film posters follow.
         "said" -> {
             val q = words(o, "q", "Il manque la question."); val a = o.optString("a").trim().take(12_000).ifEmpty { throw TvException("Il manque la réponse.") }
             val id = now()
             val said = Pilot.order("said").put("q", q).put("a", a).put("id", id).put("turn", o.optLong("turn")).put("stay", o.optBoolean("stay"))
-            if (o.optBoolean("stay")) listener?.invoke("pilot", said) else show(said) // « stay » : Claude a agi, sa réponse ne passe pas devant
+            if (o.optBoolean("stay")) listener?.invoke("pilot", said) else show(said) // "stay": Claude acted, its answer does not come to the front
             work.execute { val films = cited(a); if (films.length() > 0) listener?.invoke("pilot", Pilot.order("saidFilms").put("id", id).put("films", films)) }
             "La réponse est sur la TV."
         }
@@ -329,7 +329,7 @@ class TvHub(
         }
         "sceneKeep" -> { keepScene(o); show(Pilot.order("kept").put("value", kept())); "Tes animations favorites sont à jour." }
         "glow" -> {
-            // Un téléphone plus ancien n'en choisit qu'une.
+            // An older phone only chooses one.
             val ids = o.optJSONArray("ids")?.let { strings(o, "ids").map { x -> x.take(80) }.filter { x -> ',' !in x }.distinct() } ?: listOf(o.optString("id").take(80)).filter { it.isNotEmpty() }
             if (!o.has("pace") || o.has("ids")) glowPick(ids).also { listener?.invoke("pilot", Pilot.order("glow").put("ids", JSONArray(ids)).put("name", glowName())) }
             else { option("pulse", if (o.getString("pace") == "doux") "doux" else ""); listener?.invoke("pilot", Pilot.order("pulse").put("value", option("pulse"))); if (option("pulse").isEmpty()) "Les lampes suivent le rythme." else "Les lampes suivent en douceur." }
@@ -374,8 +374,8 @@ class TvHub(
 
     private val ears = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "spotify").apply { isDaemon = true } }
     /**
-     * La musique telle que Spotify la donne maintenant, et non telle que la page l'a vue la dernière fois : le téléphone et la TV montrent le même titre.
-     * Si la page a du retard, elle est prévenue. Null pour une radio, ou si Spotify tarde : la page fait alors foi.
+     * The music as Spotify gives it now, and not as the page last saw it: the phone and the TV show the same track.
+     * If the page is behind, it is told. Null for a radio, or if Spotify is slow: the page is then authoritative.
      */
     private fun sound(): JSONObject? {
         val page = here.optJSONObject("music")
@@ -408,7 +408,7 @@ class TvHub(
             ?: Regex("(?:youtu\\.be/|youtube\\.com/(?:shorts/|live/|watch\\?(?:\\S*&)?v=))([\\w-]{11})").find(query)?.let { videos.received(JSONObject().put("id", it.groupValues[1]).put("title", "Vidéo YouTube")) }
             ?: videos.search(query.ifEmpty { throw TvException("Écris d'abord ce que tu cherches.") }).firstOrNull() ?: throw TvException("Aucune vidéo pour « $query ».")
         val name = v.optString("title")
-        // Commencée sur le téléphone : elle continue à la même seconde, quoi que la TV en sache.
+        // Started on the phone: it continues at the same second, whatever the TV knows of it.
         if (o.has("at")) v.put("at", o.getInt("at").coerceIn(0, 86_400)).put("part", .5)
         val open = player
         if (o.optBoolean("add") && open != null) { open.order(Pilot.order("add").put("video", v)); return "« $name » est ajoutée à la suite." }
@@ -417,7 +417,7 @@ class TvHub(
         return "« $name » démarre sur la TV."
     }
 
-    /** Un titre précis envoyé par le téléphone, ou des mots à trouver. */
+    /** A specific track sent by the phone, or words to find. */
     private fun title(o: JSONObject, kind: String = ""): JSONObject {
         if (!cinema.hasKey) throw TvException("La TV n'a pas encore tes films : utilise d'abord « Envoyer ».")
         if (o.has("id")) return JSONObject().put("kind", o.getString("kind").also { require(it == "tv" || it == "movie") }).put("id", o.getInt("id")).put("title", o.getString("title").take(200)).also { f -> for (k in listOf("poster", "cover")) f.put(k, o.optString(k).takeIf { it.startsWith("https://image.tmdb.org/") }.orEmpty()) }
@@ -427,7 +427,7 @@ class TvHub(
         return cinema.find(listOf(asked)).pick() ?: cinema.search(asked).pick() ?: throw TvException("Je ne trouve pas « $asked ».")
     }
 
-    /** Ce que montre et joue la TV en cet instant, relu toutes les deux secondes. Rendez-vous et photos n'y sont pas : [read] les donne quand on ouvre leur écran. */
+    /** What the TV is showing and playing right now, read again every two seconds. Appointments and photos are not in it: [read] gives them when their screen is opened. */
     private fun now(out: JSONObject): JSONObject {
         out.put("version", version).put("name", name).put("page", here.optString("page")).put("title", here.optString("title"))
             .put("evening", evening.on).put("house", house.ready).put("films", cinema.hasKey).put("marks", cinema.latest).put("claude", store.get("mac.pin") != null)
@@ -455,7 +455,7 @@ class TvHub(
     }
     internal val port: Int get() = setup.localPort
 
-    // ---- État et réglages
+    // ---- State and settings
 
     private fun option(key: String): String = store.get("tv.$key").orEmpty()
     private fun option(key: String, value: String) = store.put("tv.$key", value.ifEmpty { null })
@@ -463,8 +463,8 @@ class TvHub(
     private fun calendars() = contents.calendars()
     private fun albumLink() = contents.albumLink()
 
-    /** Aucun secret n'y figure : seulement ce qui est réglé ou non. */
-    /** Animations favorites, dans l'ordre où elles ont été gardées. */
+    /** No secret appears in it: only what is set or not. */
+    /** Favourite animations, in the order they were kept. */
     private fun kept(): JSONArray = JSONArray(option("kept").split(',').filter { it in DRAWN })
     @Synchronized private fun keepScene(o: JSONObject) {
         val id = o.getString("value"); if (id !in DRAWN) throw TvException("Animation inconnue.")
@@ -480,7 +480,7 @@ class TvHub(
 
     private fun JSONObject.channel(c: Channel) = put("number", c.number).put("name", c.name).put("favorite", c.favorite).put("image", c.image).put("link", c.link).put("service", c.service).put("open", Oqee.link(c).orEmpty())
 
-    /** Formulaire du téléphone. Un réglage n'est gardé que s'il a marché. */
+    /** The phone's form. A setting is only kept if it worked. */
     private fun submit(a: JSONObject): JSONObject {
         val text = when (a.getString("what")) {
             "city" -> { contents.setCity(a.getString("value")); "Météo réglée sur $city." }
@@ -502,11 +502,11 @@ class TvHub(
         return JSONObject().put("text", text).put("state", state())
     }
 
-    /** Chaînes et lumières confiées par le téléphone. */
+    /** Channels and lights handed over by the phone. */
     private fun receive(a: JSONObject): String {
         val done = ArrayList<String>()
         a.optJSONArray("channels")?.takeIf { it.length() > 0 }?.let { list ->
-            // Les logos restent sur le téléphone : la TV cherche les siens.
+            // Logos stay on the phone: the TV looks for its own.
             for (i in 0 until list.length()) list.getJSONObject(i).put("image", "")
             catalog.saveChannels(list); done += "${list.length()} chaînes"
         }
@@ -570,7 +570,7 @@ class TvHub(
         }
     }
 
-    /** Logo prêt à dessiner, gardé sur la TV. Vide si personne ne le connaît. */
+    /** Logo ready to draw, kept on the TV. Empty if nobody knows it. */
     private fun logo(kind: String, name: String): String {
         val key = "tv.logo.$kind.${normalize(name)}"
         store.getBlob(key)?.let { return String(it, Charsets.UTF_8) }
@@ -583,7 +583,7 @@ class TvHub(
         return data
     }
 
-    // ---- Films et séries
+    // ---- Films and series
 
     private fun films(kind: String, force: Boolean): JSONObject {
         if (!cinema.hasKey) return JSONObject().put("rows", JSONArray()).put("kept", JSONArray())
@@ -599,9 +599,9 @@ class TvHub(
         }
     }
 
-    // ---- Recherche dans les chaînes et les programmes, de maintenant à demain soir
+    // ---- Search in channels and programmes, from now to tomorrow evening
 
-    /** Sans accents ni ponctuation, mais avec les espaces : « nuit » ne doit pas trouver « ennuitant ». */
+    /** Without accents or punctuation, but with spaces: "nuit" must not find "ennuitant". */
     private fun words(text: String) = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("[^a-z0-9+]+"), " ").trim()
 
     private fun guideFind(query: String): JSONObject {
@@ -618,7 +618,7 @@ class TvHub(
         return out
     }
 
-    // ---- Questions à Claude, par le Mac
+    // ---- Questions to Claude, through the Mac
 
     private fun claude(text: String, fresh: Boolean): JSONObject {
         val question = text.trim().ifEmpty { throw TvException("Pose d'abord ta question.") }
@@ -628,22 +628,22 @@ class TvHub(
         return JSONObject().put("text", answer).put("films", cited(answer))
     }
 
-    /** Fiches des films et séries qu'une réponse cite. */
+    /** Details of the films and series an answer mentions. */
     private fun cited(answer: String): JSONArray {
         val titles = CITED.findAll(answer).map { m -> m.groupValues[1].trim() + (if (m.groupValues[2].isEmpty()) "" else " (${m.groupValues[2]})") }.distinct().take(10).toList()
         return if (titles.isEmpty() || !cinema.hasKey) JSONArray() else try { cinema.find(titles) } catch (_: TvException) { JSONArray() }
     }
 
-    // ---- Accueil de la TV et écran de veille
+    // ---- TV home screen and screensaver
 
-    /** Vidéos commencées et soirée télé, pour l'accueil d'Android. Vide si rien n'est connu. */
+    /** Videos started and tonight's television, for Android's home screen. Empty if nothing is known. */
     fun homeRows(): Pair<List<JSONObject>, List<JSONObject>> =
         (videos.mine().getJSONArray("resume").let { a -> (0 until minOf(10, a.length())).map(a::getJSONObject) }) to (try { shows("evening").let { a -> (0 until a.length()).map(a::getJSONObject).filter { it.optLong("end") > now() }.take(12) } } catch (_: TvException) { emptyList() })
 
-    /** Vidéo commencée portant ce numéro, pour la reprendre depuis l'accueil d'Android. */
+    /** Started video with this number, to resume it from Android's home screen. */
     fun resumable(id: String): JSONObject? = videos.mine().getJSONArray("resume").let { a -> (0 until a.length()).map(a::getJSONObject) }.firstOrNull { it.getString("id") == id }
 
-    /** Ce que montre l'écran de veille. Chaque partie peut manquer. À appeler hors du fil principal. */
+    /** What the screensaver shows. Each part may be missing. Call off the main thread. */
     fun ambient(): JSONObject {
         val out = JSONObject().put("pace", option("pace").toIntOrNull() ?: 10).put("shuffle", option("order") != "album")
         try { out.put("photos", photos(false).optJSONArray("photos") ?: JSONArray()) } catch (_: TvException) { out.put("photos", JSONArray()) }
@@ -652,7 +652,7 @@ class TvHub(
         return out
     }
 
-    // ---- Mises à jour, gardées par le Mac
+    // ---- Updates, kept by the Mac
 
     private fun checkUpdate(): String {
         if (store.get("mac.pin") == null) throw TvException("Envoie tes réglages depuis Zappette sur ton téléphone : la TV saura où trouver ses mises à jour.")
@@ -661,48 +661,48 @@ class TvHub(
         return found?.let { "Zappette TV ${it.version} est prête." } ?: "Tu as la dernière version que ton Mac connaît."
     }
 
-    /** Copie la nouvelle version dans [target]. À appeler hors du fil principal. */
+    /** Copies the new version into [target]. Call off the main thread. */
     fun fetchUpdate(target: java.io.File, onProgress: (Int) -> Unit) {
         checkUpdate()
         mac.download(update ?: throw TvException("Le Mac n'a pas de version plus récente."), target, onProgress)
     }
 
-    // ---- Rappels
+    // ---- Reminders
 
     val sounds: String get() = option("sounds").ifEmpty { "soft" }
     private val lead: Int get() = option("lead").toIntOrNull() ?: 60
 
     private fun known(): JSONArray = try { if (calendars().isEmpty()) null else store.getBlob("tv.cache.agenda")?.let { JSONObject(String(it, Charsets.UTF_8)).getJSONArray("events") } } catch (_: JSONException) { null } ?: JSONArray()
 
-    /** Relit l'agenda s'il a vieilli. Sans réseau, le dernier connu suffit. */
+    /** Reads the calendar again if it has aged. Without a network, the last known one is enough. */
     fun refreshReminders() { if (lead > 0) try { events(false) } catch (_: TvException) {}; refreshSeries() }
 
-    /** Ce qu'il faut annoncer maintenant. Chaque rappel n'est donné qu'une fois. */
+    /** What must be announced now. Each reminder is given only once. */
     fun dueReminders(): List<JSONObject> = reminders.due(known(), lead).also { if (it.isNotEmpty()) reminders.shown(it) }.map { it.json(now()) }
 
     fun nextReminder(): Long? = reminders.next(known(), lead, calendars().isNotEmpty(), series.any)
 
-    /** Passe par la page quand elle est à l'écran. Faux si personne ne l'affiche. */
+    /** Goes through the page when it is on screen. False if nobody is showing it. */
     fun announce(note: JSONObject): Boolean = listener?.let { it("reminder", note); true } ?: false
 
     // ---- Radios
 
-    /** Android refuse les flux sans chiffrement : ces radios-là ne sont pas proposées. */
+    /** Android refuses unencrypted streams: those radios are not offered. */
     private fun stations(): JSONArray = catalog.stations.filter { it.url.startsWith("https://") || it.url.startsWith("http://icecast.rtl2.fr/") || it.url.startsWith("http://icecast.rtl.fr/") }.toJson { put("name", it.name).put("url", it.url) }
 
     private companion object {
         const val MINUTE = 60_000L
         const val DAY = 24 * 60 * MINUTE
         val OPTIONS = setOf("pulse", "speaker", "idle", "pace", "order", "lead", "sounds", "room", "menu", "scene", "deaf", "lyrics", "lag")
-        /** Fonds de la platine, tels que visu.js les nomme. */
+        /** Turntable backgrounds, as visu.js names them. */
         val SCENES = DRAWN + setOf("auto", "disc", "clip")
-        /** Sans nouvelle de la page pendant ce temps, la lampe reprend sa couleur. */
+        /** With no news from the page for this long, the lamp regains its colour. */
         const val GLOW_GONE = 9_000L
         val COVER = Regex("https://[a-z0-9.-]+\\.(?:scdn\\.co|spotifycdn\\.com)/\\S+")
-        /** Ce qu'un appareil autorisé peut lire ou lancer depuis ses écrans dédiés. */
+        /** What an authorised device may read or start from its dedicated screens. */
         val READS = setOf("weather", "agenda", "album", "videos", "videosIdeas", "videosSearch", "videosList", "videosChannel", "videoKeep", "videoFollow", "music", "musicSearch", "musicTracks", "musicState", "musicDevices", "musicPlay", "musicMove", "musicDo", "musicQueue", "musicAdd", "musicOrder", "glowLamps", "accounts", "videosSync", "filmsSync", "videoAround")
         val CHANNEL_WORDS = Regex("^(?:(?:la|une) )?(?:chaine|programmes?(?: de)?|mets|regarder) ")
-        /** « Titre (année) », tel que la consigne le demande à Claude. */
+        /** "Title (year)", as the instructions ask Claude for it. */
         val CITED = Regex("«\\s*([^»\\n]{1,120}?)\\s*»(?:\\s*\\((\\d{4})\\))?")
         const val TV_QUESTION = "[Question posée depuis la télévision, à la télécommande ou à la voix. Réponds en français, en quelques phrases simples lisibles de loin, sans tableau, sans code ni lien. Cite chaque film ou série sous la forme « Titre (année) » avec le titre français : son affiche sera montrée. " +
             "Mets chaque proposition sur sa propre ligne. Quand une ligne propose autre chose à ouvrir, termine-la par une seule étiquette : [chaîne:nom], [vidéo:mots à chercher sur YouTube], [musique:titre ou artiste] ou [page:meteo], agenda, photos, musique, maison, soir ou demain. Un film ou une série n'en a pas besoin. "

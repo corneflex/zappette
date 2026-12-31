@@ -3,9 +3,9 @@ package fr.zappette.core
 import org.json.JSONArray
 
 /**
- * Ordres à exécuter plus tard (« éteins dans 30 minutes », « mets TF1 à 21h05 »).
- * [alarm] demande à la plateforme de rappeler [due] à cette heure ; null annule le rappel.
- * [store] n'est fourni que si la plateforme sait se réveiller seule après un redémarrage.
+ * Orders to run later ("éteins dans 30 minutes", "mets TF1 à 21h05").
+ * [alarm] asks the platform to call [due] back at that time; null cancels the callback.
+ * [store] is only provided if the platform can wake by itself after a restart.
  */
 class Timers(private val store: Store?, private val now: () -> Long, private val alarm: (Long?) -> Unit) {
     data class Timer(val id: Int, val at: Long, val command: String)
@@ -17,7 +17,7 @@ class Timers(private val store: Store?, private val now: () -> Long, private val
     }
         private set
 
-    /** Replace le prochain rappel, après un redémarrage du téléphone par exemple. */
+    /** Sets the next callback again, after a phone restart for example. */
     fun arm() = alarm(all.minOfOrNull { it.at })
 
     @Synchronized
@@ -29,14 +29,14 @@ class Timers(private val store: Store?, private val now: () -> Long, private val
         return timer
     }
 
-    /** Annule un ordre, ou tous si [id] est null. Renvoie le nombre d'ordres annulés. */
+    /** Cancels an order, or all of them if [id] is null. Returns the number of orders cancelled. */
     @Synchronized
     fun cancel(id: Int?): Int {
         val kept = if (id == null) emptyList() else all.filter { it.id != id }
         return (all.size - kept.size).also { save(kept) }
     }
 
-    /** Retire et renvoie les ordres arrivés à échéance. Ceux qui ont plus d'un quart d'heure de retard sont oubliés. */
+    /** Removes and returns the orders that are due. Those more than a quarter of an hour late are forgotten. */
     @Synchronized
     fun due(): List<Timer> {
         val time = now()
@@ -53,7 +53,7 @@ class Timers(private val store: Store?, private val now: () -> Long, private val
 
     fun json() = all.toJson { put("id", it.id).put("at", it.at).put("time", Guide.hour(it.at)).put("command", it.command).put("reminder", reminder(it.command)?.text ?: "") }
 
-    /** Un rappel n'agit pas sur la TV : il prévient la personne, et propose la chaîne. */
+    /** A reminder does not act on the TV: it notifies the person, and offers the channel. */
     class Reminder(val channel: Int, val text: String)
 
     companion object {

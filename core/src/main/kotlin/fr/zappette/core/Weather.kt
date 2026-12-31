@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
 
-/** Météo d'Open-Meteo : libre pour un usage personnel, sans compte ni clé. */
+/** Weather from Open-Meteo: free for personal use, without an account or key. */
 class Weather(private val api: String, private val search: String) {
     class City(val name: String, val region: String, val latitude: Double, val longitude: Double)
 
@@ -16,7 +16,7 @@ class Weather(private val api: String, private val search: String) {
         return City(o.getString("name"), o.optString("admin1"), o.getDouble("latitude"), o.getDouble("longitude"))
     }
 
-    /** Heures données dans le fuseau du lieu, sous la forme « 2026-12-30T09:00 ». */
+    /** Times given in the place's time zone, in the form "2026-12-30T09:00". */
     fun at(latitude: Double, longitude: Double): JSONObject = parse(
         get(
             "$api?latitude=$latitude&longitude=$longitude&timezone=auto&forecast_days=8" +
@@ -61,7 +61,7 @@ class Weather(private val api: String, private val search: String) {
                 .put("code", now.optInt("weather_code")).put("day", now.optInt("is_day", 1) == 1).put("hours", list).put("days", days)
         }
 
-        /** Une valeur manquante, fréquente au bout des prévisions, vaut 0. */
+        /** A missing value, common at the end of forecasts, is 0. */
         private fun number(o: JSONObject, key: String, i: Int): Int = o.optJSONArray(key)?.optDouble(i, 0.0)?.let { Math.round(it).toInt() } ?: 0
     }
 }

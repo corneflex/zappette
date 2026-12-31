@@ -7,7 +7,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.io.IOException
 
-/** YouTube demande aux applis de se nommer par une adresse https à leur nom : la page vient des fichiers de l'appli, sous cette adresse. */
+/** YouTube asks apps to name themselves by an https address in their name: the page comes from the app's files, under this address. */
 open class LocalPages(private val context: Context) : WebViewClient() {
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         if (request.url.host != context.packageName) return null

@@ -9,7 +9,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Garde la cause d'un arrêt brutal sur le téléphone, pour la montrer au démarrage suivant. Rien n'est envoyé. */
+/** Keeps the cause of a crash on the phone, to show it at the next start. Nothing is sent. */
 object CrashReport {
     private const val SEEN = "crash.seen"
     private const val MAX = 6000
@@ -29,7 +29,7 @@ object CrashReport {
         try { file(context).writeText(text.take(MAX)) } catch (_: Throwable) {}
     }
 
-    /** Renvoie le rapport une seule fois, ou null si tout s'est bien passé. */
+    /** Returns the report only once, or null if all went well. */
     fun take(context: Context, version: String): String? {
         val own = file(context).takeIf { it.isFile }?.let { f -> f.readText().also { f.delete() } }
         val system = if (Build.VERSION.SDK_INT >= 30) try { fromSystem(context) } catch (_: Exception) { null } else null
@@ -38,7 +38,7 @@ object CrashReport {
         return "Zappette $version, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n${text.take(MAX)}"
     }
 
-    /** Android retient aussi les arrêts des versions précédentes de l'appli, sans la pile d'appels Java. */
+    /** Android also remembers crashes of previous versions of the app, without the Java call stack. */
     @android.annotation.TargetApi(30)
     private fun fromSystem(context: Context): String? {
         val prefs = context.getSharedPreferences("diagnostic", Context.MODE_PRIVATE)
@@ -53,7 +53,7 @@ object CrashReport {
         }.ifEmpty { null }
     }
 
-    /** Les traces natives sont binaires : on n'en garde que le texte lisible. */
+    /** Native traces are binary: only the readable text is kept. */
     @android.annotation.TargetApi(30)
     private fun trace(exit: ApplicationExitInfo): String = try {
         val bytes = exit.traceInputStream?.use { it.readBytes() } ?: return ""

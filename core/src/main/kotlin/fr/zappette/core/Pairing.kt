@@ -7,12 +7,12 @@ import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPublicKey
 import javax.net.ssl.SSLSocket
 
-/** Erreur dont le message est destiné à la personne (affiché tel quel, ou transmis à l'IA). */
+/** Error whose message is meant for the person (shown as is, or passed to the AI). */
 open class TvException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * Appairage (port 6467). [start] fait apparaître un code à 6 caractères sur la TV,
- * [finish] prouve qu'on l'a lu.
+ * Pairing (port 6467). [start] makes a 6-character code appear on the TV,
+ * [finish] proves it was read.
  */
 class Pairing(val identity: Identity, private val host: String, private val port: Int = 6467) : Closeable {
     private var socket: SSLSocket? = null
@@ -45,7 +45,7 @@ class Pairing(val identity: Identity, private val host: String, private val port
             throw TvException("Le code compte 6 caractères : des chiffres et des lettres de A à F.")
         }
         val secret = secret(identity.certificate, s.session.peerCertificates[0] as X509Certificate, code)
-        // Le premier octet du code est une somme de contrôle : une faute de frappe se voit sans déranger la TV.
+        // The code's first byte is a checksum: a typo shows without bothering the TV.
         if (secret[0] != hex(code.substring(0, 2))[0]) throw TvException("Code incorrect. Vérifie-le sur l'écran de la TV.")
         send { message(40) { bytes(1, secret) } }
         expect(41)

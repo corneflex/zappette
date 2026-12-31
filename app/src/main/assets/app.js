@@ -1,6 +1,6 @@
 'use strict';
 
-// ---- Pont vers le code natif. Dans un navigateur, le serveur de développement (DevServer.kt) prend le relais.
+// ---- Bridge to native code. In a browser, the development server (DevServer.kt) takes over.
 const pending = new Map();
 let nextId = 0;
 const listeners = {};
@@ -23,12 +23,12 @@ window.__reply = (id, ok, value) => {
   if (p) ok ? p.resolve(value) : p.reject(new Error(value));
 };
 window.__event = (name, data) => { if (listeners[name]) listeners[name](data); };
-/** Une réponse qui ne vient jamais ne doit pas laisser l'écran en attente. */
+/** An answer that never comes must not leave the screen waiting. */
 const within = (promise, ms) => { let end; return Promise.race([promise, new Promise((_, no) => { end = setTimeout(() => no(new Error('La réponse n’est pas arrivée.')), ms); })]).finally(() => clearTimeout(end)); };
 const platform = (action, args = {}) => call('platform', { action, ...args });
-/** Vibration d'une touche : « tick » pour une répétition, « long » pour un appui long. */
+/** Key vibration: "tick" for a repeat, "long" for a long press. */
 function buzz(kind = 'key', force = state ? state.haptic : 2) { if (force) platform('haptic', { kind, force }).catch(() => {}); }
-/** Chaque bouton vibre : au toucher pour les touches, au clic dans ce qui défile, sinon faire défiler une liste vibrerait aussi. */
+/** Every button vibrates: on touch for keys, on click inside scrolling areas, otherwise scrolling a list would vibrate too. */
 const INSTANT = '#view-remote, #tabs, #top, #poster, .digits, .nowKeys, .colors';
 const tapKind = b => (b.dataset.key === 'OK' ? 'ok' : b.closest('#tabs') ? 'tab' : 'key');
 let touched = null;
@@ -55,7 +55,7 @@ async function pollEvents() {
   }
 }
 
-// ---- Outils
+// ---- Helpers
 const $ = id => document.getElementById(id);
 function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -70,7 +70,7 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 let toastTimer;
-/** Les derniers refus montrés, pour un signalement. Ils restent en mémoire, jamais sur le disque. */
+/** The last refusals shown, for a report. They stay in memory, never on disk. */
 const troubles = [];
 function toast(text, error = false) {
   if (!text) return;
@@ -80,7 +80,7 @@ function toast(text, error = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').className = ''; }, 2200 + text.length * 35);
 }
-/** Exécute une commande et montre son résultat, ou ce qui l'a empêchée. */
+/** Runs a command and shows its result, or what prevented it. */
 async function act(method, args, quiet = false) {
   try {
     const result = await call(method, args);
@@ -92,12 +92,12 @@ async function act(method, args, quiet = false) {
   }
 }
 
-// ---- État
+// ---- State
 let state = null;
 let tab = 'remote';
 let previousTab = 'remote';
 let editing = null;
-let setup = null; // null, { step: 'search' } ou { step: 'code', host, name }
+let setup = null; // null, { step: 'search' } or { step: 'code', host, name }
 let devices = [];
 
 function status(tv) {
@@ -143,10 +143,10 @@ function render() {
   renderUpdate();
   drawTops();
   if (tv.host && !setup) askNotices();
-  if (window.quickState && window.drawRoom) { quickState(); beamState(); drawBeam(); beamSync(); } // tous les scripts doivent être là
+  if (window.quickState && window.drawRoom) { quickState(); beamState(); drawBeam(); beamSync(); } // all scripts must be loaded
   fillView(view);
 }
-/** Met à jour le contenu d'un écran. Une page voisine n'en a besoin qu'au moment où le doigt la découvre. */
+/** Updates a screen's content. A neighbouring page only needs it when the finger reveals it. */
 function fillView(view) {
   if (view === 'remote') { renderOnAir(); renderFavorites(); }
   if (view === 'channels') renderChannels();
@@ -159,7 +159,7 @@ function fillView(view) {
   if (view === 'ai') { renderIntro(); refreshInterfaces(); }
   if (view === 'settings') renderSettings();
 }
-/** Ne reconstruit un morceau d'écran que si ce qu'il montre a changé : sinon chaque changement de volume relancerait ses animations. */
+/** Only rebuilds a piece of screen if what it shows has changed: otherwise every volume change would restart its animations. */
 function refresh(el, key, build) {
   key = JSON.stringify(key);
   if (el.shownKey === key) return;
@@ -169,14 +169,14 @@ function refresh(el, key, build) {
 listeners.state = s => { state = s; render(); };
 
 const TABS = ['remote', 'menus', 'channels', 'films', 'apps', 'youtube', 'home', 'radio', 'scenarios', 'ai', 'settings'];
-/** Les trois pages côte à côte : Touches, Zappette, Demander. Zappette montre ses menus, ou l'un de ses écrans. */
+/** The three pages side by side: Remote, Zappette, Ask. Zappette shows its menus, or one of its screens. */
 const PANES = ['remote', 'menus', 'ai'], MENU_VIEWS = ['channels', 'films', 'apps', 'youtube', 'home', 'radio', 'scenarios'];
-let menuView = ''; // écran ouvert dans la page Zappette ; vide pour les menus
-/** Page dont dépend un écran. Les réglages passent par-dessus celle d'où on les ouvre. */
+let menuView = ''; // screen open in the Zappette page; empty for the menus
+/** Page a screen belongs to. Settings go over the one they are opened from. */
 const homeOf = name => (name === 'settings' ? homeOf(previousTab) : PANES.includes(name) ? name : 'menus');
 const mainOf = name => $('view-' + name).parentNode;
 
-// L'en-tête des Touches sert de modèle : les autres pages en ont une copie, qui bouge avec elles.
+// The Remote's header is the model: the other pages have a copy, which moves with them.
 const topCopies = ['pane-menus', 'pane-ai', 'over'].map(id => {
   const copy = $('top').cloneNode(true), parts = [...copy.children];
   copy.removeAttribute('id');
@@ -195,7 +195,7 @@ function drawTops() {
 let paneAt = 0, resting;
 const swipe = { start: null, on: false, swallow: false };
 const paneX = i => $('tabs').clientWidth * (i + .5) / PANES.length + 'px';
-/** Au repos, seule la page visible vit : les autres ne prennent ni le focus ni le dessin. */
+/** At rest, only the visible page is alive: the others take neither focus nor drawing. */
 function rest() { clearTimeout(resting); $('track').classList.remove('glide'); PANES.forEach((p, i) => { $('pane-' + p).style.visibility = i === paneAt ? '' : 'hidden'; }); }
 function slideTo(i, jump) {
   $('pager').scrollLeft = 0;
@@ -208,17 +208,17 @@ function slideTo(i, jump) {
   if (jump || still()) rest(); else resting = setTimeout(rest, 420);
 }
 function placeTab() {
-  if (swipe.on) return; // le doigt tient la page
+  if (swipe.on) return; // the finger holds the page
   const home = homeOf(tab), at = PANES.indexOf(home);
   markTab(at);
   $('tabs').style.setProperty('--x', paneX(at));
   if (at === paneAt) return holdPlace();
   const jump = !$('over').hidden || !$('over').was, ball = $('tabBall').firstChild;
-  // Un onglet touché fait plonger la bulle ; sous le doigt, elle l'accompagne simplement.
+  // A tapped tab makes the bubble dive; under the finger, the bubble simply goes along.
   if (!jump && !swipe.swallow) { ball.classList.remove('hop'); void ball.offsetWidth; ball.classList.add('hop'); }
   slideTo(at, jump);
 }
-/** Hors de tout mouvement, la page de l'onglet allumé est à l'écran, quoi qu'il soit arrivé avant. */
+/** Outside any movement, the lit tab's page is on screen, whatever happened before. */
 function holdPlace() {
   if (swipe.on || $('track').classList.contains('glide')) return;
   $('pager').scrollLeft = 0;
@@ -226,7 +226,7 @@ function holdPlace() {
   if ($('track').style.transform !== want) $('track').style.transform = want;
   if ($('pane-' + PANES[paneAt]).style.visibility) rest();
 }
-$('pager').addEventListener('scroll', () => { $('pager').scrollLeft = $('pager').scrollTop = 0; }); // les anciens moteurs ignorent « clip »
+$('pager').addEventListener('scroll', () => { $('pager').scrollLeft = $('pager').scrollTop = 0; }); // older engines ignore "clip"
 function markTab(at) {
   [...document.querySelectorAll('#tabs button')].forEach((b, i) => { b.toggleAttribute('aria-current', i === at); $('tabBall').children[i + 1].classList.toggle('on', i === at); });
   $('tabs').dataset.on = PANES[at];
@@ -234,7 +234,7 @@ function markTab(at) {
 addEventListener('resize', () => { swipeDrop(); placeTab(); });
 rest();
 
-// ---- Glisser d'une page à l'autre. Une touche, un curseur, un pavé ou une rangée qui défile gardent leur geste.
+// ---- Swiping between pages. A key, slider, touchpad or scrolling row keeps its own gesture.
 const OWN_SWIPE = '[data-key], input, textarea, select, .lampTap, .thick, .rmShot, .qkPad, .wheel, .rmGrip';
 function swipeable(el) {
   if (!state || setup || tab === 'settings' || editing || !el.closest) return false;
@@ -254,14 +254,14 @@ const swipeEnd = to => {
   if (to !== paneAt) show(to === 1 && menuView || name); else { markTab(to); $('tabs').style.setProperty('--x', paneX(to)); slideTo(to); }
   setTimeout(() => { swipe.swallow = false; }, 60);
 };
-/** Android a repris le doigt sans prévenir : la page revient à sa place, et les touches répondent de nouveau. */
+/** Android took the finger back without warning: the page returns to its place, and keys respond again. */
 function swipeDrop() { if (swipe.on) swipeEnd(paneAt); else swipe.start = null; }
 addEventListener('blur', () => swipeDrop());
 document.addEventListener('visibilitychange', () => swipeDrop());
 $('pager').addEventListener('lostpointercapture', e => { const s = swipe.start; if (e.target === $('pager') && swipe.on && s && e.pointerId === s.id) setTimeout(() => { if (swipe.start === s) swipeDrop(); }, 0); });
 addEventListener('pointerdown', e => {
   if (!e.isPrimary || e.button) return;
-  if (swipe.on) swipeDrop(); // un premier doigt se pose : le geste d'avant est fini, même si sa fin s'est perdue
+  if (swipe.on) swipeDrop(); // a first finger lands: the previous gesture is over, even if its end was lost
   if (!swipe.on && swipe.swallow) swipe.swallow = false;
   swipe.start = swipeable(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY, target: e.target } : null;
 });
@@ -272,11 +272,11 @@ addEventListener('pointermove', e => {
   if (!swipe.on) {
     if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipe.start = null; return; }
     if (Math.abs(dx) < 12 || Math.abs(dx) < 1.3 * Math.abs(dy)) return;
-    // La page part de là où elle est, même rattrapée en plein mouvement.
+    // The page starts from where it is, even when caught mid-movement.
     s.from = -new DOMMatrixReadOnly(getComputedStyle($('track')).transform).m41;
     s.x = e.clientX; s.marks = [];
     s.target.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: e.pointerId }));
-    try { $('pager').setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ }
+    try { $('pager').setPointerCapture(e.pointerId); } catch { /* finger already lifted */ }
     swipe.on = swipe.swallow = true;
     clearTimeout(resting);
     $('track').classList.remove('glide'); $('tabs').classList.add('held');
@@ -317,25 +317,25 @@ function show(name) {
   $('toast').className = '';
   if (name === 'settings') settingsKey = '';
   render();
-  // D'une page à l'autre, elles glissent côte à côte et restent telles qu'on les a laissées. Dans une même page, le nouvel écran arrive.
+  // From one page to another, they slide side by side and stay as they were left. Within a page, the new screen arrives.
   if (name === 'settings' || was !== name && was !== 'settings' && page === homeOf(name)) {
     enter($(name === 'menus' ? 'quick' : 'view-' + name), Math.sign(TABS.indexOf(name) - TABS.indexOf(was)));
     if (name !== 'menus') mainOf(name).scrollTop = 0;
   }
   if (name === 'menus') { readTv(); if (room) loadRoom(); }
 }
-let menusAt = 0; // dernière fois que la page Zappette était devant
-/** Fait glisser un écran depuis le côté d'où l'on vient, et ses éléments l'un après l'autre. */
+let menusAt = 0; // last time the Zappette page was in front
+/** Slides a screen in from the side we come from, and its elements one after another. */
 function enter(view, side) {
   clearTimeout(entering);
   document.querySelectorAll('.enter').forEach(v => v.classList.remove('enter'));
   view.style.setProperty('--side', side || 0);
-  void view.offsetWidth; // relance l'animation même si la classe vient d'être retirée
+  void view.offsetWidth; // restarts the animation even if the class was just removed
   view.classList.add('enter');
   entering = setTimeout(() => view.classList.remove('enter'), 900);
 }
 
-// ---- Touches : appui simple, répétition ou appui long selon le bouton
+// ---- Keys: single press, repeat or long press depending on the button
 function bindKey(button) {
   const key = button.dataset.key;
   let timer = null;
@@ -370,7 +370,7 @@ function bindKey(button) {
   button.addEventListener('pointerup', () => release(false));
   button.addEventListener('pointerleave', () => release(true));
   button.addEventListener('pointercancel', () => release(true));
-  // Clavier physique et lecteurs d'écran : un clic sans pointeur.
+  // Physical keyboard and screen readers: a click without a pointer.
   button.addEventListener('click', e => { if (e.detail === 0) send('SHORT'); });
   return button;
 }
@@ -388,9 +388,9 @@ $('tvButton').onclick = () => {
 document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => (b.dataset.tab === 'menus' ? tapMenus() : show(b.dataset.tab)); });
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => show(b.dataset.go); });
 
-// ---- Feuilles
+// ---- Sheets
 let closing;
-/** Feuilles restées dessous : Retour ramène à la précédente, telle quelle. Seules celles qui portent un nom y attendent : recherche, films, personnes. */
+/** Sheets left underneath: Back returns to the previous one, as it was. Only named ones wait there: search, films, people. */
 let sheetName = '', sheetNext = '', sheetPile = [];
 const sheetUp = () => sheetPile.length > 0 && h('button', { class: 'round sheetUp', 'aria-label': 'Revenir à la fiche précédente', onclick: sheetBack }, icon('left'));
 function sheetBack() {
@@ -412,7 +412,7 @@ function sheet(...content) {
     if (sheetPile.length > 12) sheetPile.shift();
   }
   sheetName = name;
-  // D'une fiche à une autre, l'ancienne se fond dans la nouvelle : la feuille ne disparaît jamais.
+  // From one detail sheet to another, the old one fades into the new one: the sheet never disappears.
   if (!$('sheetBack').hidden && $('sheetBack').className !== 'closing' && !still()) {
     const ghost = $('sheet').cloneNode(true);
     ghost.setAttribute('aria-hidden', 'true');
@@ -433,7 +433,7 @@ function sheet(...content) {
 }
 const GLIDE = 'cubic-bezier(.2, .8, .2, 1)';
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Complète la fiche ouverte : ce qui est déjà à l'écran reste en place, seul le nouveau apparaît en fondu. */
+/** Completes the open sheet: what is already on screen stays in place, only new content fades in. */
 function fillSheet(...content) {
   const box = $('sheet'), old = [...box.children];
   const next = [sheetUp(), ...content].filter(Boolean).map(n => (old.includes(n) || n.matches('button') || n.querySelector('button, img') ? n : old.find(o => o.isEqualNode(n)) || n));
@@ -443,7 +443,7 @@ function fillSheet(...content) {
     if (!old.includes(n) && !still()) n.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: Math.min(i, 8) * 25, easing: GLIDE, fill: 'backwards' });
   });
 }
-/** Grande image d'une fiche. [cover.swap] fond la nouvelle image par-dessus l'ancienne. */
+/** A sheet's large image. [cover.swap] fades the new image over the old one. */
 function sheetCover(label, word, onclick) {
   const box = h('button', { class: 'cover tall', 'aria-label': label, onclick: () => onclick(box) }, h('span', { class: 'vwHint' }, icon('full'), word));
   let shown = '';
@@ -503,7 +503,7 @@ const icon = name => {
   svg.innerHTML = `<use href="#i-${name}"/>`;
   return svg;
 };
-/** Ces gestes prennent quelques secondes, parfois vingt : la TV relit son écran après chaque appui. */
+/** These gestures take a few seconds, sometimes twenty: the TV reads its screen again after each press. */
 let playerBusy = false;
 async function oqee(method, args, wait) {
   if (playerBusy) return toast('Le geste précédent n’est pas fini.', true);
@@ -543,7 +543,7 @@ $('moreButton').onclick = () => {
     h('button', { class: 'wide', onclick: () => act('record', { start: true }) }, 'Enregistrer sur la clé USB (TNT seulement)'));
 };
 
-// ---- Minuterie : ce qui est programmé reste visible sur tous les écrans
+// ---- Timer: what is scheduled stays visible on every screen
 const left = at => {
   const m = Math.max(0, Math.ceil((at - Date.now()) / 60000));
   return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 ? String(m % 60).padStart(2, '0') : '');
@@ -578,7 +578,7 @@ $('clockButton').onclick = $('timerBar').onclick = () => {
 };
 setInterval(() => { if (state && !document.hidden) { renderTimers(); drawTops(); } }, 20000);
 
-// ---- Mises à jour, gardées par le Mac
+// ---- Updates, kept by the Mac
 let updating = '';
 function renderUpdate() {
   $('updateBar').hidden = !state.update || !!setup;
@@ -586,7 +586,7 @@ function renderUpdate() {
 }
 listeners.updating = ({ percent }) => updateStep('phone', percent < 100 ? `Téléchargement, ${percent} %` : 'Préparation…', 'busy');
 $('updateBar').onclick = () => openUpdates(true);
-/** Une seule fois : sans l'accord de la personne, Android ne montre ni films du soir ni rappels. */
+/** Only once: without the person's consent, Android shows neither evening films nor reminders. */
 let asked = false;
 function askNotices() {
   if (asked || state.noticesAsked || !state.films) return;
@@ -595,7 +595,7 @@ function askNotices() {
   call('noticesAsked').catch(() => {});
 }
 
-// ---- Logos des chaînes, des applis et des radios
+// ---- Channel, app and radio logos
 const images = new Map();
 function channelLogo(channel) {
   const box = h('i', { class: 'logo' });
@@ -605,12 +605,12 @@ function channelLogo(channel) {
   return box;
 }
 const plated = item => { const box = channelLogo(item); box.classList.add('plated'); return box; };
-/** Logo officiel, réduit à la taille utile. Chaîne vide si l'on n'en connaît pas. */
+/** Official logo, reduced to the useful size. Empty string if none is known. */
 async function officialLogo(kind, item) {
   const data = await call('findLogo', { kind, name: item.name, pkg: item.pkg || '' });
   return data ? (kind === 'channels' ? shrink(data) : plate(data, kind === 'apps' ? 132 : 198)) : '';
 }
-/** Complète une fois pour toutes ce qui n'a pas encore de logo. Sans réseau, on réessaiera au prochain démarrage. */
+/** Completes once and for all whatever has no logo yet. Without a network, we try again at the next start. */
 let fetching = false;
 async function fetchLogos() {
   if (fetching) return;
@@ -630,7 +630,7 @@ async function fetchLogos() {
   }
   fetching = false;
 }
-/** Pose le logo d'une appli ou d'une radio sur une plaque : beaucoup ont des parties sombres, illisibles sur le fond de Zappette. */
+/** Puts an app or radio logo on a plate: many have dark parts, unreadable on Zappette's background. */
 async function plate(src, width) {
   const img = new Image();
   await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('Ce logo est illisible.')); img.src = src; });
@@ -645,25 +645,25 @@ async function plate(src, width) {
   let solid = 0;
   let white = 0;
   for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128) { solid++; if (Math.min(data[i], data[i + 1], data[i + 2]) > 215) white++; }
-  // Un logo dessiné en blanc sur fond transparent demande une plaque sombre.
+  // A logo drawn in white on a transparent background needs a dark plate.
   const opaque = solid > (w * scale) * (hgt * scale) * .97;
   paint.globalCompositeOperation = 'destination-over';
   paint.fillStyle = !opaque && white > solid * .3 ? '#0a0d2b' : '#fff3df';
   paint.fillRect(0, 0, width, height);
   return canvas.toDataURL('image/png');
 }
-/** Photo d'une émission. Elle apparaît une fois chargée ; en cas d'échec, ce qui est derrière reste visible. */
+/** A programme's photo. It appears once loaded; if it fails, what is behind stays visible. */
 const seenPhotos = new Set();
 function photo(src) {
   if (!/^https:\/\/(img\d*\.oqee\.net|focus\.telerama\.fr|i\.ytimg\.com|image\.tmdb\.org|(?:i|mosaic)\.scdn\.co|[\w-]+\.spotifycdn\.com|[\w-]+\.googleusercontent\.com)\//.test(src || '')) return null;
-  // Une image déjà vue réapparaît telle quelle : un nouveau fondu la ferait clignoter.
+  // An image already seen reappears as is: another fade would make it flicker.
   const known = seenPhotos.has(src);
   const img = h('img', { alt: '', decoding: known ? 'sync' : 'async', class: known ? 'photo known ready' : 'photo', onload: () => { seenPhotos.add(src); img.classList.add('ready'); }, onerror: () => img.remove() });
   img.src = src;
   if (img.complete && img.naturalWidth) img.classList.add('ready');
   return img;
 }
-/** Réduit une image sans la déformer. Un dessin sombre sur fond transparent reçoit un fond blanc, sinon il serait invisible ici. */
+/** Reduces an image without distorting it. A dark drawing on a transparent background gets a white one, otherwise it would be invisible here. */
 async function shrink(src) {
   const img = new Image();
   await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('Ce fichier n’est pas une image lisible.')); img.src = src; });
@@ -686,7 +686,7 @@ async function shrink(src) {
   }
   return canvas.toDataURL('image/png');
 }
-/** Logo officiel, image du téléphone ou rien. L'image n'est enregistrée qu'avec la chaîne. */
+/** Official logo, picture from the phone or nothing. The image is only saved with the channel. */
 function logoPicker(kind, item, read) {
   let { image } = item;
   let fresh = null;
@@ -729,7 +729,7 @@ function logoPicker(kind, item, read) {
   };
 }
 
-/** Formulaire d'édition commun aux chaînes, applis et radios. */
+/** Edit form shared by channels, apps and radios. */
 function editItem(kind, title, fields, item, save, remove) {
   const inputs = fields.map(f => h('input', { value: item[f.key] ?? '', inputMode: f.mode || 'text', autocomplete: 'off', autocapitalize: 'off' }));
   let favorite = !!item.favorite;
@@ -773,13 +773,13 @@ function editState(kind, list) {
   return editing === kind;
 }
 
-// ---- Chaînes, applis, radios
+// ---- Channels, apps, radios
 const tune = c => {
-  // Depuis une autre appli, l'ouverture prend plusieurs secondes.
+  // From another app, opening takes several seconds.
   if (state.tuner && state.tv.app && state.tv.app !== state.tuner) toast(`J'ouvre la télévision pour mettre ${c.name}…`);
   return act('tune', { number: c.number }, true);
 };
-let guide = {}; // par vue : { at, shows } ou { error }
+let guide = {}; // per view: { at, shows } or { error }
 
 function renderChannels() {
   const list = $('channelList');
@@ -787,11 +787,11 @@ function renderChannels() {
   const view = e ? 'logos' : state.channelView;
   $('channelViews').hidden = e;
   $('picks').hidden = view !== 'tonight';
-  const guided = view === 'grid'; // la grille, ou la liste d'un genre
+  const guided = view === 'grid'; // the grid, or a genre's list
   const gridding = guided && !filter.genre;
   const reframed = $('view-channels').classList.contains('gridding') !== gridding;
   $('view-channels').classList.toggle('gridding', gridding);
-  if (reframed && $('rmTop')) foldHead.open(); // la grille défile dans son propre cadre
+  if (reframed && $('rmTop')) foldHead.open(); // the grid scrolls in its own frame
   $('view-channels').classList.toggle('guided', guided);
   $('grid').hidden = $('gridJumps').hidden = !gridding;
   $('gridFilters').hidden = !guided;
@@ -813,7 +813,7 @@ function renderChannels() {
   loadGuide(view);
   const { shows = {}, error } = guide[view] || {};
   const now = Date.now();
-  // La minute fait avancer les barres de progression.
+  // Each minute moves the progress bars forward.
   refresh(list, [view, sorted, shows, error, !!guide[view], state.watching, Math.floor(now / 60000)], () => [
     error && h('p', { class: 'code' }, error),
     ...sorted.map(c => {
@@ -835,14 +835,14 @@ function renderChannels() {
 const progress = show => Math.min(100, Math.max(0, (Date.now() - show.start) * 100 / (show.end - show.start)));
 const stars = show => show.rating > 0 && h('small', { class: 'stars', 'aria-label': `${show.rating} sur 5 selon Télérama` }, '★'.repeat(show.rating), h('i', {}, '★'.repeat(5 - show.rating)), ' Télérama');
 
-// ---- Grille : toutes les chaînes sur une ligne de temps, de maintenant à demain soir
-const MINUTE = 3.6; // largeur d'une minute, en pixels
-const SLOT = 6 * 3600000; // le programme se charge par tranches de six heures
-const LOGOS = 70; // largeur de la colonne des chaînes
-const slots = new Map(); // début de tranche : { at, shows } ou { at, error }
+// ---- Grid: all channels on a timeline, from now to tomorrow evening
+const MINUTE = 3.6; // width of a minute, in pixels
+const SLOT = 6 * 3600000; // the programme loads in six-hour slices
+const LOGOS = 70; // width of the channel column
+const slots = new Map(); // slice start: { at, shows } or { at, error }
 const board = { from: 0, to: 0, channels: [], drawn: '' };
 const clockOf = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
-/** Favorites et genre se combinent : « les films de mes favorites ». */
+/** Favourites and genre combine: "films on my favourites". */
 const filter = { favorites: false, genre: '' };
 const xOf = t => (t - board.from) / 60000 * MINUTE;
 function renderGrid(channels) {
@@ -852,7 +852,7 @@ function renderGrid(channels) {
   end.setHours(24, 0, 0, 0);
   const box = $('grid');
   refresh(box, [channels.map(c => [c.number, c.name, c.image]), from, state.watching], () => {
-    // La demi-heure qui passe décale l'origine : on garde sous les yeux la même heure.
+    // Each passing half-hour shifts the origin: the same time stays in view.
     const kept = board.from && from !== board.from ? box.scrollLeft - (from - board.from) / 60000 * MINUTE : box.scrollLeft;
     Object.assign(board, { from, to: end.getTime(), channels, drawn: '' });
     const width = xOf(board.to);
@@ -870,7 +870,7 @@ function renderGrid(channels) {
   $('gridNow').style.left = LOGOS + xOf(Date.now()) + 'px';
   fillGrid();
 }
-/** Ne dessine que les émissions proches de l'écran : la grille entière en compte plus de mille, avec leurs photos. */
+/** Only draws programmes near the screen: the whole grid has over a thousand, with their photos. */
 function fillGrid() {
   const box = $('grid');
   if (box.hidden || !board.rows) return;
@@ -895,13 +895,13 @@ function fillGrid() {
       .filter(s => s.end > Math.max(left, board.from) && s.start < Math.min(right, board.to) && !seen.has(s.start) && seen.add(s.start));
     const row = board.rows[i];
     row.classList.toggle('wait', waiting && !shows.length);
-    // Garde les blocs déjà affichés : leurs photos ne clignotent pas.
+    // Keeps the blocks already shown: their photos do not flicker.
     const old = new Map([...row.children].map(el => [el.dataset.key, el]));
     row.replaceChildren(...(shows.length ? shows.map(s => old.get(s.start + s.title) || block(c, s))
       : waiting ? [] : [h('p', { style: `left:${Math.max(0, xOf(left))}px` }, error ? error.error : 'Programme inconnu')]));
   });
 }
-/** Films ou sport : une liste par heure se lit mieux qu'une ligne de temps presque vide. */
+/** Films or sport: a list by time reads better than an almost empty timeline. */
 function renderGenre(channels) {
   const from = Math.floor(Date.now() / 1800000) * 1800000;
   const end = new Date();
@@ -973,7 +973,7 @@ async function fetchSlot(from, known) {
 }
 let gridFrame = 0;
 $('grid').addEventListener('scroll', () => { if (!gridFrame) gridFrame = requestAnimationFrame(() => { gridFrame = 0; fillGrid(); }); }, { passive: true });
-/** Raccourcis de la grille. Un raccourci déjà passé disparaît. */
+/** Grid shortcuts. A shortcut already past disappears. */
 $('gridJumps').append(...[['Maintenant', 0, -1], ['Ce soir', 0, 21], ['Demain matin', 1, 8], ['Demain midi', 1, 12], ['Demain soir', 1, 21]].map(([label, day, hour]) => {
   const at = () => { const d = new Date(); d.setDate(d.getDate() + day); d.setHours(hour, 0, 0, 0); return hour < 0 ? board.from : d.getTime(); };
   const button = h('button', { onclick: () => $('grid').scrollTo({ left: button.jump(), behavior: 'smooth' }) }, label);
@@ -981,7 +981,7 @@ $('gridJumps').append(...[['Maintenant', 0, -1], ['Ce soir', 0, 21], ['Demain ma
   return button;
 }));
 
-/** « Pour toi » : trois idées pour la soirée, choisies par le cœur de l'appli. */
+/** "For you": three ideas for the evening, chosen by the app's core. */
 let picks = null;
 async function renderPicks() {
   const draw = () => refresh($('picks'), [picks, state.channels], () => {
@@ -1004,7 +1004,7 @@ const minutes = show => {
   const m = Math.round((show.end - show.start) / 60000);
   return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 ? String(m % 60).padStart(2, '0') : '');
 };
-/** Garde le guide cinq minutes : au-delà, l'émission en cours a pu changer. */
+/** Keeps the guide five minutes: beyond that, the current programme may have changed. */
 async function loadGuide(view) {
   const known = guide[view];
   if (known && Date.now() - known.at < (known.error ? 60000 : 300000) || loadGuide.busy) return;
@@ -1015,13 +1015,13 @@ async function loadGuide(view) {
   if (tab === 'remote') { renderOnAir(); renderFavorites(); }
 }
 
-// ---- Bandeau de la télécommande : dernière chaîne demandée et son émission
-let picked = 0; // chaîne choisie avec les flèches, pas encore envoyée
+// ---- Remote banner: last channel requested and its programme
+let picked = 0; // channel chosen with the arrows, not sent yet
 let pickTimer;
-let air = {}; // ce que montre le bandeau, repris par l'affiche
-let airSide = 0; // sens du dernier changement, pour l'animation
+let air = {}; // what the banner shows, reused by the poster
+let airSide = 0; // direction of the last change, for the animation
 function renderOnAir() {
-  // OQEE n'obéit pas aux touches de retour et d'avance rapides : ses propres gestes prennent leur place.
+  // OQEE does not obey the rewind and fast-forward keys: its own gestures take their place.
   const inOqee = !!(state.screen && state.tv.link === 'CONNECTED' && state.tv.on && state.tv.app.startsWith('net.oqee.'));
   $('oqeeRow').hidden = !inOqee;
   $('mediaRow').hidden = inOqee;
@@ -1053,7 +1053,7 @@ function renderOnAir() {
   $('airBar').hidden = !show;
   if (show) $('airBar').firstElementChild.style.width = progress(show) + '%';
 }
-/** Affiche : l'émission en cours sur tout l'écran, avec l'essentiel des commandes. */
+/** Poster: the current programme on the whole screen, with the main controls. */
 $('posterButton').onclick = () => { renderPoster(); $('poster').className = ''; $('poster').hidden = false; };
 function closePoster() {
   $('poster').className = 'closing';
@@ -1080,18 +1080,18 @@ function renderPoster() {
   });
 }
 
-/** Pavé tactile : le doigt qui glisse envoie des flèches, un toucher envoie OK, un appui long OK long. */
+/** Touchpad: a sliding finger sends arrows, a tap sends OK, a long press a long OK. */
 $('padButton').onclick = () => {
   const on = $('padBox').hidden;
   $('padBox').hidden = !on;
   document.querySelector('.dial').hidden = on;
   $('padButton').setAttribute('aria-pressed', String(on));
-  try { localStorage.setItem('pad', on ? '1' : ''); } catch { /* sans mémoire, il faudra le rouvrir */ }
+  try { localStorage.setItem('pad', on ? '1' : ''); } catch { /* without storage, it will have to be reopened */ }
 };
-try { if (localStorage.getItem('pad')) $('padButton').click(); } catch { /* idem */ }
-/** Pavé où l'on glisse pour se déplacer. [edges] : toucher un bord vaut une flèche. */
+try { if (localStorage.getItem('pad')) $('padButton').click(); } catch { /* same here */ }
+/** Pad where sliding moves the selection. [edges]: tapping an edge counts as an arrow. */
 function touchArea(pad, dot, edges) {
-  const STEP = 46; // un cran de flèche, en pixels
+  const STEP = 46; // one arrow step, in pixels
   let from = null;
   let timer;
   const move = (x, y) => { dot.style.transform = `translate(${x}px, ${y}px)`; };
@@ -1112,7 +1112,7 @@ function touchArea(pad, dot, edges) {
     if (e.button || from) return;
     const box = pad.getBoundingClientRect();
     from = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, cx: box.left + box.width / 2, cy: box.top + box.height / 2 };
-    try { pad.setPointerCapture(e.pointerId); } catch { /* pointeur déjà levé */ }
+    try { pad.setPointerCapture(e.pointerId); } catch { /* pointer already lifted */ }
     dot.classList.add('held');
     move(e.clientX - from.cx, e.clientY - from.cy);
     buzz('tick');
@@ -1123,7 +1123,7 @@ function touchArea(pad, dot, edges) {
     move(e.clientX - from.cx, e.clientY - from.cy);
     const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
     if (Math.hypot(e.clientX - from.ox, e.clientY - from.oy) > 12) from.moved = true;
-    // Premier cran plus court : un petit geste doit suffire.
+    // Shorter first step: a small gesture must be enough.
     if (Math.max(Math.abs(dx), Math.abs(dy)) < (from.stepped ? STEP : 26)) return;
     clearTimeout(timer);
     from.stepped = true;
@@ -1140,7 +1140,7 @@ $('talkButton').onclick = () => { show('ai'); $('micButton').click(); };
 
 const equalizer = () => h('i', { class: 'equalizer', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
 
-/** Les favorites d'abord, puis les premières chaînes : la rangée n'est jamais vide. */
+/** Favourites first, then the first channels: the row is never empty. */
 function renderFavorites() {
   const list = [...state.channels].sort((a, b) => b.favorite - a.favorite || a.number - b.number).slice(0, 12);
   refresh($('favorites'), [list, state.watching], () => list.map(c => h('button', {
@@ -1152,7 +1152,7 @@ function pop(el) {
   void el.offsetWidth;
   el.classList.add('pop');
 }
-/** Attend la fin des appuis avant d'envoyer : des numéros trop rapprochés se mélangeraient sur la TV. */
+/** Waits for the presses to end before sending: numbers too close together would get mixed up on the TV. */
 function step(by) {
   const list = [...state.channels].sort((a, b) => a.number - b.number);
   const at = list.findIndex(c => c.number === (picked || state.watching));
@@ -1183,7 +1183,7 @@ document.querySelectorAll('[data-view]').forEach(b => {
 });
 
 const GENRES = { film: 'film', jeu: 'jeu', spectacle: 'spectacle', serie: 'série', telefilm: 'téléfilm', documentaire: 'documentaire', magazine: 'magazine', divertissement: 'divertissement', sport: 'sport', jeunesse: 'jeunesse', musique: 'musique', theatre: 'théâtre' };
-/** Détail d'une émission, avec de quoi la retrouver à l'heure. */
+/** A programme's details, with ways to be there on time. */
 function showSheet(channel, show) {
   const later = show.start > Date.now();
   const plan = (command, label) => h('button', { class: 'wide', onclick: async () => {
@@ -1205,12 +1205,12 @@ function showSheet(channel, show) {
     h('button', { class: 'wide main', onclick: () => { closeSheet(); tune(channel); } }, 'Mettre ' + channel.name + ' maintenant'),
     later && h('button', { class: 'wide', onclick: remind }, 'Me prévenir juste avant'),
     later && plan('mets', 'Mettre sur la TV'),
-    // Le direct d'OQEE ne passe pas par le tuner : la TV ne peut pas l'enregistrer.
+    // OQEE's live TV does not go through the tuner: the TV cannot record it.
     later && !state.tuner.startsWith('net.oqee') && plan('enregistre', 'Enregistrer'));
 }
 const byHand = () => edit('channels', { number: '', name: '', favorite: false, image: '' }, true);
 const plain = text => text.toLowerCase().normalize('NFD').replace(/[^a-z0-9+]/g, '');
-/** Les logos arrivent quand leur ligne approche de l'écran : il y a plusieurs centaines de chaînes. */
+/** Logos arrive when their row nears the screen: there are several hundred channels. */
 const freeLogos = new Map();
 const nearby = new IntersectionObserver(seen => seen.forEach(({ isIntersecting, target }) => {
   if (!isIntersecting) return;
@@ -1232,8 +1232,8 @@ $('addChannel').onclick = async () => {
     if (holder) return toast('Le ' + f.number + ' est déjà pris par ' + holder.name + '.', true);
     row.disabled = true;
     let image = '';
-    // Sans logo, la chaîne s'ajoute quand même : l'appli le cherchera plus tard.
-    if (f.logo) try { image = await call('saveImage', { data: await shrink(await call('freeLogo', { id: f.link, height: 132 })) }); } catch { /* idem */ }
+    // Without a logo, the channel is added anyway: the app will look for it later.
+    if (f.logo) try { image = await call('saveImage', { data: await shrink(await call('freeLogo', { id: f.link, height: 132 })) }); } catch { /* same here */ }
     const { ok } = await act('saveChannels', { items: [...state.channels, { number: f.number, name: f.name, favorite: false, image, link: f.link, service: f.service }] }, true);
     row.disabled = false;
     if (ok) { row.classList.add('has'); row.lastChild.textContent = 'Ajoutée'; toast(f.name + ' est sur le ' + f.number + '.'); }
@@ -1255,7 +1255,7 @@ $('addChannel').onclick = async () => {
   draw();
 };
 
-/** Appui long, là où le toucher simple a déjà un rôle. */
+/** Long press, where the simple tap already has a role. */
 function hold(el, action) {
   let timer;
   let from;
@@ -1268,12 +1268,12 @@ function hold(el, action) {
   el.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) stop(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(name => el.addEventListener(name, stop));
   el.addEventListener('contextmenu', e => { e.preventDefault(); stop(); if (!el.held) { el.held = true; action(); } });
-  // Le clic qui suit un appui long ne compte pas.
+  // The click that follows a long press does not count.
   el.addEventListener('click', e => { if (el.held) { el.held = false; e.stopImmediatePropagation(); } }, true);
   return el;
 }
 const appLogo = a => (a.image && a.image !== 'none' ? plated(a) : h('i', { class: 'logo letter' }, a.name[0] || '?'));
-let launching = ''; // l'ouverture prend quelques secondes : la tuile le montre
+let launching = ''; // opening takes a few seconds: the tile shows it
 async function launch(app) {
   if (launching) return toast(launching + ' est en train de s’ouvrir.');
   launching = app.name;
@@ -1303,12 +1303,12 @@ function renderApps() {
     }, appLogo(a), h('span', {}, a.name)), () => appSheet(a));
   }));
 }
-/** Raccourcis utiles d'une appli, ouverts par leur lien. */
+/** Useful shortcuts of an app, opened by their link. */
 const LINKS = {
   'com.netflix.ninja': [['Films', 'https://www.netflix.com/browse/genre/34399'], ['Séries', 'https://www.netflix.com/browse/genre/83']],
   'com.google.android.youtube.tv': [['Abonnements', 'https://www.youtube.com/feed/subscriptions']],
 };
-/** Un titre à trouver par l'IA, ou un lien à ouvrir tel quel. */
+/** A title for the AI to find, or a link to open as is. */
 const WATCH = { 'com.netflix.ninja': 'Netflix', 'com.amazon.amazonvideo.livingroom': 'Prime Video', 'com.disney.disneyplus': 'Disney+' };
 function titleForm(app) {
   const provider = WATCH[app.pkg];
@@ -1320,7 +1320,7 @@ function titleForm(app) {
     if (!text) return;
     if (/https?:\/\//.test(text)) return (await act('openLink', { url: text })).ok && closeSheet();
     if (!provider) return (await act('searchTv', { app: 'youtube', query: text })).ok && closeSheet();
-    // Avec la lecture de l'écran, Google TV trouve le titre et le lance dans la bonne appli.
+    // With screen reading, Google TV finds the title and starts it in the right app.
     if (state.screen) return oqee('watch', { title: text, provider }, 'Je cherche « ' + text + ' » pour ' + provider + '…');
     if (!canTalk()) return act('searchTv', { app: 'google', query: text });
     if (busy) return toast('Attends la fin de la réponse en cours.', true);
@@ -1344,7 +1344,7 @@ function appSheet(app) {
 }
 $('appSearch').onclick = () => $('searchButton').click();
 
-/** L'appli à l'écran, ce qu'elle lit, et de quoi la commander ou revenir au direct. */
+/** The app on screen, what it is playing, and ways to control it or go back to live TV. */
 let playing = { pkg: '', at: 0 };
 async function loadPlaying() {
   const { app } = state.tv;
@@ -1380,12 +1380,12 @@ function renderAppNow() {
 }
 setInterval(() => { if (state && ['apps', 'youtube'].includes(tab) && !setup && !document.hidden) renderAppNow(); }, 10000);
 
-// ---- Films et séries : affiches et résumés sur le téléphone, lecture sur la TV
+// ---- Films and series: posters and summaries on the phone, playback on the TV
 const FILM_GENRES = { action: 'Action', comedie: 'Comédie', thriller: 'Thriller', sf: 'Science-fiction', drame: 'Drame', famille: 'Famille', animation: 'Animation', documentaire: 'Documentaire', romance: 'Romance', horreur: 'Horreur' };
 const ROWS = { you: 'Pour toi', best: 'Les mieux notés', rent: 'À louer en ce moment' };
 let filmPick = { service: '', kind: '', genre: '', rent: false };
 let filmQuery = '';
-let filmPages = {}; // par choix : { at, rows, tuned, kept } pour l'accueil, { items, page, end } pour une liste
+let filmPages = {}; // per choice: { at, rows, tuned, kept } for the home, { items, page, end } for a list
 let filmTurn = 0;
 const filmHome = () => !filmQuery && !filmPick.service && !filmPick.genre && !filmPick.rent;
 const filmKeyOf = () => (filmQuery ? 'q:' + filmQuery : JSON.stringify(filmPick));
@@ -1395,7 +1395,7 @@ function filmCard(f) {
   return h('button', { class: 'film', onclick: () => filmSheet(f), 'aria-label': f.title }, h('i', {}, photo(f.poster), !f.poster && h('b', {}, f.title), vote(f)),
     h('span', {}, f.title), h('small', {}, [f.service, f.year].filter(Boolean).join(', ') || (f.kind === 'tv' ? 'Série' : 'Film')));
 }
-/** Grande carte de « Pour toi », avec le début du résumé. */
+/** "For you" large card, with the start of the summary. */
 function ideaCard(f) {
   return h('button', { class: 'card idea', onclick: () => filmSheet(f) }, photo(f.cover || f.poster), vote(f),
     h('div', {}, h('small', { class: 'why' }, f.because ? 'Parce que tu as aimé ' + f.because : f.service || (f.kind === 'tv' ? 'Série' : 'Film')), h('b', {}, f.title), h('p', {}, f.summary)));
@@ -1406,7 +1406,7 @@ function pickFilms(change) {
   $('filmInput').value = '';
   mainOf('films').scrollTop = 0;
 }
-/** Le bouton Retour du téléphone défait d'abord la recherche ou le filtre. */
+/** The phone's Back button first undoes the search or the filter. */
 function filmsBack() {
   if (filmHome() && !filmPick.kind) return false;
   pickFilms({ service: '', kind: '', genre: '', rent: false });
@@ -1429,7 +1429,7 @@ async function setService(key, on) {
   const keys = state.cinema.services.filter(s => (s.key === key ? on : s.on)).map(s => s.key);
   if ((await act('cinemaServices', { keys }, true)).ok) filmPages = {};
 }
-/** Un film noté ou gardé sur la TV : les idées et la liste changent ici aussi. */
+/** A film rated or kept on the TV: ideas and list change here too. */
 listeners.marks = () => { filmPages = {}; if (tab === 'films') renderFilms(); if (tab === 'apps') loadLater(); };
 $('filmServices').onclick = () => sheet(h('h2', {}, 'Mes abonnements'), h('p', { class: 'hint' }, 'Le menu Films te montre d’abord ce qui y est inclus.'),
   ...state.cinema.services.map(s => toggle(s.name, s.on, on => setService(s.key, on))), h('button', { class: 'wide main', onclick: () => { closeSheet(); renderFilms(); } }, 'C’est bon'));
@@ -1517,7 +1517,7 @@ $('filmInput').oninput = () => { if (!$('filmInput').value && filmQuery) { filmQ
 $('filmMic').onclick = async () => { try { const text = await platform('speech'); if (text) findFilms(text); } catch (e) { toast(e.message, true); } };
 
 let filmOpen = 0;
-/** Fiche d'un titre : le résumé connu s'affiche tout de suite, le reste arrive ensuite. */
+/** A title's sheet: the known summary shows at once, the rest arrives later. */
 async function filmSheet(brief) {
   const turn = ++filmOpen, name = 'film:' + brief.kind + brief.id;
   const cover = brief.cover || brief.poster ? sheetCover('Voir les images', 'Images', box => { const f = box.film; openAlbum({ photo: f.cover || f.poster, name: f.title, text: f.summary }, 'filmImages', { kind: f.kind, id: f.id }, { name: f.title, text: f.summary }, box); }) : null;
@@ -1527,7 +1527,7 @@ async function filmSheet(brief) {
   try { film = await call('film', { kind: brief.kind, id: brief.id }); } catch (e) { if (turn === filmOpen) toast(e.message, true); return; }
   if (turn === filmOpen && sheetName === name) drawFilm(film, film, cover);
 }
-/** Lance un titre sur la TV dans l'appli [o]. Sans l'accord de la TV, seule l'appli s'ouvre. */
+/** Starts a title on the TV in app [o]. Without the TV's consent, only the app opens. */
 async function watchOn(f, o, b) {
   if (!state.screen) {
     const app = state.apps.find(a => (CATALOGUES[a.pkg] || '') === (state.cinema.services.find(s => s.name === o.name) || {}).key);
@@ -1545,7 +1545,7 @@ function drawFilm(f, full, cover) {
     const b = h('button', { class: 'mark', 'aria-pressed': String(on), onclick: async () => {
       const now = b.getAttribute('aria-pressed') !== 'true';
       if (!(await act('filmMark', { kind: f.kind, id: f.id, title: f.title, poster: f.poster, cover: f.cover, what, on: now })).ok) return;
-      filmPages = {}; // les idées et la liste gardée changent
+      filmPages = {}; // the ideas and the kept list change
       if (now && (what === 'like' || what === 'no')) marks.querySelectorAll('[data-taste]').forEach(x => x.setAttribute('aria-pressed', 'false'));
       b.setAttribute('aria-pressed', String(now));
       full[what === 'keep' ? 'kept' : what === 'seen' ? 'seen' : 'taste'] = what === 'keep' || what === 'seen' ? now : now ? what : '';
@@ -1583,13 +1583,13 @@ function trailer(id) {
   window.open('https://www.youtube.com/watch?v=' + id, '_blank', 'noopener');
 }
 
-// ---- YouTube sur le téléphone : on cherche ici, la vidéo se lit sur la TV
+// ---- YouTube on the phone: search here, the video plays on the TV
 const YOUTUBE = 'com.google.android.youtube.tv';
-/** L'appli elle-même : un raccourci ajouté vers une chaîne ou une vidéo garde son lien. */
+/** The app itself: a shortcut added to a channel or video keeps its link. */
 const isYoutube = a => a.pkg === YOUTUBE && /^(|https:\/\/www\.youtube\.com\/?|vnd\.youtube.*)$/.test(a.link || '');
 const videoOf = link => (/^https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})$/.exec(link || '') || [])[1];
 const thumb = id => photo(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`);
-let kept = []; // gardé pour après, sur ce téléphone
+let kept = []; // kept for later, on this phone
 let videos = { query: '', items: null, error: '' };
 async function loadLater() {
   try { kept = await call('later'); } catch { return; }
@@ -1605,7 +1605,7 @@ function keptSheet(item) {
     h('button', { class: 'wide main', onclick: () => { closeSheet(); openKept(item); } }, item.link ? 'Lancer sur la TV' : 'Chercher sur la TV'),
     h('button', { class: 'wide danger', onclick: async () => { if ((await act('laterRemove', { id: item.id }, true)).ok) { closeSheet(); loadLater(); } } }, 'Retirer de la liste'));
 }
-/** L'appli s'ouvre sur la TV, et son catalogue sur le téléphone. */
+/** The app opens on the TV, and its catalogue on the phone. */
 const CATALOGUES = { 'com.netflix.ninja': 'NETFLIX', 'com.disney.disneyplus': 'DISNEY', 'com.amazon.amazonvideo.livingroom': 'PRIME' };
 function openApp(a) {
   const service = /^(|https:\/\/(www\.netflix\.com\/title|www\.disneyplus\.com|app\.primevideo\.com)\/?)$/.test(a.link || '') && CATALOGUES[a.pkg];
@@ -1665,7 +1665,7 @@ $('ytInput').oninput = () => { if (!$('ytInput').value) { videoTurn++; videos = 
 $('ytMic').onclick = async () => { try { const text = await platform('speech'); if (text) findVideos(text); } catch (e) { toast(e.message, true); } };
 $('ytOpen').onclick = () => { const app = state.apps.find(isYoutube); if (app) launch(app); };
 
-/** Logos des applis à choisir, chargés quand leur ligne approche de l'écran. */
+/** Logos of the apps to choose from, loaded when their row nears the screen. */
 const appLogos = new Map();
 $('addApp').onclick = async () => {
   const list = h('div', { class: 'list' }, h('p', { class: 'hint' }, 'Lecture des applis…'));
@@ -1698,25 +1698,25 @@ $('addApp').onclick = async () => {
   }));
 };
 
-// ---- Maison : lumières, interrupteurs et prises Smart Life
+// ---- Home: Smart Life lights, switches and plugs
 let homeAsked = 0, lightsAt = 0;
-/** Réglages partis ou en attente, par lumière ou par pièce. Seul le plus récent compte : un curseur ne crée pas de file. */
+/** Settings sent or pending, per light or per room. Only the latest counts: a slider creates no queue. */
 const lightJobs = new Map();
 let dragging = false;
 const homeRooms = () => [...new Set(state.home.devices.map(d => d.room))].sort((a, b) => !a - !b || a.localeCompare(b, 'fr'));
-/** Couleur de la lumière, pour teinter sa tuile. */
+/** The light's colour, to tint its tile. */
 const glow = d => (d.coloured ? `hsl(${d.hue} ${Math.max(35, d.saturation)}% ${75 - d.saturation * .13}%)`
   : d.whites ? `color-mix(in srgb, #ffbe6b ${100 - d.warmth}%, #d3e6ff)` : '#ffd23f');
 async function readHome(force) {
   if (!state.home.ready || !force && Date.now() - homeAsked < 15000) return;
   homeAsked = Date.now();
   const { ok, result } = await act('home', {}, true);
-  if (ok && !lightJobs.size && lightsAt < homeAsked) { state.home = result; renderHome(); } // un réglage parti entre-temps rend cette réponse déjà vieille
+  if (ok && !lightJobs.size && lightsAt < homeAsked) { state.home = result; renderHome(); } // a setting sent meanwhile makes this answer already old
 }
-// Un interrupteur au mur, la TV ou une autre appli changent aussi les lumières.
+// A wall switch, the TV or another app also change the lights.
 setInterval(() => { if (state && tab === 'home' && !setup && !dragging && !document.hidden) readHome(); }, 20000);
 const lampIcon = d => icon(d.wall ? 'wall' : d.lamp || d.light ? 'bulb' : 'plug');
-/** Ce que l'écran montre en attendant la lampe. */
+/** What the screen shows while waiting for the lamp. */
 function expected(d, change) {
   if (change.on === false) return { on: false, effect: '' };
   const mood = MOODS.find(m => m.key === change.mood);
@@ -1728,17 +1728,17 @@ function expected(d, change) {
   if ('warmth' in c && d.whites) Object.assign(next, { warmth: c.warmth, coloured: false });
   return next;
 }
-/** [target] : { id } pour une lumière, { room } pour une pièce ('' pour toutes). */
+/** [target]: { id } for a light, { room } for a room ('' for all). */
 const lightsOf = target => state.home.devices.filter(d => (target.id ? d.id === target.id : d.light && (!target.room || d.room === target.room)));
 function overlay() {
   for (const job of lightJobs.values()) for (const d of lightsOf(job.target)) {
     Object.assign(d, expected(d, job.shown));
-    // L'interrupteur entraîne ses ampoules ; allumer une ampoule lui rend le courant.
+    // The switch takes its bulbs along; turning a bulb on gives it power back.
     if (d.feeds.length) for (const lamp of state.home.devices.filter(x => d.feeds.includes(x.id))) Object.assign(lamp, { cut: !d.on }, d.on ? {} : { on: false });
     else if (d.cut && d.on) { d.cut = false; d.waking = true; for (const w of state.home.devices) if (w.feeds.includes(d.id)) w.on = true; }
   }
 }
-/** Réunit deux réglages : un blanc remplace une couleur, une ambiance remplace tout. */
+/** Merges two settings: a white replaces a colour, a mood replaces everything. */
 function join(a, b) {
   if (b.on === false || b.mood) return { ...b };
   const both = a.on === false || a.mood ? { ...b } : { ...a, ...b };
@@ -1772,7 +1772,7 @@ async function setLight(target, change) {
   state = await call('state');
   render();
 }
-/** Les tuiles de lumière vivent dans Maison et dans les interfaces de l'IA. */
+/** Light tiles live in Home and in the AI's interfaces. */
 function drawLights() { if (tab === 'home') renderHome(); else if (tab === 'ai') refreshInterfaces(); }
 function lightTile(d) {
   const dead = d.known && !d.via && !d.cut && !d.waking;
@@ -1782,7 +1782,7 @@ function lightTile(d) {
   const tap = h('button', { class: 'lampTap', 'aria-pressed': String(d.on), onclick: () => { if (!tap.slid) setLight({ id: d.id }, { on: !d.on }); } }, lampIcon(d), h('span', {}, d.name, small));
   const tile = h('div', { class: 'lamp' + (d.wall ? ' wall' : '') + (d.on && !dead ? ' on' : '') + (dead ? ' dead' : '') + (d.on && d.effect ? ' fx-' + d.effect : ''), style: `--glow:${glow(d)};--level:${d.on ? (d.dims && !d.effect ? d.bright : 100) : 0}%` },
     tap, h('button', { class: 'round', 'aria-label': 'Régler ' + d.name, onclick: () => lightSheet({ id: d.id }) }, icon('more')));
-  // Glisser sur la tuile règle l'intensité ; un simple appui allume ou éteint.
+  // Sliding on the tile sets the brightness; a simple tap turns it on or off.
   if (d.dims && !dead) {
     let from = null, level = 0;
     tap.onpointerdown = e => { tap.slid = false; from = e.clientX; level = d.on ? d.bright : 0; };
@@ -1844,7 +1844,7 @@ function renderHome() {
     home.buttons > 0 && h('p', { class: 'hint' }, home.buttons + (home.buttons > 1 ? ' boutons sans fil restent' : ' bouton sans fil reste') + ' dans Smart Life : ' + (home.buttons > 1 ? 'ils envoient des ordres, mais n’en reçoivent pas.' : 'il envoie des ordres, mais n’en reçoit pas.')),
   ]);
 }
-/** Décrire une ambiance avec ses mots. Claude Code, sur le Mac, a besoin d'un accord avant de recevoir les clés des lampes. */
+/** Describe a mood in your own words. Claude Code, on the Mac, needs consent before receiving the lamps' keys. */
 function aiCard() {
   const { home, mac } = state;
   if (!canTalk()) return null;
@@ -1865,7 +1865,7 @@ function aiCard() {
 const cinemaSheet = () => sheet(h('h2', {}, 'Ambiance cinéma'), h('p', { class: 'hint' }, 'Quelle pièce veux-tu tamiser ?'),
   ...homeRooms().filter(Boolean).concat('').map(room => h('button', { class: 'wide', onclick: () => { closeSheet(); act('homeCinema', { on: true, room }); } }, room || 'Toutes les lumières allumées')));
 const TINTS = [['Rouge', 0, 100], ['Orange', 28, 100], ['Jaune', 52, 95], ['Vert', 125, 100], ['Turquoise', 175, 90], ['Bleu', 225, 100], ['Violet', 275, 95], ['Rose', 328, 70]];
-/** Les mêmes noms que dans House.kt, qui porte les vrais réglages. */
+/** The same names as in House.kt, which holds the real settings. */
 const MOODS = [
   { key: 'normal', name: 'Normal', bright: 100, warmth: 45 }, { key: 'dim', name: 'Tamisée', bright: 20, warmth: 0 },
   { key: 'read', name: 'Lecture', bright: 85, warmth: 60 }, { key: 'night', name: 'Veilleuse', bright: 2, warmth: 0 },
@@ -1873,7 +1873,7 @@ const MOODS = [
   { key: 'sunset', name: 'Coucher de soleil', effect: true }, { key: 'ocean', name: 'Océan', effect: true },
 ];
 const myTints = () => { try { return JSON.parse(localStorage.getItem('couleurs')) || []; } catch { return []; } };
-/** Gros curseur qui suit le doigt. [live] reçoit chaque pas, [done] la valeur finale. */
+/** Large slider that follows the finger. [live] receives each step, [done] the final value. */
 function bigSlider(label, value, cls, shown, live, done) {
   const out = h('b', {}, shown(value));
   const input = h('input', { type: 'range', class: 'thick ' + cls, min: 1, max: 100, value, 'aria-label': label, style: `--v:${value}%` });
@@ -1896,7 +1896,7 @@ function lightSheet(target) {
   const can = key => list.some(d => d[key]);
   const first = list.find(d => d.on) || list[0];
   const s = { on: list.some(d => d.on), bright: first.bright || 50, warmth: first.warmth, hue: first.hue, saturation: first.saturation, coloured: first.coloured && can('colours'), effect: (list.find(d => d.effect) || {}).effect || '', speed: 50 };
-  // Par internet, suivre le doigt épuiserait l'accès gratuit de Tuya : seule la valeur finale part.
+  // Over the Internet, following the finger would exhaust Tuya's free access: only the final value is sent.
   const quick = list.every(d => d.via === 'wifi' || !d.via);
   const send = change => { Object.assign(s, { on: true, effect: '' }, change); draw(); setLight(target, change); };
   const live = change => { Object.assign(s, { on: true, effect: '' }, change); draw(); if (quick) setLight(target, change); };
@@ -1972,13 +1972,13 @@ function lightSheet(target) {
   sheet(h('div', { class: 'lampHead' }, bulb, h('h2', {}, one ? one.name : target.room || 'Toutes les lumières', status), power), bright, bar, ...Object.values(blocks), one && lampIdentity(one));
   draw();
 }
-/** Nom, pièce, et de quoi comprendre une lampe qui réagit mal. */
+/** Name, room, and what is needed to understand a lamp that reacts badly. */
 function lampIdentity(d) {
   const name = h('input', { class: 'calm', value: d.name, autocomplete: 'off', maxLength: 40 });
   const room = h('input', { class: 'calm', value: d.room, placeholder: 'Salon, chambre…', autocomplete: 'off', maxLength: 40, list: 'rooms' });
   let light = d.light;
   let feeds = d.feeds;
-  // Un interrupteur : ses lampes, des ampoules connectées à garder sous tension, ou tout autre chose.
+  // A switch: its lamps, smart bulbs to keep powered, or something else entirely.
   const bulbs = state.home.devices.filter(x => x.lamp);
   let kind = feeds.length ? 'bulbs' : light ? 'lamps' : 'other';
   const chip = (label, on, tap) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick: tap }, label);
@@ -2003,7 +2003,7 @@ function lampIdentity(d) {
     wall || toggle('C’est une lumière', light, on => { light = on; }), h('button', { class: 'wide main' }, 'Enregistrer'),
     h('p', { class: 'hint codes' }, `Liaison : ${d.via === 'wifi' ? 'Wi-Fi' : d.via === 'cloud' ? 'internet' : 'aucune'}. Fonctions annoncées : ${d.codes}`)));
 }
-/** Première liaison, à faire une seule fois. */
+/** First connection, to be done only once. */
 function homeSetup() {
   const field = (placeholder, type) => h('input', { class: 'calm', type, placeholder, autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
   const id = field('Access ID', 'text');
@@ -2051,7 +2051,7 @@ function renderScenarios() {
     !e && h('button', { class: 'round', 'aria-label': 'Programmer ' + s.name, onclick: () => planSheet(s) }, icon('clock')))));
 }
 const stepsOf = text => text.split(/\s*[,;]\s*/).filter(Boolean);
-/** Une chaîne notée par son numéro se lit par son nom. */
+/** A channel noted by its number reads by its name. */
 function stepLabel(step) {
   const m = /^mets la chaîne (\d+)$/i.exec(step);
   const channel = m && state.channels.find(c => c.number === +m[1]);
@@ -2070,7 +2070,7 @@ function planSheet(scenario) {
       if ((await act('timer', { at: date.getTime(), command: scenario.name })).ok) closeSheet();
     } }, 'Programmer')));
 }
-/** Construit un scénario étape par étape. Chaque étape est un ordre en français, que l'on peut aussi écrire. */
+/** Builds a scenario step by step. Each step is an order in French, which can also be typed. */
 function scenarioSheet(scenario) {
   const steps = scenario ? stepsOf(scenario.steps) : [];
   const name = h('input', { value: scenario ? scenario.name : '', placeholder: 'Soirée film', autocomplete: 'off' });
@@ -2081,7 +2081,7 @@ function scenarioSheet(scenario) {
     const select = h('select', { 'aria-label': label }, ...options.map(([value, text]) => h('option', { value }, text)));
     adder.replaceChildren(h('div', { class: 'inline' }, select, h('button', { type: 'button', class: 'key', onclick: () => add(select.value) }, 'Ajouter')));
   };
-  // « mets Arte » ouvrirait l'appli Arte si elle est dans la liste : le numéro lève le doute.
+  // "mets Arte" would open the Arte app if it is in the list: the number removes the doubt.
   const channelStep = c => (state.apps.concat(state.stations).some(x => plain(x.name) === plain(c.name)) || /[,;]|\bet\b|\bpuis\b/i.test(c.name) ? 'mets la chaîne ' + c.number : 'mets ' + c.name);
   const kinds = [
     ['Chaîne', () => choose('Chaîne', state.channels.map(c => [channelStep(c), c.name]))],
@@ -2119,8 +2119,8 @@ function scenarioSheet(scenario) {
 $('addScenario').onclick = () => scenarioSheet(null);
 $('addStation').onclick = () => edit('stations', { name: '', url: '', image: '', favorite: false }, true);
 
-// ---- Recherche unique : tes chaînes, applis et radios, le programme TV, puis la TV elle-même
-let lastSearch = null; // la dernière recherche se rouvre comme on l'a laissée
+// ---- Single search: your channels, apps and radios, the TV programme, then the TV itself
+let lastSearch = null; // the last search reopens as it was left
 $('searchButton').onclick = () => {
   if (lastSearch && Date.now() - lastSearch.at < 6e5) { sheetNext = 'search'; sheet(...lastSearch.nodes); $('sheet').scrollTop = lastSearch.top; return lastSearch.input.select(); }
   const results = h('div', { class: 'results' });
@@ -2171,7 +2171,7 @@ $('searchButton').onclick = () => {
 
 // ---- Assistant
 let busy = false;
-/** Claude répond librement, par le Mac ou par une clé API. */
+/** Claude answers freely, through the Mac or an API key. */
 const canTalk = () => state.mac.on || state.ai.hasKey;
 function renderIntro() {
   const { ai, mac } = state;
@@ -2220,18 +2220,18 @@ function say(cls, text) {
   return el;
 }
 listeners.notice = n => toast(n.text);
-/** Chercher ou lire n'est pas agir sur la TV : sa réponse doit quand même s'y montrer. */
+/** Searching or reading is not acting on the TV: its answer must still show there. */
 const LOOKING = /^(?:Recherche : |Lecture de |Terminal : |Modification de )/;
 listeners.action = a => {
   if (!LOOKING.test(a.text)) acted = true;
   say('did', a.text);
   beamStep(a.text);
   const wait = thinking();
-  if (wait) { $('chat').append(wait); $('chat').scrollTop = $('chat').scrollHeight; } // sans cela, l'attente passerait sous le bord de l'écran
+  if (wait) { $('chat').append(wait); $('chat').scrollTop = $('chat').scrollHeight; } // otherwise the loader would slip below the edge of the screen
 };
-/** L'attente de la réponse en cours. Les fiches d'une réponse plus ancienne ont aussi des « .wait » : elles ne comptent pas. */
+/** The loader of the current answer. Sheets of an older answer also have ".wait" elements: they do not count. */
 const thinking = () => $('chat').querySelector(':scope > .it.wait');
-/** Photo de la TV jointe à la prochaine demande : Netflix cache son écran à toutes les applis, pas à l'appareil photo. */
+/** TV photo attached to the next request: Netflix hides its screen from every app, not from the camera. */
 let snap = '';
 function attach(src) {
   snap = src;
@@ -2240,7 +2240,7 @@ function attach(src) {
   if (src) $('askPhoto').firstChild.src = src;
 }
 $('askPhoto').querySelector('button').onclick = () => attach('');
-/** Au plus 1568 px : de quoi lire les titres, sans alourdir l'envoi. */
+/** At most 1568 px: enough to read titles, without weighing down the upload. */
 async function reduce(src) {
   const img = new Image();
   await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('Ce fichier n’est pas une image lisible.')); img.src = src; });
@@ -2268,10 +2268,10 @@ async function snapshot(action) {
   } catch (e) { toast(e.message, true); }
 }
 $('camButton').onclick = () => snapshot('camera');
-hold($('camButton'), () => snapshot('image')); // une photo déjà prise
+hold($('camButton'), () => snapshot('image')); // a photo already taken
 
-/** [voice] demande une réponse courte, à dire à voix haute. [note] : ce qu'un bouton d'interface ajoute pour l'IA. Rend la réponse, ou l'erreur. */
-/** Dernière question et sa réponse, pour les montrer sur la TV sans les reposer. */
+/** [voice] asks for a short answer, to be read aloud. [note]: what an interface button adds for the AI. Returns the answer, or the error. */
+/** Last question and its answer, to show them on the TV without asking again. */
 let lastTalk = null, acted = false;
 async function ask(text, voice = false, note = '') {
   text = text.trim();
@@ -2296,7 +2296,7 @@ async function ask(text, voice = false, note = '') {
     if (answer) lastTalk = { q: text || 'Une photo de la TV', a: answer };
     wait.remove();
     lastAnswer = answer || !ui ? say('it', tidy(answer) || answer || 'Je n’ai pas réussi à composer cette interface. Redemande-la.') : mine;
-    busy = false; // sinon les images attendraient la prochaine question
+    busy = false; // otherwise the images would wait for the next question
     let kinds = new Set();
     if (ui) kinds = showInterface(ui, el => under(h('div', { class: 'gxPlace' }, el)));
     if (uiError) gxTrouble = JSON.stringify({ version: '1.0', error: { code: 'VALIDATION_FAILED', surfaceId: '', path: '/', message: uiError } });
@@ -2311,7 +2311,7 @@ async function ask(text, voice = false, note = '') {
   busy = false;
   return said;
 }
-/** Sous une réponse, en images et à toucher : émissions du moment et du soir, films et séries, vidéos YouTube. */
+/** Below an answer, as tappable images: current and evening programmes, films and series, YouTube videos. */
 async function quoted(answer, question = '', kinds = new Set()) {
   const films = kinds.has('Films') || kinds.has('Gallery') ? { found: [] } : citedFilms(answer);
   const shown = await quotedShows(answer);
@@ -2324,17 +2324,17 @@ async function quoted(answer, question = '', kinds = new Set()) {
     try {
       const { people } = await call('people', { film, names });
       const row = peopleRow(film ? people : people.filter(p => p.photo));
-      if (row) { row.classList.add('quoted'); under(row); most = 1; } // un nom d'acteur peut aussi être un titre
-    } catch { /* le texte suffit */ }
+      if (row) { row.classList.add('quoted'); under(row); most = 1; } // an actor's name can also be a title
+    } catch { /* the text is enough */ }
   }
   if (note) return under(note);
-  // Un film qui passe ce soir a déjà sa carte.
+  // A film on tonight already has its card.
   const fresh = found.slice(0, most).filter(f => !shown.includes(plain(f.title)));
   if (fresh.length) under(h('div', { class: 'cards quoted films' }, ...fresh.map(filmCard)));
 }
-/** Une question sur des acteurs montre leurs visages, même si l'IA n'a pas composé d'interface. */
+/** A question about actors shows their faces, even if the AI composed no interface. */
 const ABOUT_PEOPLE = /\b(?:act(?:eur|rice)s?|casting|distribution|com[ée]dien\w*)(?![\wà-ÿ])/i;
-/** Une réponse suivante a pu s'afficher entre-temps : les images restent sous la leur. */
+/** A later answer may have appeared meanwhile: the images stay below their own. */
 let lastAnswer = null;
 function under(row) {
   const next = lastAnswer && lastAnswer.isConnected ? [...$('chat').children].slice([...$('chat').children].indexOf(lastAnswer) + 1).find(el => el.matches('.me')) : null;
@@ -2342,7 +2342,7 @@ function under(row) {
   $('chat').insertBefore(row, next || wait);
   if (!next || wait) $('chat').scrollTop = $('chat').scrollHeight;
 }
-/** Titres d'une réponse, dans l'ordre : entre guillemets, en gras, suivis d'une année, ou en tête d'une ligne de liste. */
+/** Titles in an answer, in order: in quotes, in bold, followed by a year, or at the start of a list line. */
 function titlesIn(answer) {
   const found = [];
   const add = (at, title, year) => { title = title.replace(/[*_]/g, '').trim(); if (title.length > 1 && title.length < 91) found.push([at, title + (year ? ' (' + year + ')' : '')]); };
@@ -2350,8 +2350,8 @@ function titlesIn(answer) {
     const inside = /^(.+?)\s*\((\d{4})\)$/.exec(m[1] || m[2] || m[3] || m[4]);
     add(m.index, inside ? inside[1] : m[1] || m[2] || m[3] || m[4], inside ? inside[2] : m[5]);
   }
-  // « Je te conseille Dune (2021) » : le titre commence à l'une des majuscules, l'année dira laquelle.
-  // Ce qui est entre guillemets est déjà pris.
+  // "I suggest Dune (2021)": the title starts at one of the capitals, the year will tell which.
+  // What is in quotes is already taken.
   const rest = answer.replace(/«[^«»\n]+»|“[^“”\n]+”|"[^"\n]+"|\*{1,2}[^*\n]+\*{1,2}/g, all => '\n'.repeat(all.length));
   for (const m of rest.matchAll(/([^\n.!?;«»“”"*()]{2,90}?)[ \t]*\((\d{4})\)/g)) {
     const starts = [...m[1].matchAll(/(?<![\p{L}\p{N}’'-])[\p{Lu}\p{N}]/gu)].slice(-5);
@@ -2375,7 +2375,7 @@ function quotedVideos(answer) {
   under(h('div', { class: 'cards quoted' }, ...found.map(v => h('button', { class: 'card', 'aria-label': 'Lire : ' + (v.title || 'vidéo YouTube'), onclick: () => openVideo(v) }, thumb(v.id),
     h('div', {}, h('b', {}, v.title || 'Vidéo YouTube'), h('small', {}, 'YouTube'))))));
 }
-/** Le texte sans les adresses que montrent déjà les vignettes, ni les étoiles de mise en forme. */
+/** The text without the addresses the thumbnails already show, nor the formatting asterisks. */
 const tidy = text => text.replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '$1 $2').replace(YOUTUBE_LINK, '').replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/[ \t]+$/gm, '').trim();
 async function quotedShows(answer) {
   const key = text => ' ' + text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
@@ -2399,10 +2399,10 @@ async function quotedShows(answer) {
   }
   return list.map(x => plain(x.show.title));
 }
-// ---- Conversation mains libres : écouter, réfléchir, répondre à voix haute, écouter de nouveau
-let talking = null; // { silent } pendant une conversation
+// ---- Hands-free conversation: listen, think, answer aloud, listen again
+let talking = null; // { silent } during a conversation
 const GOODBYE = /^(?:(?:non |ok |oui )?merci(?:,? (?:c.est (?:tout|bon)|au revoir))?|c.est (?:tout|bon|fini)|au revoir|stop|arr[êe]te(?:-toi)?|termin[ée]r?|fin(?: de (?:la )?conversation)?)[ .!]*$/i;
-/** Ce qui se dit : sans liens, mise en forme ni années entre parenthèses. */
+/** What gets spoken: without links, formatting or years in brackets. */
 const aloud = text => {
   const t = tidy(text).replace(/https?:\S+/g, '').replace(/[«»*_#`>|]/g, ' ').replace(/^\s*(?:[-•]|\d+[.)])\s+/gm, '').replace(/\((?:19|20)\d\d\)/g, '').replace(/\n+/g, '. ').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').replace(/([.!?:])\./g, '$1').trim();
   if (t.length <= 700) return t;
@@ -2444,7 +2444,7 @@ listeners.voice = async ({ what, text, level }) => {
   if (now !== 'listen') return;
   if (what === 'level') $('talk').style.setProperty('--level', level);
   if (what === 'partial') $('talkText').textContent = text;
-  // Deux silences de suite : on arrête d'écouter, le micro ne reste pas ouvert pour rien.
+  // Two silences in a row: we stop listening, the microphone does not stay open for nothing.
   if (what === 'silence') return ++mine.silent < 2 ? hear() : talkState('idle', 'Touche la bulle pour parler');
   if (what !== 'heard') return;
   mine.silent = 0;
@@ -2465,7 +2465,7 @@ $('talkOrb').onclick = () => {
   hear();
 };
 $('talkEnd').onclick = endTalk;
-/** Champ vide, le bouton lance la conversation ; dès qu'il y a du texte ou une photo, il envoie. */
+/** With an empty field, the button starts the conversation; as soon as there is text or a photo, it sends. */
 function sendKind() {
   const send = !!$('askInput').value.trim() || !!snap;
   $('sendButton').querySelector('use').setAttribute('href', send ? '#i-send' : '#i-wave');
@@ -2487,10 +2487,10 @@ $('micButton').onclick = async () => {
   try { const text = await platform('speech'); if (text) ask(text); } catch (e) { toast(e.message, true); }
 };
 
-// ---- Réglages
+// ---- Settings
 let settingsKey = '';
-let fromApps = false; // rubrique ouverte depuis Applis : Retour y ramène
-let settingsPage = ''; // rubrique ouverte, ou vide pour le sommaire
+let fromApps = false; // section opened from Apps: Back returns there
+let settingsPage = ''; // open section, or empty for the contents
 function openSettings(page) {
   const deeper = !!page;
   settingsPage = page;
@@ -2504,7 +2504,7 @@ async function copy(text, done) { try { await platform('copy', { text }); toast(
 
 function renderSettings() {
   const { tv, ai, mcp, mac, tuner, confirmWithOk } = state;
-  // On ne reconstruit pas l'écran pour un simple changement de volume : la saisie en cours serait perdue.
+  // The screen is not rebuilt for a mere volume change: text being typed would be lost.
   const key = JSON.stringify([settingsPage, tv.host, tv.name, tv.model, ai, mcp, mac, tuner, confirmWithOk, state.oqeeLinks, state.screen, state.lock, state.haptic, state.films, state.update, state.cinema]);
   if (key === settingsKey) return;
   settingsKey = key;
@@ -2523,7 +2523,7 @@ function renderSettings() {
       toggle('Commandes sur l’écran verrouillé, quand la TV est allumée', state.lock, on => act('lock', { on }, true)),
       h('label', { class: 'field' }, 'Vibration des touches', h('select', { onchange: async e => {
         const force = Number(e.target.value);
-        buzz('key', force); // pour la sentir tout de suite
+        buzz('key', force); // to feel it right away
         await act('haptic', { force }, true);
       } }, ...['Aucune', 'Légère', 'Normale', 'Forte'].map((name, i) => h('option', { value: i, selected: i === state.haptic }, name)))),
       h('button', { class: 'wide', onclick: () => { setup = { step: 'search', cancel: true }; startSearch(); render(); } }, 'Changer de TV'),
@@ -2583,7 +2583,7 @@ function renderSettings() {
         h('button', { class: 'item', onclick: () => openSettings(id) }, icon(sign), h('span', {}, title, h('small', {}, detail)), icon('right'))))]));
 }
 
-/** Association avec le Mac, dont Claude Code répond dans l'onglet Demander. */
+/** Pairing with the Mac, whose Claude Code answers in the Ask tab. */
 function macSettings(mac) {
   if (mac.paired) {
     return h('div', { class: 'group' },
@@ -2607,7 +2607,7 @@ function macSettings(mac) {
   h('label', { class: 'field' }, 'Adresse du Mac', host), h('label', { class: 'field' }, 'Code', code), button);
 }
 
-// ---- Appairage
+// ---- Pairing
 function startSearch() {
   if (!setup) setup = { step: 'search' };
   platform('discover', { on: true }).catch(() => {});
@@ -2665,7 +2665,7 @@ async function pair(host, name) {
   render();
 }
 
-/** Bouton retour d'Android : renvoie true si l'interface l'a utilisé. */
+/** Android's back button: returns true if the interface used it. */
 window.__back = () => {
   if (closeShow() || endTalk() || closeViewer()) return true;
   if (!$('sheetBack').hidden && $('sheetBack').className !== 'closing') { sheetBack(); return true; }
@@ -2685,10 +2685,10 @@ window.__back = () => {
   return false;
 };
 
-// Une erreur de la page doit se voir, pas laisser un bouton muet.
+// A page error must be seen, not leave a dead button.
 window.addEventListener('error', e => toast('Erreur interne : ' + e.message, true));
 window.addEventListener('unhandledrejection', e => toast('Erreur interne : ' + (e.reason && e.reason.message || e.reason), true));
-/** Après un arrêt brutal, montre sa cause pour qu'elle puisse être copiée et transmise. */
+/** After a crash, shows its cause so it can be copied and passed on. */
 let crashText = '';
 async function showCrash() {
   const report = window.ZappetteNative && await platform('lastCrash').catch(() => '');

@@ -26,7 +26,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-/** Écran de veille de la TV : les photos de l'album, l'heure, la météo et le prochain rendez-vous. Sans page web, pour ménager la mémoire. */
+/** The TV's screensaver: the album's photos, the time, the weather and the next appointment. No web page, to spare memory. */
 class ScreensaverService : DreamService() {
     private var scene: Scene? = null
 
@@ -42,7 +42,7 @@ class ScreensaverService : DreamService() {
     override fun onDreamingStopped() { scene?.stop(); super.onDreamingStopped() }
     override fun onDetachedFromWindow() { scene?.stop(); scene = null; super.onDetachedFromWindow() }
 
-    /** [source] est appelée hors du fil principal, au début puis tous les quarts d'heure. */
+    /** [source] is called off the main thread, at the start then every quarter of an hour. */
     class Scene(private val context: Context, private val source: () -> JSONObject) {
         private val main = Handler(Looper.getMainLooper())
         private val work = Executors.newSingleThreadExecutor { r -> Thread(r, "veille").apply { isDaemon = true } }
@@ -131,7 +131,7 @@ class ScreensaverService : DreamService() {
                 val image = load(p.getString("url") + "=w1920-h1080")
                 main.post {
                     if (!running) { image?.recycle(); return@post }
-                    // Wi-Fi absent : on espace les essais, l'heure reste affichée.
+                    // Wi-Fi absent: attempts are spaced out, the time stays shown.
                     if (image == null) { failed++; main.postDelayed(::next, minOf(60_000L, 3000L * failed)); return@post }
                     failed = 0
                     swap(image)
@@ -146,7 +146,7 @@ class ScreensaverService : DreamService() {
             new.setImageBitmap(image)
             new.animate().alpha(1f).setDuration(1200).start()
             old.animate().alpha(0f).setDuration(1200).withEndAction { old.setImageDrawable(null) }.start()
-            // Le texte change de place de temps en temps : rien ne doit rester des heures au même endroit de l'écran.
+            // The text changes place from time to time: nothing must stay for hours at the same spot on the screen.
             if (at % 6 == 5) { side = side xor 1; info.animate().alpha(0f).setDuration(500).withEndAction {
                 (info.layoutParams as FrameLayout.LayoutParams).gravity = Gravity.BOTTOM or (if (side == 0) Gravity.START else Gravity.END); info.requestLayout(); info.animate().alpha(1f).setDuration(500).start()
             }.start() }

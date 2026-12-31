@@ -1,5 +1,5 @@
 'use strict';
-// Le clip du morceau, toujours muet. Android appelle __do et __state ; cette page ne peut rien appeler.
+// The track's clip, always muted. Android calls __do and __state; this page can call nothing.
 let player = null, live = false, id = '', at = 0, playing = true, failed = '', went = '';
 function make() {
   if (player || !id || !window.YT || !YT.Player) return;
@@ -15,7 +15,7 @@ function make() {
     },
   });
 }
-function noCaptions() { try { player.setOption('captions', 'track', {}); player.unloadModule('captions'); } catch (e) { /* pas encore là */ } }
+function noCaptions() { try { player.setOption('captions', 'track', {}); player.unloadModule('captions'); } catch (e) { /* not there yet */ } }
 function load() { went = id; player.loadVideoById({ videoId: id, startSeconds: at }); player.mute(); }
 window.onYouTubeIframeAPIReady = make;
 window.__do = o => {

@@ -5,9 +5,9 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
 
-/** Images et descriptions de Wikipédia en français : personnes absentes de TMDB, lieux, animaux, œuvres… Sans compte. */
+/** Images and descriptions from the French Wikipedia: people missing from TMDB, places, animals, works… No account. */
 class Encyclopedia(private val base: String = "https://fr.wikipedia.org", private val fetch: (String) -> String = Lookup::page) {
-    /** Dans l'ordre demandé : image principale, début de l'article. « photo » est vide quand l'article ou son image manque. */
+    /** In the order requested: main image, start of the article. "photo" is empty when the article or its image is missing. */
     fun pictures(subjects: List<String>): List<JSONObject> {
         val wanted = subjects.map { it.replace('|', ' ').trim().take(120) }.filter { it.isNotEmpty() }.distinct().take(20)
         if (wanted.isEmpty()) return emptyList()
@@ -25,7 +25,7 @@ class Encyclopedia(private val base: String = "https://fr.wikipedia.org", privat
         }
     }
 
-    /** Photos d'un article, avec leur légende et leur auteur. Logos, cartes et petites vignettes sont écartés. */
+    /** An article's photos, with their caption and author. Logos, maps and small thumbnails are left out. */
     fun gallery(subject: String): List<JSONObject> {
         val name = subject.replace('|', ' ').trim().take(120)
         if (name.isEmpty()) return emptyList()
@@ -54,13 +54,13 @@ class Encyclopedia(private val base: String = "https://fr.wikipedia.org", privat
     private fun image(address: String?) = address.orEmpty().takeIf { it.startsWith("https://upload.wikimedia.org/") }.orEmpty()
 
     private companion object {
-        /** Une des largeurs que Wikimedia prépare d'avance. */
+        /** One of the widths Wikimedia prepares in advance. */
         const val LARGE = 1280
 
         fun plainText(html: String) = html.replace(Regex("<(style|script)[^>]*>.*?</\\1>", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("<[^>]*>"), " ")
             .replace("&nbsp;", " ").replace("&#160;", " ").replace("&quot;", "\"").replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace(Regex("\\s+"), " ").trim()
 
-        /** Coupe après une phrase entière. */
+        /** Cuts after a whole sentence. */
         fun shorten(text: String): String {
             val clean = text.replace(Regex("[ \\t]+"), " ").trim()
             if (clean.length <= 700) return clean

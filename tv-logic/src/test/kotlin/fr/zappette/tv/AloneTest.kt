@@ -13,7 +13,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Le téléphone sans la TV : il lit seul, garde ses comptes, et retrouve la TV plus tard. */
+/** The phone without the TV: it reads alone, keeps its accounts, and meets the TV again later. */
 class AloneTest {
     private val pool = Executors.newCachedThreadPool()
     private var time = 1_000_000L
@@ -43,16 +43,16 @@ class AloneTest {
         assertEquals("seule la dernière position compte", 3, phone.videos.todo().length())
         val sent = phone.videos.todo()
         val back = tv.meet(sent)
-        phone.videos.keep(video(a), "later") // pendant l'échange
+        phone.videos.keep(video(a), "later") // during the exchange
         phone.met(back, sent)
         fun resume(c: Contents) = c.videos.mine().getJSONArray("resume").items().map { it.getString("id") + it.getInt("at") }
         assertEquals(listOf(b + 50, a + 260), resume(tv)); assertEquals(resume(tv), resume(phone))
         assertEquals(1, phone.videos.todo().length())
         fun later(c: Contents) = c.videos.content("later").getJSONArray("items").length()
         assertEquals(1, later(tv)); assertEquals(2, later(phone))
-        // Renvoyé deux fois, un changement ne s'annule pas.
+        // Sent twice, a change does not cancel itself.
         tv.meet(sent); assertEquals(1, later(tv))
-        // La TV a avancé depuis : une vieille position ne revient pas.
+        // The TV has moved on since: an old position does not come back.
         time += 1000; tv.videos.watched(video(a), 400.0, 600.0); tv.meet(sent); assertEquals(a + 400, resume(tv)[0])
         val last = phone.videos.todo(); phone.met(tv.meet(last), last); assertEquals(0, phone.videos.todo().length()); assertEquals(2, later(tv)); assertEquals(a + 400, resume(phone)[0])
         assertFalse("aucun compte dans l'échange", tv.meet(JSONArray()).keySet().any { it in setOf("calendars", "album", "spotifyClient") })
@@ -96,7 +96,7 @@ class AloneTest {
             assertTrue(get("/zappette?code=x&state=$state").contains("Spotify est relié")); assertTrue(c.spotify.linked)
             assertTrue(said.get(2, TimeUnit.SECONDS).contains("essai précédent"))
             Thread.sleep(100); assertThrows("la porte se referme", java.io.IOException::class.java) { Socket("127.0.0.1", port).close() }
-            // Aucun appareil : on demande d'ouvrir Spotify, puis la musique part sur ce téléphone.
+            // No device: we ask to open Spotify, then the music starts on this phone.
             val r = c.here(ask("musicPlay").put("context", "spotify:playlist:abc"))
             assertTrue(r.getJSONObject("data").getBoolean("opening")); on.set(true)
             for (i in 1..60) { if (synchronized(played) { played.isNotEmpty() }) break; Thread.sleep(50) }
@@ -132,7 +132,7 @@ class AloneTest {
     }
 
     private val hour = 3_600_000L
-    /** Un agenda et une météo servis ici ; [lines] change entre deux lectures. */
+    /** A calendar and weather served here; [lines] changes between two readings. */
     private fun withAgenda(test: (Contents, (String) -> Unit) -> Unit) {
         var lines = ""
         val stamp = java.text.SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
@@ -159,7 +159,7 @@ class AloneTest {
             time = 12 * hour - 10 * 60_000
             assertEquals(listOf("Dentiste"), c.dueReminders().map { it.getString("title") })
             assertTrue("une seule fois", c.dueReminders().isEmpty())
-            // Le train est avancé pendant ce temps : la relecture suivante le voit.
+            // The train is brought forward meanwhile: the next reading sees it.
             set("Dentiste@${12 * hour};Train@${12 * hour + 25 * 60_000}"); time = 12 * hour + 60_000
             assertTrue(c.dueReminders().isEmpty()); assertEquals(12 * hour + 15 * 60_000, c.nextReminder())
             time = 12 * hour + 15 * 60_000; assertEquals(listOf("Train"), c.dueReminders().map { it.getString("title") })
@@ -189,7 +189,7 @@ class AloneTest {
         server.createContext("/") { x ->
             val path = x.requestURI.path
             if (path.endsWith("/pause")) { paused++; deaf = 2 }
-            if (path == "/v1/me/player" && deaf > 0 && --deaf == 0) playing = false // Spotify met un peu de temps à le dire
+            if (path == "/v1/me/player" && deaf > 0 && --deaf == 0) playing = false // Spotify takes a little time to say so
             val r = (when (path) { "/api/token" -> """{"access_token":"t","refresh_token":"r","expires_in":3600}"""; "/v1/me/player" -> """{"is_playing":$playing,"device":{"name":"Smart TV Pro","type":"$type"},"item":null}"""; else -> "" }).toByteArray()
             x.sendResponseHeaders(if (r.isEmpty()) 204 else 200, if (r.isEmpty()) -1 else r.size.toLong()); x.responseBody.use { if (r.isNotEmpty()) it.write(r) }
         }
@@ -207,7 +207,7 @@ class AloneTest {
         assertTrue("Spotify en panne ne bloque pas la chaîne", contents(false).hush("Séjour"))
     }
 
-    /** Un Spotify qui se conduit comme le vrai : vingt titres annoncés, aucun contexte quand on lui envoie une liste. */
+    /** A Spotify that behaves like the real one: twenty tracks announced, no context when sent a list. */
     private class Player(pool: java.util.concurrent.ExecutorService) {
         val book = (0 until 200).map { "spotify:track:p$it" }
         var context = "spotify:playlist:abc"; var list = book; var at = 3; var shuffle = false; var progress = 40_000L; val asked = ArrayList<String>()
@@ -242,32 +242,32 @@ class AloneTest {
             fun uris(q: JSONObject) = q.getJSONArray("items").let { a -> List(a.length()) { a.getJSONObject(it).getString("uri") } }
             fun p(vararg n: Int) = n.map { "spotify:track:p$it" }
             var q = c.spotify.queue(); assertEquals(sp.book.subList(4, 64), uris(q)); assertEquals(136, q.getInt("more"))
-            // Déplacer un titre, en retirer un autre : tous les autres restent, dans l'ordre, au même endroit de la chanson.
+            // Move one track, remove another: all the others stay, in order, at the same point of the song.
             c.spotify.arrange(p(6, 4) + sp.book.subList(7, 64), q.getInt("id"), false)
             assertEquals(p(3, 6, 4) + sp.book.subList(7, 200), sp.list); assertTrue(sp.progress in 40_000..42_000)
-            // Une deuxième fois, sans playlist derrière : toujours rien de perdu.
+            // A second time, with no playlist behind: still nothing lost.
             q = c.spotify.queue(); assertEquals(p(6, 4) + sp.book.subList(7, 65), uris(q)); assertEquals(135, q.getInt("more"))
             c.spotify.arrange(p(4, 6) + uris(q).drop(2), q.getInt("id"), false); assertEquals(p(3, 4, 6) + sp.book.subList(7, 200), sp.list)
-            // Le titre a changé pendant les réglages, même avec une autre lecture de la suite entre-temps.
+            // The track changed during the editing, even with another reading of the queue meanwhile.
             q = c.spotify.queue(); sp.at = 1; c.spotify.queue()
             c.spotify.arrange(p(4, 7, 6) + uris(q).drop(3), q.getInt("id"), false); assertEquals(p(4, 7, 6) + sp.book.subList(8, 200), sp.list)
-            // Un doublon retiré n'emporte pas l'autre.
+            // Removing one duplicate does not take the other away.
             sp.context = ""; q = c.spotify.queue(); c.spotify.arrange(p(9, 9) + uris(q), q.getInt("id"), false); q = c.spotify.queue(); c.spotify.arrange(uris(q).drop(1), q.getInt("id"), false)
             assertEquals(p(4, 9, 7, 6, 8, 9, 10), sp.list.take(7))
-            // Aller plus loin dans une playlist la garde.
+            // Going further on in a playlist keeps it.
             sp.context = "spotify:playlist:abc"; sp.list = sp.book; sp.at = 10; q = c.spotify.queue(); c.spotify.arrange(uris(q).drop(5), q.getInt("id"), true)
             assertEquals("spotify:playlist:abc", sp.context); assertEquals(16, sp.at)
-            // Lecture aléatoire : les vingt annoncés dans l'ordre choisi, puis tous les autres, une fois chacun.
+            // Shuffle: the twenty announced in the chosen order, then all the others, once each.
             sp.shuffle = true; sp.list = sp.book.reversed(); sp.at = 0; q = c.spotify.queue(); assertEquals(20, uris(q).size); assertEquals(179, q.getInt("more"))
             c.spotify.arrange(listOf(uris(q)[1], uris(q)[0]) + uris(q).drop(2), q.getInt("id"), false)
             assertFalse(sp.shuffle); assertEquals(p(199, 197, 198, 196), sp.list.take(4)); assertEquals(200, sp.list.size); assertEquals(sp.book.toSet(), sp.list.toSet())
-            // Tout autre chose joue : on ne l'écrase pas.
+            // Something else entirely is playing: we do not overwrite it.
             q = c.spotify.queue(); sp.list = listOf("spotify:track:ailleurs"); sp.at = 0; val n = sp.asked.size
             assertTrue(assertThrows(TvException::class.java) { c.spotify.arrange(uris(q), q.getInt("id"), false) }.message!!.contains("a changé")); assertEquals(n, sp.asked.size)
         } finally { sp.server.stop(0) }
     }
 
-    /** Le téléphone lit ce que Spotify joue vraiment, même quand la page de la TV ne l'a pas encore vu, et la page est prévenue. */
+    /** The phone reads what Spotify is really playing, even when the TV page has not seen it yet, and the page is told. */
     @Test fun phoneAndTvShowTheSameTrack() {
         val sp = Player(pool); val url = "http://127.0.0.1:${sp.server.address.port}"
         try {
@@ -278,20 +278,20 @@ class AloneTest {
             val now = TvHub::class.java.getDeclaredMethod("now", JSONObject::class.java).apply { isAccessible = true }
             fun seen() = (now.invoke(hub, JSONObject()) as JSONObject).getJSONObject("music")
             page("Tp3", 40_000); assertEquals("Tp3", seen().getString("title")); assertEquals("rien à dire quand tout concorde", 0, heard.size)
-            // Fin de titre : 700 ms avant la fin, la réponse gardée ne survit pas au titre.
+            // End of track: 700 ms before the end, the kept answer does not outlive the track.
             sp.progress = 199_600; hub.contents.forgetHeard(); Thread.sleep(1000); assertEquals("Tp3", seen().getString("title"))
             sp.at = 4; sp.progress = 100; Thread.sleep(900); assertEquals("Tp4", seen().getString("title"))
             assertEquals("Tp4", heard.last().getJSONObject("track").getString("title")); assertTrue(heard.last().getBoolean("playing"))
-            // Passé depuis une autre appli : trois secondes au plus.
+            // Changed from another app: three seconds at most.
             page("Tp4", 100); sp.at = 9; Thread.sleep(3100); assertEquals("Tp9", seen().getString("title"))
-            // Juste après une commande, Spotify peut répondre par le passé : la page fait foi un instant.
+            // Just after a command, Spotify may answer with the past: the page is authoritative for a moment.
             page("Tp10", 0); hub.contents.forgetHeard(); assertEquals("Tp10", seen().getString("title")); sp.at = 10; Thread.sleep(1000); assertEquals("Tp10", seen().getString("title"))
-            // Une radio reste ce que la page en dit.
+            // A radio stays what the page says of it.
             hub.call("here", JSONObject().put("music", JSONObject().put("source", "radio").put("title", "FIP").put("playing", true))) { _, _ -> }; Thread.sleep(200); assertEquals("FIP", seen().getString("title"))
         } finally { sp.server.stop(0) }
     }
 
-    /** Un film gardé, vu ou retiré d'un côté l'est de l'autre, sans tourner en rond. */
+    /** A film kept, seen or removed on one side is so on the other, without going round in circles. */
     @Test fun filmMarksMeetInBothDirections() {
         var t = 1_000_000L
         val tv = Cinema(FileStore(null), now = { t }); val phone = Cinema(FileStore(null).also { it.put("cinema.marks", """[{"kind":"movie","id":1,"title":"Ancien","kept":true},{"kind":"movie","id":2,"title":"Vieux","seen":true}]""") }, now = { t })

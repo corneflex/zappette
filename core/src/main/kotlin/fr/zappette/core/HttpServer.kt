@@ -14,17 +14,17 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-/** Petit serveur HTTP du réseau local, qui n'expose que POST /mcp et exige le jeton. */
+/** Small HTTP server for the local network, which only exposes POST /mcp and requires the token. */
 class HttpServer(private val port: Int, private val token: () -> String, private val mcp: Mcp) {
     private var server: ServerSocket? = null
     private val pool = ThreadPoolExecutor(6, 6, 30, TimeUnit.SECONDS, LinkedBlockingQueue(32)).apply { allowCoreThreadTimeOut(true) }
     val running: Boolean get() = server != null
 
-    /** Port réellement ouvert (utile quand on demande le port 0 dans les tests). */
+    /** Port actually opened (useful when asking for port 0 in tests). */
     val localPort: Int get() = server?.localPort ?: port
 
     @Synchronized
-    /** [loopbackOnly] : joignable seulement depuis cette machine, derrière un tunnel chiffré par exemple. */
+    /** [loopbackOnly]: reachable only from this machine, behind an encrypted tunnel for example. */
     fun start(loopbackOnly: Boolean = false) {
         if (server != null) return
         val socket = ServerSocket()
@@ -80,7 +80,7 @@ class HttpServer(private val port: Int, private val token: () -> String, private
                     flush()
                 }
             } catch (_: IOException) {
-                // Client parti avant la réponse : rien à faire.
+                // Client gone before the answer: nothing to do.
             }
         }
     }
@@ -95,9 +95,9 @@ class HttpServer(private val port: Int, private val token: () -> String, private
             if (headers.size > 100) throw Failure(431)
             headers[line.substringBefore(':').trim().lowercase()] = line.substringAfter(':', "").trim()
         }
-        // On lit le corps avant de répondre, même pour refuser : sinon le client peut ne voir qu'une coupure.
+        // We read the body before answering, even to refuse: otherwise the client may only see a dropped connection.
         val body = readBody(input, headers)
-        // Une page web ne doit pas pouvoir atteindre ce serveur à travers le navigateur (attaque par DNS rebinding).
+        // A web page must not be able to reach this server through the browser (DNS rebinding attack).
         headers["origin"]?.let { origin ->
             val host = try { URI(origin).host } catch (_: Exception) { null }
             if (host !in setOf("localhost", "127.0.0.1")) throw Failure(403)

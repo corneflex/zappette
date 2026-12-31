@@ -35,7 +35,7 @@ import fr.zappette.core.TvException
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Affiche l'interface (assets/index.html), lui passe les touches de la télécommande et ouvre les autres applis. */
+/** Shows the interface (assets/index.html), passes it the remote's keys and opens the other apps. */
 class TvActivity : Activity() {
     private val app get() = application as TvApp
     private val main = Handler(Looper.getMainLooper())
@@ -46,7 +46,7 @@ class TvActivity : Activity() {
     private val room by lazy { FrameLayout(this) }
     private val clip by lazy { Clip(this, room, { on -> web.setBackgroundColor(if (on) android.graphics.Color.TRANSPARENT else getColor(R.color.corps)) }) { emit("clip", it) } }
     private var clipUsed = false
-    /** La vidéo ouverte : en grand elle cache l'interface, qui n'a alors plus rien à dessiner. */
+    /** The open video: when large it hides the interface, which then has nothing left to draw. */
     private val video: Player by lazy { Player(this, room, app.hub, ::videoMoved) }
     private fun videoMoved() { web.visibility = if (video.full) android.view.View.INVISIBLE else android.view.View.VISIBLE; keepOn(); emit("video", video.state) }
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as android.media.AudioManager }
@@ -67,15 +67,15 @@ class TvActivity : Activity() {
             setBackgroundColor(getColor(R.color.corps))
             settings.javaScriptEnabled = true
             settings.textZoom = 100
-            // Les sons de l'interface et l'ouverture ne suivent pas un toucher.
+            // The interface sounds and the opening do not follow a touch.
             settings.mediaPlaybackRequiresUserGesture = false
-            // La page est dessinée pour 960 points de large, quelle que soit la définition de la TV.
+            // The page is drawn for a width of 960 pixels, whatever the TV's resolution.
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = WebView.OVER_SCROLL_NEVER
-            // La page est locale et doit le rester : aucun lien ne peut amener un site distant devant le pont natif.
+            // The page is local and must stay so: no link can bring a remote site in front of the native bridge.
             setWebViewClient(object : WebViewClient() {
                 @Deprecated("Remplacé dans les API récentes, mais appelé partout")
                 override fun shouldOverrideUrlLoading(view: WebView, url: String) = true
@@ -105,11 +105,11 @@ class TvActivity : Activity() {
         if (ready) emit("open", page) else wanted = page
     }
 
-    /** « zappette://tv/meteo » : seule une page connue est acceptée. */
+    /** "zappette://tv/meteo": only a known page is accepted. */
     private fun page(intent: Intent?): JSONObject? {
         val path = intent?.data?.takeIf { it.scheme == "zappette" && it.host == "tv" }?.pathSegments ?: return null
         if (path.lastOrNull() == Pilot.ASK) return app.hub.introduce(intent.data?.getQueryParameter("cle").orEmpty(), intent.data?.getQueryParameter("nom").orEmpty())?.let { JSONObject().put("pair", it) }
-        // Depuis « À reprendre » sur l'accueil : seule une vidéo déjà commencée ici est acceptée.
+        // From "À reprendre" on the home screen: only a video already started here is accepted.
         if (path.size == 2 && path[0] == "video") return app.hub.resumable(path[1])?.let { JSONObject().put("page", "videos").put("video", it) }
         return path.lastOrNull()?.takeIf { it in Handover.PAGES }?.let { JSONObject().put("page", it) }
     }
@@ -120,7 +120,7 @@ class TvActivity : Activity() {
         app.hub.screen(true)
         web.onResume()
         if (ready) { emit("hidden", JSONObject().put("on", false)); ReminderReceiver.check(this) }
-        app.hub.listener = ::emit // ce qui attendait la page part maintenant
+        app.hub.listener = ::emit // what was waiting for the page goes out now
         if (app.hub.evening.on) Thread { try { app.hub.evening.back() } catch (_: TvException) {}; emit("evening", JSONObject().put("on", app.hub.evening.on)) }.start()
     }
 
@@ -128,20 +128,20 @@ class TvActivity : Activity() {
         if (radioUsed) { radio.stop(); emit("radio", JSONObject().put("playing", false)) }
         sound.off()
         if (video.on) video.close()
-        rid() // une autre appli arrive : elle a besoin du décodeur vidéo
+        rid() // another app is coming: it needs the video decoder
         emit("hidden", JSONObject().put("on", true))
         app.hub.close()
         app.hub.listener = null
         app.hub.screen(false)
-        web.onPause() // plus aucune image à préparer tant que Zappette est cachée
+        web.onPause() // no more frames to prepare while Zappette is hidden
         super.onStop()
     }
 
-    /** La TV manque de mémoire, ou Zappette n'est plus à l'écran : les images gardées et la fenêtre du clip sont rendues. */
+    /** The TV is short of memory, or Zappette is no longer on screen: kept images and the clip's window are released. */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level < TRIM_MEMORY_RUNNING_LOW || isDestroyed) return
-        web.clearCache(false) // la mémoire vive seulement
+        web.clearCache(false) // RAM only
     }
 
     override fun onDestroy() {
@@ -155,7 +155,7 @@ class TvActivity : Activity() {
         super.onDestroy()
     }
 
-    /** Les touches vont droit à l'interface : la page n'a pas toujours le focus au retour d'une autre appli. */
+    /** Keys go straight to the interface: the page does not always have focus when returning from another app. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (video.key(event)) return true
         val down = event.action == KeyEvent.ACTION_DOWN
@@ -202,7 +202,7 @@ class TvActivity : Activity() {
     private fun script(code: String) = runOnUiThread { if (!isDestroyed) web.evaluateJavascript(code, null) }
 
     private inner class Bridge {
-        /** Appelé par tv.js, sur un fil de la WebView. */
+        /** Called by tv.js, on a WebView thread. */
         @JavascriptInterface
         fun call(id: String, method: String, args: String) {
             val a = JSONObject(args)
@@ -210,7 +210,7 @@ class TvActivity : Activity() {
             else app.hub.call(method, a) { ok, value -> reply(id, ok, value) }
         }
 
-        /** Le son du moment, relu à chaque image des animations. */
+        /** The sound of the moment, read again at every animation frame. */
         @JavascriptInterface
         fun sound(): String = sound.read()
     }
@@ -220,7 +220,7 @@ class TvActivity : Activity() {
         val answer: Any = when (action) {
             "ready" -> { ready = true; main.post { app.hub.pageReady(true) }; ReminderReceiver.check(this); (wanted ?: JSONObject.NULL).also { wanted = null } }
             "apps" -> apps()
-            // Un média à la fois : ce qui jouait s'arrête pour de bon avant que le suivant ne démarre.
+            // One medium at a time: what was playing stops for good before the next starts.
             "channel", "watch", "play" -> if (a.optBoolean("quiet")) launch(action, a) ?: return reply(id, false, "OQEE by Free n'a pas voulu s'ouvrir. Est-il installé sur cette TV ?") else return hush { platform(id, a.put("quiet", true)) }
             "video" -> { when (a.optString("do")) { "full" -> video.size(true); "high" -> video.corner(true); "low" -> video.corner(false); "close" -> video.close() }; JSONObject.NULL }
             "open" -> {
@@ -272,14 +272,14 @@ class TvActivity : Activity() {
         val oqee = Oqee.PACKAGES.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null || packageManager.getLeanbackLaunchIntentForPackage(it) != null } ?: return null
         val link = Intent(Intent.ACTION_VIEW, Uri.parse(a.getString("url"))).setPackage(oqee)
         if (link.data?.scheme != "https" || !open(link)) return null
-        // Tant que son lecteur n'est pas ouvert, OQEE répond par la dernière chaîne et n'obéit qu'au lien suivant.
-        // Revenir ici, ou demander une autre chaîne, annule ces rappels.
+        // While its player is not open, OQEE answers with the last channel and only obeys the next link.
+        // Coming back here, or requesting another channel, cancels these repeats.
         main.removeCallbacksAndMessages(CHANNEL)
         for (wait in longArrayOf(3500, 7000)) main.postAtTime({ open(link) }, CHANNEL, android.os.SystemClock.uptimeMillis() + wait)
         return JSONObject.NULL
     }
 
-    /** Rend tout ce que l'animation tient : l'écoute du son, le clip et son décodeur, le canevas. */
+    /** Gives up everything the animation holds: listening to the sound, the clip and its decoder, the canvas. */
     private fun rid() {
         sound.off()
         if (clipUsed) clip.close()
@@ -288,8 +288,8 @@ class TvActivity : Activity() {
 
     private var hushing = 0
     /**
-     * Arrête la vidéo, la radio et la musique, puis appelle [then]. Android coupe d'abord le son des autres applis de cette TV ; Spotify confirme ensuite.
-     * Deux secondes et demie au plus : une panne de Spotify n'empêche pas de regarder une chaîne. Une demande plus récente remplace celle qui attend.
+     * Stops the video, radio and music, then calls [then]. Android first cuts the sound of this TV's other apps; Spotify then confirms.
+     * Two and a half seconds at most: a Spotify failure does not prevent watching a channel. A more recent request replaces the one waiting.
      */
     private fun hush(then: () -> Unit) {
         val turn = ++hushing
@@ -303,7 +303,7 @@ class TvActivity : Activity() {
         Thread { app.hub.hush(); main.postDelayed(go, 150) }.start()
     }
 
-    /** Ouvre un titre dans une plateforme. Celles qui n'ont pas de lien de recherche passent par la fiche de Google TV. Renvoie ce qu'il reste à faire. */
+    /** Opens a title in a platform. Those without a search link go through Google TV's page. Returns what is left to do. */
     private fun watch(a: JSONObject): String {
         val title = a.getString("title")
         val service = a.getString("service")
@@ -322,7 +322,7 @@ class TvActivity : Activity() {
         return "$service ne s'est pas ouvert. Est-il installé sur la TV ?"
     }
 
-    /** Copie la nouvelle version depuis le Mac, puis laisse Android demander confirmation. */
+    /** Copies the new version from the Mac, then lets Android ask for confirmation. */
     private fun update(id: String) {
         Thread {
             try {
@@ -352,7 +352,7 @@ class TvActivity : Activity() {
         return out
     }
 
-    /** Écoute la sortie de la TV pour les animations. Répond « yes », « no » (refusé ou impossible) ou « ask » (la personne n'a pas encore été interrogée). */
+    /** Listens to the TV's output for the animations. Answers "yes", "no" (refused or impossible) or "ask" (the person has not been asked yet). */
     private fun hear(id: String, a: JSONObject) {
         if (a.has("on") && !a.getBoolean("on")) { sound.off(); return reply(id, true, JSONObject.NULL) }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return reply(id, true, if (sound.on()) "yes" else "no")
@@ -369,7 +369,7 @@ class TvActivity : Activity() {
         reply(id, true, if (given.firstOrNull() == PackageManager.PERMISSION_GRANTED && sound.on()) "yes" else "no")
     }
 
-    /** Micro de la télécommande, par la reconnaissance vocale de la TV. Vide si rien n'est compris. */
+    /** The remote's microphone, through the TV's speech recognition. Empty if nothing is understood. */
     private fun listen(id: String, title: String) {
         listening?.let { reply(it, true, "") }
         listening = id
@@ -387,7 +387,7 @@ class TvActivity : Activity() {
         reply(id, true, data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().take(300))
     }
 
-    /** Saisie au clavier de la TV, ou depuis le clavier du téléphone. Vide si la personne renonce. */
+    /** Typing on the TV's keyboard, or from the phone's. Empty if the person gives up. */
     private fun ask(id: String, title: String) {
         val field = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; imeOptions = EditorInfo.IME_ACTION_DONE; setSingleLine() }
         var text = ""
@@ -401,7 +401,7 @@ class TvActivity : Activity() {
         field.requestFocus()
     }
 
-    /** Garde l'écran allumé pendant la veille musicale ou le diaporama, trois heures au plus : une TV oubliée doit pouvoir s'éteindre. */
+    /** Keeps the screen on during the music standby screen or slideshow, three hours at most: a forgotten TV must be able to turn off. */
     private fun stayAwake(on: Boolean) {
         if (on == awake) return
         awake = on

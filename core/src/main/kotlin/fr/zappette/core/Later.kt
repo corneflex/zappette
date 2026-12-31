@@ -3,7 +3,7 @@ package fr.zappette.core
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** « Garde ça pour après » : une liste personnelle, commune à toutes les applis. Un titre n'y devient jamais un lien deviné. */
+/** "Keep that for later": a personal list, shared by all apps. A title never becomes a guessed link there. */
 class Later(private val store: Store, private val now: () -> Long = System::currentTimeMillis) {
     class Item(val id: Int, val title: String, val app: String, val link: String, val at: Long)
 
@@ -29,7 +29,7 @@ class Later(private val store: Store, private val now: () -> Long = System::curr
         return if (same != null) "« $clean » était déjà gardé." else "« $clean » est gardé pour plus tard."
     }
 
-    /** Un seul élément, par son numéro ou des mots de son titre. */
+    /** A single item, by its number or words from its title. */
     fun one(query: String): Item {
         val items = items()
         val found = items.filter { it.id.toString() == query }.ifEmpty { items.filter { normalize(it.title) == normalize(query) } }.ifEmpty { items.filter { normalize(query) in normalize(it.title) } }

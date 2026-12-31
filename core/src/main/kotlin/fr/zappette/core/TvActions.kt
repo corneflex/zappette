@@ -5,8 +5,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Les gestes de haut niveau (« mets Arte », « volume à 20 % »), communs à l'interface, à l'assistant et au serveur MCP.
- * Chaque action renvoie une phrase qui dit ce qui a été fait, ou lève une [TvException] qui dit quoi corriger.
+ * High-level gestures ("mets Arte", "volume à 20 %"), shared by the interface, the assistant and the MCP server.
+ * Each action returns a sentence saying what was done, or throws a [TvException] saying what to correct.
  */
 class TvActions(
     private val remote: TvRemote,
@@ -14,13 +14,13 @@ class TvActions(
     private val store: Store,
     private val radio: Radio,
     private val sleep: (Long) -> Unit = Thread::sleep,
-    /** Cherche une chaîne de Free absente de la liste de la personne. */
+    /** Looks for a Free channel missing from the person's list. */
     private val elsewhere: (String) -> Channel? = { null },
-    /** Ouvre une appli par son identifiant, si la TV l'a permis. Faux si ce moyen n'est pas disponible. */
+    /** Opens an app by its identifier, if the TV allowed it. False if this means is not available. */
     private val start: (String) -> Boolean = { false },
-    /** Cherche une radio absente de la liste de la personne. */
+    /** Looks for a radio missing from the person's list. */
     private val anyStation: (String) -> Station? = { null },
-    /** Arrête ce qui joue déjà sur la TV, avant une chaîne. */
+    /** Stops what is already playing on the TV, before a channel. */
     private val hush: () -> Unit = {},
 ) {
     interface Radio {
@@ -30,17 +30,17 @@ class TvActions(
 
     @Volatile var playing: String? = null
         private set
-    /** Dernière radio lancée d'ici, pour lire le titre qu'elle annonce. */
+    /** Last radio started from here, to read the title it announces. */
     @Volatile var station: Station? = null
         private set
 
-    /** Une autre appli à l'écran, ou la mise en veille, met fin à la radio lancée par Cast. */
+    /** Another app on screen, or standby, ends the radio started through Cast. */
     fun onStateChanged(before: TvState, after: TvState) {
         learnOqee(after.app)
         if (before.app != after.app && after.app != CAST_PLAYER || before.on && !after.on) playing = null
     }
 
-    /** Paquet de l'appli TNT de la TV, appris dans les réglages. Il varie selon les modèles TCL. */
+    /** Package of the TV's DTT app, learned in the settings. It varies between TCL models. */
     var tunerPackage: String?
         get() = store.get("tuner.pkg")
         set(value) = store.put("tuner.pkg", value)
@@ -49,13 +49,13 @@ class TvActions(
         get() = store.get("tuner.ok") == "1"
         set(value) = store.put("tuner.ok", if (value) "1" else null)
 
-    /** Dernière chaîne connue : lue sur la TV si [seen], sinon seulement demandée d'ici. */
+    /** Last known channel: read on the TV if [seen], otherwise only requested from here. */
     data class Tuned(val number: Int, val at: Long, val seen: Boolean)
 
-    /** Relit la chaîne sur la TV, si la personne l'a autorisé. */
+    /** Reads the channel on the TV again, if the person authorised it. */
     @Volatile var look: () -> Unit = {}
 
-    /** Avant cet instant, le journal de la TV peut encore parler de la chaîne précédente. */
+    /** Before this moment, the TV's log may still speak of the previous channel. */
     @Volatile var settledAt = 0L
         private set
     private val presses = AtomicInteger()
@@ -69,8 +69,8 @@ class TvActions(
         store.put(LAST_TUNED, "$number|${System.currentTimeMillis()}|${if (seen) 1 else 0}")
     }
 
-    /** Après ces touches, la TV a changé de chaîne sans qu'on sache pour laquelle. */
-    /** Prévenu des touches envoyées, pour l'ambiance cinéma. */
+    /** After these keys, the TV has changed channel without us knowing to which. */
+    /** Told of the keys sent, for the cinema mood. */
     @Volatile var onPlayback: (TvKey) -> Unit = {}
 
     fun onKey(key: TvKey) {
@@ -81,7 +81,7 @@ class TvActions(
         if (store.get(LAST_TUNED) != null) store.put(LAST_TUNED, null)
     }
 
-    /** Zapper dans OQEE par lien plutôt que par numéro. */
+    /** Change channel in OQEE by link rather than by number. */
     var oqeeLinks: Boolean
         get() = store.get("tuner.links") != "0"
         set(value) = store.put("tuner.links", if (value) null else "0")
@@ -123,7 +123,7 @@ class TvActions(
         }
     }
 
-    /** La TV n'accepte pas de valeur directe : on appuie sur + ou − et on vérifie le niveau qu'elle annonce. */
+    /** The TV does not accept a direct value: we press + or − and check the level it announces. */
     fun setVolume(percent: Int): String {
         if (percent !in 0..100) throw TvException("Le volume va de 0 à 100.")
         val max = remote.state.volumeMax
@@ -153,8 +153,8 @@ class TvActions(
     @Volatile private var lastDigitAt = 0L
 
     /**
-     * Une demande à la fois : une seconde attend que l'appli soit ouverte, et la plus récente l'emporte sur celles qui attendent.
-     * Deux numéros trop rapprochés seraient lus comme un seul (2 puis 7 donneraient 27).
+     * One request at a time: a second one waits for the app to be open, and the latest wins over those waiting.
+     * Two numbers too close together would be read as one (2 then 7 would give 27).
      */
     fun tune(channel: Channel): String {
         val request = requests.incrementAndGet()
@@ -162,8 +162,8 @@ class TvActions(
     }
 
     private fun tuneNow(channel: Channel, request: Int): String {
-        // OQEE ne fait pas taire Spotify de lui-même : les deux ensemble peuvent figer l'image.
-        // Déjà dans OQEE, changer de chaîne n'attend pas.
+        // OQEE does not silence Spotify by itself: both together can freeze the picture.
+        // Already in OQEE, changing channel does not wait.
         if (remote.state.app in Oqee.PACKAGES) Thread(hush, "silence").apply { isDaemon = true }.start() else hush()
         if (request != requests.get()) return REPLACED
         learnOqee(remote.state.app)
@@ -188,9 +188,9 @@ class TvActions(
     private fun requested(channel: Channel) = "Chaîne ${channel.number} (${channel.name}) demandée."
 
     /**
-     * Renvoie faux s'il faut composer le numéro à la place. Tant que son lecteur n'est pas ouvert, OQEE répond à un lien par
-     * la dernière chaîne regardée, et n'obéit qu'au suivant. La TV ne dit pas dans quel cas on est : on renvoie donc toujours
-     * le lien, ce qui est sans effet si la chaîne est déjà là. Une touche ou une demande plus récente annule le renvoi.
+     * Returns false if the number must be dialled instead. While its player is not open, OQEE answers a link with
+     * the last channel watched, and only obeys the next one. The TV does not say which case we are in: so we always send
+     * the link again, which has no effect if the channel is already there. A key or a more recent request cancels the resend.
      */
     private fun openInOqee(channel: Channel, link: String, request: Int): Boolean {
         val app = remote.state.app
@@ -216,7 +216,7 @@ class TvActions(
         return elsewhere(query) ?: own
     }
 
-    /** Les chiffres ne changent de chaîne que si la TNT est à l'écran : on y passe d'abord si besoin. */
+    /** Digits only change channel if DTT is on screen: we switch to it first if needed. */
     private fun showLiveTv() {
         val app = remote.state.app
         learnOqee(app)
@@ -231,14 +231,14 @@ class TvActions(
         if (!openFromStore(tuner)) {
             throw TvException("L'appli de télévision ne s'est pas ouverte, la chaîne n'a pas été demandée. Ouvre-la avec la télécommande de la TV, puis réessaie.")
         }
-        // Une appli de télévision qui démarre ignore les chiffres tant que l'image n'est pas là.
+        // A television app that is starting ignores digits until the picture is there.
         sleep(TUNER_START)
     }
 
     /**
-     * Google a retiré en 2026 l'ouverture directe d'une appli par son nom de paquet (market://launch).
-     * Reste sa fiche dans le Play Store, où le bouton « Ouvrir » est déjà sélectionné. OK n'est envoyé que si la TV
-     * confirme que le Play Store est à l'écran : ailleurs, il validerait n'importe quoi.
+     * In 2026 Google removed the direct opening of an app by its package name (market://launch).
+     * What remains is its Play Store page, where the "Ouvrir" button is already selected. OK is only sent if the TV
+     * confirms that the Play Store is on screen: elsewhere, it would confirm anything at all.
      */
     private fun openFromStore(pkg: String): Boolean {
         remote.open(storeLink(pkg))
@@ -250,8 +250,8 @@ class TvActions(
     }
 
     /**
-     * Sans réglage, OQEE à l'écran passait pour une appli quelconque : la touche TV envoyée avant le numéro en faisait
-     * sortir. On le reconnaît donc seul, et on le retient pour pouvoir le rouvrir. Un choix déjà fait est respecté.
+     * Without a setting, OQEE on screen passed for just any app: the TV key sent before the number made it
+     * exit. So we recognise it by itself, and remember it to be able to reopen it. A choice already made is respected.
      */
     private fun learnOqee(app: String) {
         if (app in Oqee.PACKAGES && tunerPackage == null) tunerPackage = app
@@ -259,7 +259,7 @@ class TvActions(
 
     private fun isTuner(pkg: String): Boolean = tunerPackage?.let { it == pkg } ?: (pkg in KNOWN_TUNERS)
 
-    /** Quitte l'appli en cours pour le direct, sur la dernière chaîne connue s'il y en a une. */
+    /** Leaves the current app for live TV, on the last known channel if there is one. */
     fun liveTv(): String {
         val last = lastTuned?.let { t -> catalog.channels.firstOrNull { it.number == t.number } }
         if (last != null) return tune(last)
@@ -285,12 +285,12 @@ class TvActions(
         throw TvException("${app.name} ne s'est pas ouvert. L'appli est-elle installée sur la TV ?")
     }
 
-    /** Ouvre un lien, ou le premier lien trouvé dans un texte partagé depuis une autre appli. */
+    /** Opens a link, or the first link found in a text shared from another app. */
     fun openLink(text: String): String {
         val found = Regex("https?://\\S+").find(text)?.value ?: text.trim()
         val link = Regex("https?://(?:youtu\\.be/|(?:www\\.|m\\.)?youtube\\.com/(?:shorts/|live/|watch\\?(?:\\S*&)?v=))([\\w-]{11})").find(found)
             ?.let { "https://www.youtube.com/watch?v=${it.groupValues[1]}" }
-            // Un lien partagé par Netflix porte la langue et des paramètres de suivi, inutiles à la TV.
+            // A link shared by Netflix carries the language and tracking parameters, useless to the TV.
             ?: Regex("https?://(?:www\\.)?netflix\\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?(title|watch)/(\\d+)", RegexOption.IGNORE_CASE).find(found)
                 ?.let { "https://www.netflix.com/${it.groupValues[1].lowercase()}/${it.groupValues[2]}" }
             ?: Regex("spotify:(track|album|playlist|artist|episode|show):([A-Za-z0-9]+)").matchEntire(found)?.let { "https://open.spotify.com/${it.groupValues[1]}/${it.groupValues[2]}" }
@@ -302,7 +302,7 @@ class TvActions(
         return if ("netflix.com/" in link) "Lien envoyé à Netflix, qui peut d'abord demander le profil." else "Lien ouvert sur la TV."
     }
 
-    /** Ouvre une page de Zappette TV, l'appli installée sur la TV elle-même. */
+    /** Opens a page of Zappette TV, the app installed on the TV itself. */
     fun showPage(page: String): String {
         require(page in Handover.PAGES)
         remote.open(Handover.link(page))
@@ -312,7 +312,7 @@ class TvActions(
         return "C'est affiché sur la TV."
     }
 
-    /** Lance Zappette TV là où elle en était, en allumant la TV s'il le faut. */
+    /** Starts Zappette TV where it was, turning the TV on if needed. */
     fun launchZappette(page: String = "ici"): String {
         require(page == "ici" || page in Handover.PAGES)
         if (page == "ici" && remote.state.app == Handover.PACKAGE && remote.state.on) return "Zappette est déjà à l'écran de la TV."
@@ -373,11 +373,11 @@ class TvActions(
     companion object {
         private const val CAST_PLAYER = "com.google.android.apps.mediashell"
         private const val PLAY_STORE = "com.android.vending"
-        /** Une TV qui sort de veille ignore les liens pendant un instant. */
+        /** A TV coming out of standby ignores links for a moment. */
         private const val WAKING = 2500L
         private const val STORE_LOAD = 3500L
         private const val TUNER_START = 8000L
-        /** Le journal d'OQEE nomme la chaîne toutes les 10 s. */
+        /** OQEE's log names the channel every 10 s. */
         private const val LOG_DELAY = 12_000L
         private val SOUND_KEYS = setOf(TvKey.VOLUME_UP, TvKey.VOLUME_DOWN, TvKey.MUTE)
         private const val LAST_TUNED = "tuner.last"

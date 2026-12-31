@@ -5,20 +5,20 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Conversation vocale. Demandée au premier usage seulement. -->
+    <!-- Voice conversation. Asked for on first use only. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Serveur MCP : garder le téléphone joignable écran éteint. -->
+    <!-- MCP server: keep the phone reachable with the screen off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
-    <!-- Ordres programmés : à l'heure exacte, et conservés après un redémarrage. -->
+    <!-- Scheduled orders: exactly on time, and kept after a restart. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Mises à jour récupérées depuis le Mac. Android demande confirmation la première fois. -->
+    <!-- Updates fetched from the Mac. Android asks for confirmation the first time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
@@ -63,7 +63,7 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Bandes-annonces YouTube, dans une page à part qui n'a aucun accès à l'appli. -->
+        <!-- YouTube trailers, in a separate page with no access to the app. -->
         <activity
             android:name="fr.zappette.app.TrailerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
@@ -71,7 +71,7 @@
             android:screenOrientation="sensorLandscape"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
-        <!-- Vidéos YouTube lues sur le téléphone, debout ou couché. -->
+        <!-- YouTube videos played on the phone, portrait or landscape. -->
         <activity
             android:name="fr.zappette.app.VideoActivity"
             android:autoRemoveFromRecents="true"
@@ -84,7 +84,7 @@
             android:taskAffinity="fr.zappette.app.video"
             android:theme="@style/Zappette" />
 
-        <!-- « Partager vers Zappette » depuis YouTube ou un navigateur. -->
+        <!-- "Share to Zappette" from YouTube or a browser. -->
         <activity
             android:name="fr.zappette.app.ShareActivity"
             android:excludeFromRecents="true"
@@ -100,7 +100,7 @@
             </intent-filter>
         </activity>
 
-        <!-- « Ouvrir avec Zappette » ou « Partager vers Zappette » sur un paquet de mise à jour. Le Mac en vérifiera la signature. -->
+        <!-- "Open with Zappette" or "Share to Zappette" on an update package. The Mac will check its signature. -->
         <activity
             android:name="fr.zappette.app.PackageActivity"
             android:excludeFromRecents="true"
@@ -117,7 +117,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Raccourci qui lance Zappette sur la TV, sans ouvrir l'appli du téléphone. -->
+        <!-- Shortcut that starts Zappette on the TV without opening the phone app. -->
         <activity
             android:name="fr.zappette.app.LaunchTvActivity"
             android:excludeFromRecents="true"
@@ -126,7 +126,7 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
 
-        <!-- Où l'appareil photo du téléphone dépose la photo de la TV. -->
+        <!-- Where the phone's camera drops the photo of the TV. -->
         <provider
             android:name="fr.zappette.app.PhotoProvider"
             android:authorities="fr.zappette.app.photo"
@@ -228,7 +228,7 @@
             </intent-filter>
         </service>
 
-        <!-- Commandes sur l'écran verrouillé, tant que la TV est allumée. -->
+        <!-- Controls on the lock screen while the TV is on. -->
         <service
             android:name="fr.zappette.app.RemoteService"
             android:exported="false" />

@@ -9,17 +9,17 @@ import java.net.URL
 import java.util.zip.GZIPInputStream
 
 /**
- * Les chaînes proposées par Free, avec leur numéro, leur logo et de quoi les ouvrir dans OQEE.
- * La liste est publique et change au fil des mois : on la télécharge quand on en a besoin et on en garde une copie réduite.
+ * The channels offered by Free, with their number, logo and what it takes to open them in OQEE.
+ * The list is public and changes over the months: it is downloaded when needed and a reduced copy is kept.
  */
 class FreePlan(private val store: Store, private val url: String = "https://api.oqee.net/api/v6/service_plan") {
-    /** [id] ouvre la chaîne dans OQEE, [service] la reconnaît à l'écran (0 si Free ne la diffuse pas ainsi), [logo] est une adresse où %d vaut la taille. */
+    /** [id] opens the channel in OQEE, [service] recognises it on screen (0 if Free does not broadcast it that way), [logo] is an address where %d is the size. */
     data class Item(val number: Int, val name: String, val id: Int, val service: Int, val logo: String)
 
     @Volatile private var cached: List<Item> = emptyList()
     @Volatile private var readAt = 0L
 
-    /** Sans réseau, la dernière liste connue sert encore. */
+    /** Without a network, the last known list still serves. */
     @Synchronized
     fun list(): List<Item> {
         if (cached.isNotEmpty() && System.currentTimeMillis() - readAt < FRESH) return cached
@@ -42,7 +42,7 @@ class FreePlan(private val store: Store, private val url: String = "https://api.
         emptyList()
     }
 
-    /** Une chaîne absente de la liste de la personne, par son numéro ou son nom. Null si rien ne correspond, ou sans réseau. */
+    /** A channel missing from the person's list, by its number or name. Null if nothing matches, or without a network. */
     fun find(query: String): Channel? {
         val items = try { list() } catch (_: TvException) { return null }
         val wanted = normalize(query)
@@ -52,7 +52,7 @@ class FreePlan(private val store: Store, private val url: String = "https://api.
         return item?.let { Channel(it.number, it.name, link = it.id, service = it.service) }
     }
 
-    /** Logo d'une chaîne de la liste, prêt à afficher. [height] en pixels. */
+    /** Logo of a channel in the list, ready to show. [height] in pixels. */
     fun logo(id: Int, height: Int): String {
         val template = list().firstOrNull { it.id == id }?.logo?.ifEmpty { null } ?: throw TvException("Cette chaîne n'a pas de logo.")
         val bytes = try {
@@ -71,12 +71,12 @@ class FreePlan(private val store: Store, private val url: String = "https://api.
             .mapNotNull { entry ->
                 val c = channels.optJSONObject(entry.getInt("channel_id").toString()) ?: return@mapNotNull null
                 val name = c.optString("name").trim().ifEmpty { return@mapNotNull null }
-                // icon_dark est le dessin prévu pour un fond sombre, comme celui de l'appli.
+                // icon_dark is the drawing meant for a dark background, like the app's.
                 val logo = c.optString("icon_dark").takeIf(LOGO::matches).orEmpty()
                 Item(entry.getInt("number"), name, c.getInt("id"), c.optJSONObject("streams")?.optInt("rash") ?: 0, logo)
             }
             .sortedBy { it.number }
-            .distinctBy { it.id } // beIN SPORTS 1 est sur la 36 et la 245 : le premier numéro suffit
+            .distinctBy { it.id } // beIN SPORTS 1 is on 36 and 245: the first number is enough
     }
 
     private companion object {
@@ -86,13 +86,13 @@ class FreePlan(private val store: Store, private val url: String = "https://api.
         const val MAX_PLAN = 8 * 1024 * 1024
         const val MAX_LOGO = 1024 * 1024
 
-        /** Le reste n'est pas une chaîne : applis de vidéo à la demande, mosaïques, essais. */
+        /** The rest is not a channel: video on demand apps, mosaics, tests. */
         val KINDS = setOf("channel", "regional_channel", "fast")
         val LOGO = Regex("https://img\\d*\\.oqee\\.net/pictures/\\d+/w%d")
     }
 }
 
-/** Télécharge au plus [max] octets, compressés pendant le transfert si le serveur sait le faire. */
+/** Downloads at most [max] bytes, compressed in transit if the server can do it. */
 internal fun download(address: String, max: Int): ByteArray {
     val connection = URL(address).openConnection() as HttpURLConnection
     try {

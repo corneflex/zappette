@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPInputStream
 
-/** Réponse HTTP, erreurs comprises : chaque service dit à sa façon ce qui ne va pas. */
+/** HTTP response, errors included: each service says in its own way what is wrong. */
 class Reply(val status: Int, val body: ByteArray, val location: String = "", val retryAfter: Int = 0) {
     val text: String get() = String(body, Charsets.UTF_8)
 }

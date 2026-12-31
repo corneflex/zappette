@@ -1,26 +1,26 @@
 'use strict';
-/* Images en plein écran : glisser, pincer ou toucher deux fois pour zoomer, diaporama, descriptif, actions, envoi sur la TV.
- * Une image : { photo, full, name, text, credit, label, page, film, person }. Seules les adresses de GX_IMAGES sont chargées. */
+/* Full-screen images: swipe, pinch or double-tap to zoom, slideshow, description, actions, sending to the TV.
+ * An image: { photo, full, name, text, credit, label, page, film, person }. Only addresses in GX_IMAGES are loaded. */
 
 const SLIDE_MS = 5000;
 let viewer = null; // { el, close }
 
-/** Place d'une image entière dans [box], centrée. */
+/** Position of a whole image in [box], centred. */
 function contained(img, box) {
   const ratio = (img.naturalWidth || 3) / (img.naturalHeight || 2);
   const width = Math.min(box.width, box.height * ratio);
   return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - width / ratio) / 2, width, height: width / ratio };
 }
-/** Fait voler une copie de l'image d'un cadre à l'autre, puis rend la main. */
+/** Flies a copy of the image from one frame to another, then hands back control. */
 async function fly(source, src, a, b, round) {
   const copy = h('img', { class: 'vwFly', src, alt: '', decoding: 'sync', referrerPolicy: 'no-referrer' });
   copy.style.objectPosition = getComputedStyle(source).objectPosition;
   document.body.append(copy);
   const at = (r, radius) => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: radius });
-  try { await copy.animate([at(a, round[0]), at(b, round[1])], { duration: 300, easing: GLIDE, fill: 'both' }).finished; } catch { /* interrompu */ }
+  try { await copy.animate([at(a, round[0]), at(b, round[1])], { duration: 300, easing: GLIDE, fill: 'both' }).finished; } catch { /* interrupted */ }
   return copy;
 }
-/** Vignette encore visible à l'écran, d'où l'image part et où elle revient. */
+/** Thumbnail still visible on screen, where the image leaves from and returns to. */
 function thumbOf(from, i) {
   const el = from && from(i), img = el && el.isConnected && (el.matches('img') ? el : [...el.querySelectorAll('img')].pop());
   if (!img || !img.naturalWidth || still()) return null;
@@ -29,7 +29,7 @@ function thumbOf(from, i) {
 }
 const cornerOf = img => { const own = getComputedStyle(img).borderRadius; return own !== '0px' ? own : getComputedStyle(img.parentElement).borderRadius; };
 
-/** [actions] : boutons propres à cette galerie, { label, run(item, bouton) }. [from] rend la vignette d'une image. */
+/** [actions]: buttons specific to this gallery, { label, run(item, button) }. [from] returns an image's thumbnail. */
 function openViewer(items, start = 0, { actions = [], play = false, cast: toTv = false, from = null } = {}) {
   items = items.filter(i => GX_IMAGES.test(i.photo || i.full || ''));
   if (!items.length) return;
@@ -59,7 +59,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
     slide.append(img);
     const lost = () => { if (!img.querySelector('.in')) slide.replaceChildren(h('p', { class: 'hint' }, 'Image indisponible.')); };
     const reveal = (pic, under) => { pic.classList.add('in'); if (under) setTimeout(() => under.remove(), 350); };
-    // La petite image, déjà en mémoire, s'affiche tout de suite ; la grande se fond par-dessus une fois décodée.
+    // The small image, already in memory, shows at once; the large one fades over it once decoded.
     const small = item.photo && item.photo !== src ? layer(item.photo, true) : null;
     if (small) { small.onload = () => reveal(small); small.onerror = () => small.remove(); img.append(small); }
     const big = layer(src);
@@ -87,7 +87,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
   let told = '';
   function describe() {
     const item = items[at];
-    // Le même texte d'une image à l'autre reste en place : le refaire le ferait clignoter.
+    // The same text from one image to the next stays in place: redoing it would make it flicker.
     const key = JSON.stringify([item.name, item.label, item.text, item.credit, item.page]);
     if (key === told) return;
     if (told && !still()) info.animate([{ opacity: .2 }, { opacity: 1 }], 240);
@@ -118,7 +118,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
     }
   }
 
-  /** Partage et fond d'écran : le téléphone télécharge la grande image, puis Android prend le relais. */
+  /** Sharing and wallpaper: the phone downloads the large image, then Android takes over. */
   async function native(b, action, args) {
     const item = items[at];
     b.disabled = true;
@@ -134,14 +134,14 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
     bar.scrollLeft = 0;
   }
 
-  // ---- Lumières accordées à l'image
+  // ---- Lights matched to the image
   async function glow() {
     const mine = ++glowTurn, item = items[at];
     try {
       const colour = await mainColour(GX_IMAGES.test(item.photo || '') ? item.photo : item.full);
       if (mine !== glowTurn || !glowing) return;
       await call('homeTint', colour);
-      // Fermé pendant l'envoi : la remise en état est peut-être déjà passée.
+      // Closed while sending: the restore may already have run.
       if (!glowing) call('homeUntint').catch(() => {});
     } catch (e) { if (mine === glowTurn && glowing) { setGlowing(false); toast(e.message, true); } }
   }
@@ -153,8 +153,8 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
     if (on) glow(); else { glowTurn++; call('homeUntint').catch(() => {}); }
   }
 
-  // ---- Diaporama
-  const pace = () => (casting ? SLIDE_MS * 2 : SLIDE_MS); // la TV met une ou deux secondes à changer d'image
+  // ---- Slideshow
+  const pace = () => (casting ? SLIDE_MS * 2 : SLIDE_MS); // the TV takes one or two seconds to change image
   function wait() {
     clearTimeout(timer);
     progress.hidden = false;
@@ -174,7 +174,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
     if (on) wait();
   }
 
-  // ---- Sur la TV
+  // ---- On the TV
   const cast = item => act('castImage', { url: GX_IMAGES.test(item.full || '') ? item.full : item.photo, title: item.name || '' }, true);
   async function setCasting(on) {
     if (!state.tv.host) return toast('Associe d’abord ta TV.', true);
@@ -189,7 +189,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
     else { casting = false; setGlowing(false); tvButton.classList.remove('on'); tvButton.setAttribute('aria-pressed', 'false'); }
   }
 
-  // ---- Zoom : deux doigts, ou deux appuis. Un appui cache ou montre les textes, tirer vers le bas ferme.
+  // ---- Zoom: two fingers, or two taps. One tap hides or shows the text, pulling down closes.
   function zoomable(slide, img) {
     let scale = 1, x = 0, y = 0, from = null, last = 0, single = 0;
     const paint = (soft = false) => {
@@ -217,7 +217,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
         e.preventDefault();
         from.moved = true;
         const next = Math.min(6, Math.max(1, from.scale * gap(e.touches) / from.gap));
-        // Le point entre les doigts reste sous les doigts.
+        // The point between the fingers stays under the fingers.
         const cx = from.at[0] - slide.clientWidth / 2, cy = from.at[1] - slide.clientHeight / 2;
         x = p[0] - slide.clientWidth / 2 - (cx - from.x) * next / from.scale;
         y = p[1] - slide.clientHeight / 2 - (cy - from.y) * next / from.scale;
@@ -270,7 +270,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
     if (still()) return el.remove();
     for (const part of el.querySelectorAll('.vwTop, .vwInfo')) part.animate([{ opacity: getComputedStyle(part).opacity }, { opacity: 0 }], { duration: 90, fill: 'forwards' });
     if (thumb && pic) {
-      // L'image retourne dans sa vignette, d'où qu'elle soit : zoomée ou déjà tirée vers le bas.
+      // The image returns to its thumbnail from wherever it is: zoomed or already pulled down.
       const { x, y, scale } = slides[at].shift(), r = contained(pic, track.getBoundingClientRect());
       const a = { left: r.left + r.width / 2 * (1 - scale) + x, top: r.top + r.height / 2 * (1 - scale) + y, width: r.width * scale, height: r.height * scale };
       zoom.style.visibility = 'hidden';
@@ -279,7 +279,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
     } else track.animate([{ transform: 'none' }, { transform: 'scale(.94)' }], { duration: 220, easing: GLIDE });
     el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
   }, extend(more) {
-    // La suite de l'album s'ajoute après l'image affichée, qui ne bouge pas.
+    // The rest of the album is added after the image shown, which does not move.
     const file = u => (u || '').split('/').pop();
     more = more.filter(i => GX_IMAGES.test(i.photo || i.full || ''));
     const same = more.find(i => file(i.photo) === file(items[0].photo));
@@ -303,7 +303,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
       thumb.style.visibility = '';
       if (viewer !== mine) return copy.remove();
       zoom.style.visibility = '';
-      // La copie ne part qu'une fois la vraie image peinte dessous.
+      // The copy only leaves once the real image is painted underneath.
       const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => copy.remove()));
       const wait = (n = 0) => (zoom.querySelector('.in') || n > 40 || viewer !== mine ? ready() : setTimeout(() => wait(n + 1), 50));
       wait();
@@ -313,7 +313,7 @@ function openViewer(items, start = 0, { actions = [], play = false, cast: toTv =
   if (toTv) setCasting(true);
   return mine;
 }
-/** [quick] : sans retour vers la vignette, quand autre chose prend la place. */
+/** [quick]: without returning to the thumbnail, when something else takes the place. */
 function closeViewer(quick = false) {
   if (!viewer) return false;
   const open = viewer;
@@ -321,7 +321,7 @@ function closeViewer(quick = false) {
   open.close(quick);
   return true;
 }
-/** Ouvre tout de suite la première image, puis lui ajoute le reste de l'album dès qu'il arrive. */
+/** Opens the first image at once, then adds the rest of the album as soon as it arrives. */
 async function openAlbum(first, method, args, decorate, cover) {
   const mine = openViewer([first], 0, { from: i => (i === 0 ? cover : null) });
   let more;
@@ -329,17 +329,17 @@ async function openAlbum(first, method, args, decorate, cover) {
   if (mine && viewer === mine) mine.extend(more.map(i => ({ ...i, ...decorate })));
 }
 
-/** Galerie dans la conversation. */
+/** Gallery in the conversation. */
 function galleryView(items, layout, options = {}) {
   items = items.filter(i => GX_IMAGES.test(i.photo));
   if (!items.length) return null;
   const thumbnail = (item, i, cls) => h('button', { class: cls, 'aria-label': 'Agrandir : ' + (item.name || 'image ' + (i + 1)), onclick: () => openViewer(items, i, { ...options, from: n => pick(n) }) },
     h('img', { src: item.photo, alt: '', class: 'soft', loading: 'lazy', referrerPolicy: 'no-referrer', onload: e => e.currentTarget.classList.add('in'), onerror: e => e.currentTarget.classList.add('lost') }));
   let whole = null;
-  let pick = n => whole.children[n]; // la vignette de chaque image
-  const varied = new Set(items.map(i => i.name)).size > 1; // le même nom sous chaque image n'apprend rien
+  let pick = n => whole.children[n]; // each image's thumbnail
+  const varied = new Set(items.map(i => i.name)).size > 1; // the same name under each image teaches nothing
   if (layout === 'grid') {
-    const shown = items.slice(0, items.length > 5 ? 6 : items.length > 2 ? 3 : 2); // de quoi remplir les rangées
+    const shown = items.slice(0, items.length > 5 ? 6 : items.length > 2 ? 3 : 2); // enough to fill the rows
     const box = whole = h('div', { class: 'vwGrid' + (shown.length < 3 ? ' few' : '') }, ...shown.map((item, i) => thumbnail(item, i, '')));
     if (items.length > shown.length) box.lastChild.append(h('b', {}, '+' + (items.length - shown.length)));
     return box;

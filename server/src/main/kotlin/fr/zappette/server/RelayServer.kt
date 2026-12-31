@@ -23,11 +23,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Téléphones admis et code d'association en cours. Le fichier est relu à chaque fois : la commande `associer`
- * ou `dissocier`, lancée dans un autre processus, prend donc effet aussitôt.
+ * Phones admitted and current pairing code. The file is read again each time: the `associer`
+ * or `dissocier` command, run in another process, therefore takes effect at once.
  */
 class Guests(private val file: File) {
-    /** Une TV ([tv]) a droit à ses mises à jour et à poser des questions, sans jamais atteindre un dossier du Mac : tout le monde s'assoit devant une TV. */
+    /** A TV ([tv]) is entitled to its updates and to asking questions, without ever reaching a folder on the Mac: anyone can sit down in front of a TV. */
     class Phone(val print: String, val name: String, val tv: Boolean = false)
 
     val phones: List<Phone> get() = parse(FileStore(file).get("phones"))
@@ -37,7 +37,7 @@ class Guests(private val file: File) {
     @Synchronized
     fun remove(phone: Phone) = save(phones.filter { it.print != phone.print })
 
-    /** Ouvre l'association pour dix minutes. Un nouveau code remplace le précédent. */
+    /** Opens pairing for ten minutes. A new code replaces the previous one. */
     fun invite(tv: Boolean = false): String {
         val code = Relay.newCode()
         FileStore(file).apply {
@@ -50,11 +50,11 @@ class Guests(private val file: File) {
         return code
     }
 
-    /** Téléphone associé grâce au dernier code, s'il a servi. */
+    /** Phone paired thanks to the last code, if it was used. */
     val newest: String? get() = FileStore(file).get("newest")
     val inviting: Boolean get() = currentCode(FileStore(file)) != null
 
-    /** Vérifie la preuve du téléphone et renvoie celle du Mac. Le code ne sert qu'une fois, et cinq échecs l'annulent. */
+    /** Checks the phone's proof and returns the Mac's. The code works only once, and five failures cancel it. */
     @Synchronized
     fun admit(print: String, name: String, proof: String, mac: String): String {
         val store = FileStore(file)
@@ -90,23 +90,23 @@ class Guests(private val file: File) {
     }
 }
 
-/** Appli que l'installateur a déposée à côté du serveur : Zappette-<version>.apk pour le téléphone, Zappette-TV-<version>.apk pour la TV. */
+/** App the installer put next to the server: Zappette-<version>.apk for the phone, Zappette-TV-<version>.apk for the TV. */
 class PhoneApp(val file: File, val version: String) {
     fun sha(): String = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
 
     companion object {
         private val NAME = Regex("Zappette-(TV-)?(\\d+(?:\\.\\d+)*)\\.apk")
 
-        /** Relu à chaque demande : une nouvelle version se propose sans relancer le relais. */
+        /** Read again at each request: a new version is offered without restarting the relay. */
         fun latest(folder: File?, tv: Boolean = false): PhoneApp? = folder?.listFiles().orEmpty()
             .mapNotNull { f -> NAME.matchEntire(f.name)?.takeIf { it.groupValues[1].isNotEmpty() == tv }?.let { PhoneApp(f, it.groupValues[2]) } }
             .fold(null as PhoneApp?) { best, app -> if (best == null || isNewer(app.version, best.version)) app else best }
     }
 }
 
-/** Reçoit les questions des téléphones associés, en TLS, et les passe à Claude Code une par une. */
+/** Receives questions from paired phones, over TLS, and passes them to Claude Code one by one. */
 class RelayServer(private val identity: Identity, private val guests: Guests, private val name: String, private val claude: ClaudeCode, private val access: Access? = null, private val apps: File? = null, private val updates: Updates? = null, private val tvApp: TvSide? = null, private val restart: () -> Unit = {}, private val home: (JSONObject) -> Unit = {}) {
-    /** L'appli de la TV, vue du Mac : version installée (vide si inconnue) et installation. */
+    /** The TV app, seen from the Mac: installed version (empty if unknown) and installation. */
     interface TvSide { fun version(): String; fun install(file: File, version: String): String }
 
     private class Talk(val session: String, val at: Long, val folder: File?)
@@ -138,7 +138,7 @@ class RelayServer(private val identity: Identity, private val guests: Guests, pr
                 }
             }
         } catch (_: IOException) {
-            // Visiteur parti, ou qui ne parle pas notre langue.
+            // Visitor gone, or not speaking our language.
         } catch (e: Exception) {
             System.err.println("Relais : $e")
         }
@@ -212,18 +212,18 @@ class RelayServer(private val identity: Identity, private val guests: Guests, pr
         }
     }
 
-    /** Le Mac lui-même est admis : la commande `essai` détient sa clé privée. */
+    /** The Mac itself is admitted: the `essai` command holds its private key. */
     private fun known(channel: Relay.Channel, tv: Boolean = false) {
         if (channel.peer != self && !guests.admits(channel.peer, tv)) throw TvException(if (tv) "Cette TV n'est plus associée au Mac. Envoie de nouveau tes réglages depuis le téléphone." else "Ce téléphone n'est plus associé au Mac. Associe-le de nouveau dans les réglages.")
     }
 
-    /** Donne signe de vie pendant un travail long. */
+    /** Gives a sign of life during long work. */
     private fun <T> working(channel: Relay.Channel, work: () -> T): T {
         val beat = pulse.scheduleWithFixedDelay({ try { channel.send("pulse") } catch (_: IOException) {} }, 5, 5, TimeUnit.SECONDS)
         try { return work() } finally { beat.cancel(false) }
     }
 
-    /** Demandée seulement une fois le téléphone reconnu : un inconnu ne peut pas remplir la mémoire du Mac. */
+    /** Requested only once the phone is recognised: a stranger cannot fill the Mac's memory. */
     private fun photo(channel: Relay.Channel): ByteArray {
         channel.send("photo")
         val bytes = ByteArrayOutputStream()
@@ -247,7 +247,7 @@ class RelayServer(private val identity: Identity, private val guests: Guests, pr
             answer.session?.let { talks[channel.peer] = Talk(it, System.currentTimeMillis(), open) }
             channel.send("answer", "text" to answer.text)
         } catch (e: TvException) {
-            // Une conversation abîmée ne doit pas bloquer les questions suivantes.
+            // A damaged conversation must not block the next questions.
             talks.remove(channel.peer)
             throw e
         } finally {

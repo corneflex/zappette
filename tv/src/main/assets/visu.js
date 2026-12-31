@@ -1,8 +1,8 @@
 'use strict';
-/* Animations de la musique. Un seul canevas en petite définition, agrandi par la TV, 30 images par seconde au plus : c'est ce que sa puce tient sans saccader.
-   Le son vient de la TV elle-même (32 bandes et une onde, relues à chaque image). Sans ce son, le mouvement est inventé à partir du titre. */
+/* Music animations. A single low-resolution canvas, enlarged by the TV, 30 frames per second at most: that is what its chip sustains without stuttering.
+   The sound comes from the TV itself (32 bands and a wave, read again every frame). Without this sound, the movement is invented from the title. */
 const BASICS = [['spectre', 'Spectre', 'Rétro'], ['onde', 'Onde', 'Rétro'], ['tunnel', 'Tunnel', 'Formes'], ['soleil', 'Soleil', 'Ciel'], ['nebuleuse', 'Nébuleuse', 'Calme']];
-/** Toutes les animations dessinées, rangées par famille : [id, nom, famille]. */
+/** All the animations drawn, arranged by family: [id, name, family]. */
 const DRAWN = FAMILIES.flatMap(f => [...BASICS, ...Object.entries(LIBRARY).map(([id, x]) => [id, x.name, x.family])].filter(x => x[2] === f));
 const SCENES = [['auto', 'Automatique'], ['disc', 'Platine'], ['clip', 'Clip'], ...DRAWN];
 const visu = (() => {
@@ -17,48 +17,48 @@ float bruit(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
 const vec3 nuit = vec3(.039, .051, .169);
 `;
   const SCENE = {
-    // Les barres de Winamp : segments, crêtes qui retombent, reflet au sol.
+    // Winamp's bars: segments, falling peaks, reflection on the floor.
     spectre: `void main() { vec2 p = u; float sol = .30; bool bas = p.y < sol; float y = bas ? (sol - p.y) * 1.9 : (p.y - sol) / .62;
   float n = 32., x = (p.x - .05) / .9 * n, i = floor(x), f = fract(x); vec3 col = nuit + a * .10 * (1. - p.y) + teinte(t * .02) * .10 * grave * (1. - abs(p.x - .5) * 2.);
   if (x > 0. && x < n && f > .12 && f < .88) { float q = (i + .5) / n, v = bande(q), k = crete(q), s = floor(y * 26.); float h = (s + .5) / 26.; float trait = step(.16, fract(y * 26.));
     vec3 feu = h < .55 ? mix(a, b, h / .55) : mix(b, c, (h - .55) / .45); float force = bas ? .26 * (1. - y * 1.3) : 1.;
     if (y >= 0. && y < 1.) { col += feu * .07 * trait * force; if (h < v) col = mix(col, feu * (.86 + .2 * coup), trait * max(force, 0.)); if (!bas && abs(h - k) < .021 && k > .03) col = vec3(1., .95, .87); } }
   gl_FragColor = vec4(col, 1.); }`,
-    // L'oscilloscope, avec sa traînée.
+    // The oscilloscope, with its trail.
     onde: `void main() { vec2 q = (u - .5) * vec2(ratio, 1.); vec2 z = u + (vec2(.5) - u) * .012 + vec2(0., .0015 * sin(t + u.x * 6.)); vec3 col = max(texture2D(avant, z).rgb * .86 - .010, nuit * .55);
   float x = u.x, e = pente(0., .12, x) * pente(1., .88, x), v = onde(x) * .30 * e; float g = .5 + v; float d = abs(u.y - g), d2 = abs(u.y - (.5 - v * .7));
   col += teinte(x * .6 + t * .05) * (pente(.011, .0, d) * 1.05 + .0024 / (d + .014)); col += teinte(x * .6 + .4 + t * .05) * (pente(.007, .0, d2) * .5 + .0012 / (d2 + .012));
   gl_FragColor = vec4(min(col, 1.), 1.); }`,
-    // Façon MilkDrop : l'image d'avant s'enfonce en tournant, l'onde dessine un anneau par-dessus.
+    // MilkDrop style: the previous frame sinks while rotating, the wave draws a ring over it.
     tunnel: `void main() { vec2 q = (u - .5) * vec2(ratio, 1.); float r = length(q), g = atan(q.y, q.x); float tour = .018 * sin(t * .23) + .010 * grave, zoom = .972 - .022 * grave - .010 * coup + .012 * sin(g * 3. + t * .6);
   vec2 w = mat2(cos(tour), -sin(tour), sin(tour), cos(tour)) * q * zoom; vec3 col = texture2D(avant, w / vec2(ratio, 1.) + .5).rgb; float lum = dot(col, vec3(.33)); col = mix(vec3(lum), col, 1.03) * .915 - .006;
   float k = abs(g) / 3.14159; float rayon = .15 + .10 * grave + .09 * onde(k * .96 + .02); float d = abs(r - rayon); col += teinte(k * .5 + t * .06 + r) * (pente(.013, 0., d) * .80 + .0011 / (d + .012));
   float s = sin(g * 6. + t * .8) * .5 + .5; col += teinte(t * .09 + .5) * .05 * s * aigu * pente(.10, 0., abs(r - .42)); col += c * .05 * exp(-r * 14.) * grave;
   gl_FragColor = vec4(clamp(col, nuit * .35, vec3(1.)), 1.); }`,
-    // Des rayons tout autour de la pochette.
+    // Rays all around the cover.
     soleil: `void main() { vec2 q = (u - vec2(.5, .56)) * vec2(ratio, 1.); float r = length(q), g = atan(q.x, q.y); float n = 64., m = abs(g) / 3.14159, i = floor(m * n * .5), v = bande((i + .5) / (n * .5)); float bord = .225 + .012 * grave;
   vec3 col = nuit + teinte(t * .03 + m * .3) * .22 * exp(-max(r - bord, 0.) * 4.5) * (.35 + .65 * grave); float f = abs(fract(m * n * .5) - .5); float large = .5 * r * 6.283 / n;
   float h = bord + .012 + v * .25; if (r > bord + .012 && r < h && f * large * 2. < .34 * large) col = mix(teinte(m * .55 + t * .04), vec3(1., .95, .87), pente(h - .010, h, r) * .55);
   float o = fract(g * 9. / 6.283 + .5), id = floor(g * 9. / 6.283 + .5); float av = fract(t * (.05 + .03 * fract(id * .37)) + fract(id * .71)); float pr = bord + .05 + av * .75; vec2 pt = vec2((o - .5) * r * .698, r - pr); col += teinte(id * .13) * .55 * (1. - av) * pente(.011, .0, length(pt)) * (.4 + aigu);
   col *= pente(bord - .004, bord + .004, r) * .75 + .25; gl_FragColor = vec4(col, 1.); }`,
-    // La plus calme : de grands voiles qui respirent avec les basses.
+    // The calmest: large veils that breathe with the bass.
     nebuleuse: `void main() { vec2 q = (u - .5) * vec2(ratio, 1.) * (2.3 - .25 * grave); float s = t * .10; vec2 w = vec2(bruit(q + s), bruit(q * 1.1 - s + 7.)); float n = bruit(q * 1.4 + w * 2.6 + vec2(s, -s * .7)); float m = bruit(q * 3.1 - w * 1.8 + n * 1.5 - s);
   float voile = pente(.28, .95, n * .72 + m * .42 + .16 * grave); vec3 col = mix(nuit, teinte(w.x * .9 + t * .02), voile * (.62 + .30 * grave)); col += teinte(w.y + .5) * .30 * pow(m, 3.) * (.3 + aigu);
   vec2 e = u * vec2(60. * ratio, 60.); vec2 id = floor(e); float h = fract(sin(dot(id, vec2(12.98, 78.23))) * 437.58); if (h > .975) { float d = length(fract(e) - .5); col += vec3(1., .95, .87) * pente(.34, .0, d) * (.25 + .75 * bande(fract(h * 91.))) * .8; }
   gl_FragColor = vec4(min(col, 1.), 1.); }`,
   };
   for (const [id, x] of Object.entries(LIBRARY)) SCENE[id] = x.paint;
-  const KEEPS = Object.assign({ onde: 1, tunnel: 1 }, ...Object.entries(LIBRARY).filter(e => e[1].keeps).map(e => ({ [e[0]]: 1 }))); // celles qui repeignent sur l'image d'avant
+  const KEEPS = Object.assign({ onde: 1, tunnel: 1 }, ...Object.entries(LIBRARY).filter(e => e[1].keeps).map(e => ({ [e[0]]: 1 }))); // those that paint over the previous frame
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
   const TRIOS = [['#2fd6a3', '#ffd23f', '#ff6b57'], ['#46b9ff', '#ff82c0', '#ffd23f'], ['#ff82c0', '#ff9f43', '#46b9ff'], ['#2fd6a3', '#46b9ff', '#ff82c0'], ['#ff9f43', '#ff6b57', '#ffd23f'], ['#46b9ff', '#2fd6a3', '#ffd23f']];
-  const SIZES = [[480, 270], [384, 216], [320, 180]], sizes = {}; // une animation lourde ne fait pas baisser les autres
+  const SIZES = [[480, 270], [384, 216], [320, 180]], sizes = {}; // a heavy animation does not lower the others
   let box = null, gl, progs = {}, tex, layers = [], flip = 0, size = 0, mode = '', raf = 0, last = 0, began = 0, want = TRIOS[0].map(hex), trio = TRIOS[0].map(hex), dress = null, fresh = true, sum = 0, sums = 0, seed = 1, slow = [], lost = false;
   const band = new Float32Array(32), peak = new Float32Array(32), wave = new Float32Array(64), data = new Uint8Array(64 * 3 * 4);
   let bass = 0, high = 0, beat = 0, mean = 0, deaf = 0, real = false, still = 0, playing = false, hear = () => '';
 
   function program(name) {
     if (progs[name]) return progs[name];
-    // La puce de la TV a peu de mémoire : quatre animations prêtes suffisent, les autres se refont à la demande.
+    // The TV's chip has little memory: four ready animations are enough, the others are remade on demand.
     const old = Object.keys(progs).filter(n => n !== 'copie' && n !== mode); if (old.length > 3) { gl.deleteProgram(progs[old[0]].p); delete progs[old[0]]; }
     const make = (kind, text) => { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const p = gl.createProgram();
@@ -88,9 +88,9 @@ const vec3 nuit = vec3(.039, .051, .169);
     return true;
   }
 
-  // ---- Le son
+  // ---- Sound
 
-  /** Mouvement inventé quand la TV n'entend rien (musique jouée sur un autre appareil, ou accord refusé) : un rythme et des accords propres au titre. */
+  /** Movement invented when the TV hears nothing (music played on another device, or consent refused): a rhythm and chords specific to the title. */
   function invent(now) {
     const s = now / 1000, bpm = 92 + seed % 38, step = s * bpm / 60, kick = Math.exp(-(step % 1) * 5), snare = Math.exp(-((step + 1) % 2) * 6), lift = .55 + .45 * Math.sin(s * .21 + seed);
     for (let i = 0; i < 32; i++) {
@@ -107,7 +107,7 @@ const vec3 nuit = vec3(.039, .051, .169);
     let loud = 0;
     if (said.length === 96) for (let i = 0; i < 32; i++) loud = Math.max(loud, said.charCodeAt(i) - 1);
     if (loud > 6) { deaf = 0; real = true; for (let i = 0; i < 32; i++) target[i] = (said.charCodeAt(i) - 1) / 254; for (let i = 0; i < 64; i++) next[i] = (said.charCodeAt(32 + i) - 128) / 127; }
-    else { deaf += dt; if (!real || deaf > 2500) { real = false; invent(now); } else { target.fill(0); next.fill(0); } } // un silence dans le morceau n'est pas une TV sourde
+    else { deaf += dt; if (!real || deaf > 2500) { real = false; invent(now); } else { target.fill(0); next.fill(0); } } // a silence in the track is not a deaf TV
     const up = 1 - Math.exp(-dt / 28), down = 1 - Math.exp(-dt / 150);
     let low = 0, top = 0;
     for (let i = 0; i < 32; i++) {
@@ -116,7 +116,7 @@ const vec3 nuit = vec3(.039, .051, .169);
       if (i < 6) low += band[i] / 6; else if (i > 18) top += band[i] / 13;
     }
     for (let i = 0; i < 64; i++) wave[i] += (next[i] - wave[i]) * .72;
-    // Un coup se marque par un mouvement, jamais par un éclair : rien ne clignote à l'écran.
+    // A beat is marked by a movement, never by a flash: nothing blinks on screen.
     mean += (low - mean) * (1 - Math.exp(-dt / 900));
     beat = Math.max(beat - dt / 420, low > mean * 1.22 && low > .22 ? Math.min(1, (low - mean) * 3.4) : 0);
     bass += (low - bass) * (1 - Math.exp(-dt / 90)); high += (top - high) * (1 - Math.exp(-dt / 110));
@@ -127,7 +127,7 @@ const vec3 nuit = vec3(.039, .051, .169);
     }
   }
 
-  // ---- Une image
+  // ---- One frame
 
   function paint(now) {
     const p = program(mode), keeps = KEEPS[mode], to = layers[flip ^ 1], from = layers[flip];
@@ -145,22 +145,22 @@ const vec3 nuit = vec3(.039, .051, .169);
     raf = 0;
     if (!mode || lost || document.hidden) return;
     const dt = now - last;
-    if (dt < 30) { raf = requestAnimationFrame(frame); return; } // la TV affiche 60 images par seconde : une sur deux
+    if (dt < 30) { raf = requestAnimationFrame(frame); return; } // the TV shows 60 frames per second: one in two
     last = now;
     listen(now, Math.min(dt, 120));
-    // D'un titre à l'autre, les couleurs glissent.
+    // From one track to the next, the colours glide.
     const k = fresh ? 1 : 1 - Math.exp(-dt / 450); fresh = false;
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) trio[i][j] += (want[i][j] - trio[i][j]) * k;
     sum += bass; sums++;
     paint(now);
     visu.count++;
-    // En pause, tout retombe puis plus rien ne se dessine.
+    // When paused, everything falls back then nothing is drawn any more.
     still = playing ? 0 : still + dt;
     slow.push(dt); if (slow.length > 60) { const s = slow.slice(10).sort((x, y) => x - y)[38]; visu.pace = Math.round(s); slow = []; if (s > 46 && size < SIZES.length - 1) { sizes[mode] = ++size; measure(); } }
     if (still < 2600) raf = requestAnimationFrame(frame);
   }
   const wake = () => { if (mode && !raf) { last = performance.now() - 33; slow = []; raf = requestAnimationFrame(frame); } };
-  // Zappette quittée, l'animation rend sa place dans la puce ; elle repart à neuf au retour.
+  // With Zappette left, the animation gives up its place in the chip; it starts afresh on return.
   let napping = null, nap = 0;
   document.addEventListener('visibilitychange', () => {
     clearTimeout(nap);
@@ -172,18 +172,18 @@ const vec3 nuit = vec3(.039, .051, .169);
     count: 0, pace: 0, names: Object.keys(SCENE),
     get on() { return !!mode; },
     get real() { return real; }, get size() { return SIZES[size].join('x'); },
-    /** [ears] rend le son du moment, ou une chaîne vide. Rend faux si cette TV ne sait pas dessiner. */
+    /** [ears] returns the sound of the moment, or an empty string. Returns false if this TV cannot draw. */
     start(name, ears) {
       if (!SCENE[name]) return false;
       hear = ears; real = false; deaf = 0;
       if (!box) {
         box = document.createElement('canvas'); box.id = 'visu'; document.querySelector('#sky').after(box);
-        // Une animation qu'on vient de quitter annonce sa fin en retard : seul le canevas en service compte.
+        // An animation just left announces its end late: only the canvas in use counts.
         const mine = box;
         mine.addEventListener('webglcontextlost', e => {
           if (mine !== box) return;
           e.preventDefault(); lost = true;
-          setTimeout(() => { if (mine === box && lost) { const name = mode; this.stop(); this.start(name, ears); } }, 2500); // la puce ne l'a pas rendu : on repart à neuf
+          setTimeout(() => { if (mine === box && lost) { const name = mode; this.stop(); this.start(name, ears); } }, 2500); // the chip did not give it back: we start afresh
         });
         mine.addEventListener('webglcontextrestored', () => { if (mine === box && setup()) wake(); });
         began = performance.now();
@@ -192,26 +192,26 @@ const vec3 nuit = vec3(.039, .051, .169);
       mode = name; wake();
       return true;
     },
-    /** [colours] : trois couleurs tirées de la pochette ; null tant qu'elle arrive ; absent pour les couleurs de l'animation. */
+    /** [colours]: three colours taken from the cover; null while it is arriving; absent for the animation's own colours. */
     track(title, on, colours) {
       let n = 7; for (const x of title) n = (n * 31 + x.charCodeAt(0)) % 9973;
       seed = n; dress = colours === undefined ? null : colours || dress;
       if (colours !== null || !dress) want = (dress || (mode === 'spectre' ? TRIOS[0] : TRIOS[n % TRIOS.length])).map(hex);
       playing = on; if (on) still = 0; wake();
     },
-    /** Passe à une autre animation dans le même canevas : l'image s'efface, puis revient. */
+    /** Switches to another animation in the same canvas: the picture fades, then returns. */
     swap(name, done) {
       const mine = box; if (!mine) return;
       mine.style.transition = 'opacity .4s'; mine.style.opacity = 0;
       setTimeout(() => { if (mine !== box) return; if (!this.start(name, hear)) return; done(); mine.style.opacity = 1; }, 420);
     },
-    /** Couleurs du moment et force moyenne des basses depuis la dernière question, pour la lampe. */
+    /** Current colours and average bass strength since the last question, for the lamp. */
     mood() { const force = sums ? sum / sums : 0; sum = sums = 0; return { colours: want.map(c => [...c]), force }; },
     stop() { napping = null; mode = ''; fresh = true; dress = null; cancelAnimationFrame(raf); raf = 0; if (box) { box.remove(); box = null; if (gl) { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } gl = null; progs = {}; layers = []; } },
   };
 })();
 
-/** Trois couleurs vives tirées d'une pochette, distinctes et assez claires pour ressortir sur la nuit. Rend null si l'image ne se lit pas. */
+/** Three vivid colours taken from a cover, distinct and light enough to stand out against the night. Returns null if the image cannot be read. */
 async function coverTrio(src) {
   const pic = new Image(); pic.src = src;
   try { await pic.decode(); } catch (e) { return null; }
@@ -226,7 +226,7 @@ async function coverTrio(src) {
   }
   const near = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 360 - d); };
   const all = bins.map((b, i) => ({ w: b[0], h: i * 15 + (b[0] ? b[1] / b[0] : 0), s: b[0] ? b[2] / b[0] : 0 })).filter(b => b.w > .6).sort((a, b) => b.w - a.w);
-  // Une pochette en noir et blanc garde son caractère : ivoire, acier, et un peu de bleu nuit.
+  // A black and white cover keeps its character: ivory, steel, and a little midnight blue.
   if (!all.length || grey > px.length / 4 * .97) return ['#fff3df', '#8f9bd8', '#c9d2ff'];
   const picks = [all[0]];
   for (const b of all) if (picks.length < 3 && b.w > all[0].w * .05 && picks.every(p => near(p.h, b.h) >= 32)) picks.push(b);

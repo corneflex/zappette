@@ -18,23 +18,23 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Pose une question à Claude Code, avec la connexion Claude de ce Mac et rien d'autre que le web et la TV :
- * ni fichiers, ni Terminal, ni réglages, extensions ou connecteurs de la personne.
- * Si un dossier est ouvert ([Access]), il y a aussi les fichiers et le Terminal, sans jamais en sortir.
+ * Asks Claude Code a question, with this Mac's Claude sign-in and nothing but the web and the TV:
+ * no files, Terminal, or settings, extensions or connectors of the person.
+ * If a folder is open ([Access]), files and the Terminal are there too, without ever leaving it.
  */
 class ClaudeCode(private val command: String, private val folder: File, private val mcpConfig: File, private val timeoutSeconds: Long = 300) {
     class Answer(val text: String, val session: String?)
 
     private val watchdog = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "claude-delai").apply { isDaemon = true } }
 
-    /** [session] poursuit une conversation. [onAction] reçoit une phrase à chaque recherche ou geste sur la TV. */
+    /** [session] continues a conversation. [onAction] receives a sentence at each search or TV gesture. */
     fun ask(question: String, session: String?, open: File? = null, photo: ByteArray? = null, onAction: (String) -> Unit): Answer {
         folder.mkdirs()
-        // Par un fichier : lancé par le système, Java peut abîmer les accents d'un argument.
+        // Through a file: launched by the system, Java may damage the accents of an argument.
         val role = File(folder, "consigne.txt").apply { writeText(SYSTEM + (open?.let(::opened) ?: CLOSED)) }
         val process = try {
             ProcessBuilder(arguments(session, role, open, photo != null)).directory(open ?: folder).redirectError(File(folder, "erreurs.log")).apply {
-                // Une clé qui traînerait dans l'environnement ferait payer à l'usage au lieu de passer par l'abonnement.
+                // A key lying around in the environment would charge by usage instead of going through the subscription.
                 environment().keys.removeAll(setOf("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))
                 environment().putAll(ENVIRONMENT)
             }.start()
@@ -44,12 +44,12 @@ class ClaudeCode(private val command: String, private val folder: File, private 
         val late = AtomicBoolean()
         val alarm = watchdog.schedule({ late.set(true); process.stop() }, if (open == null) timeoutSeconds else timeoutSeconds * 3, TimeUnit.SECONDS)
         try {
-            // Par l'entrée standard, et jamais en tête de message : « /config » ou « --option » y seraient des ordres.
+            // Through standard input, and never at the head of the message: "/config" or "--option" would be orders there.
             val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy 'à' HH:mm", Locale.FRENCH))
             try {
                 process.outputStream.use { it.write(input("Demande envoyée depuis Zappette, $now :\n$question", photo).toByteArray(Charsets.UTF_8)) }
             } catch (_: java.io.IOException) {
-                // Claude Code s'est arrêté avant de lire : sa sortie dira pourquoi.
+                // Claude Code stopped before reading: its output will say why.
             }
             val result = read(process, open != null, onAction)
             if (late.get()) throw TvException("Claude Code n'a pas fini à temps. Découpe ta demande.")
@@ -60,7 +60,7 @@ class ClaudeCode(private val command: String, private val folder: File, private 
         }
     }
 
-    /** Une photo ne passe que par le format JSON de Claude Code, sur une seule ligne. */
+    /** A photo only passes through Claude Code's JSON format, on a single line. */
     private fun input(text: String, photo: ByteArray?): String {
         if (photo == null) return text
         val source = JSONObject().put("type", "base64").put("media_type", "image/jpeg").put("data", encode64(photo))
@@ -71,15 +71,15 @@ class ClaudeCode(private val command: String, private val folder: File, private 
 
     private fun arguments(session: String?, role: File, open: File?, photo: Boolean): List<String> = listOf(
         command, "-p", "--output-format", "stream-json", "--verbose",
-        "--setting-sources", "", // ni réglages, ni hooks, ni extensions, ni autorisations accordées ailleurs
+        "--setting-sources", "", // no settings, hooks, extensions, or permissions granted elsewhere
         "--tools", (if (open == null) WEB else WEB + LOCAL).joinToString(","),
         "--strict-mcp-config", "--mcp-config", mcpConfig.path,
-        "--permission-mode", "dontAsk", // tout ce qui n'est pas permis ici est refusé
+        "--permission-mode", "dontAsk", // everything not allowed here is refused
         "--max-turns", if (open == null) "25" else "80",
         "--system-prompt-file", role.path,
         "--allowedTools", (WEB + "mcp__$SERVER" + if (open == null) emptyList() else listOf("Read(/$open/**)", "Edit(/$open/**)")).joinToString(","),
     ) + (
-        // « @fichier » dans une question ferait sinon lire ce fichier, même sans l'outil Read
+        // "@file" in a question would otherwise have that file read, even without the Read tool
         if (open == null) listOf("--disallowedTools", "Read(//**)") else listOf("--settings", Access.settings(open))
     ) + (if (photo) listOf("--input-format", "stream-json") else emptyList()) + if (session != null) listOf("--resume", session) else emptyList()
 
@@ -110,13 +110,13 @@ class ClaudeCode(private val command: String, private val folder: File, private 
         return result
     }
 
-    /** Dernière barrière : si une version de Claude Code proposait autre chose que prévu, on s'arrête avant la première action. */
+    /** Last barrier: if a version of Claude Code offered anything other than expected, we stop before the first action. */
     private fun checkTools(tools: JSONArray, open: Boolean) {
         val extra = (0 until tools.length()).map { tools.getString(it) }.filter { it !in WEB && it !in HARMLESS && !it.startsWith(TV) && !(open && it in LOCAL) }
         if (extra.isNotEmpty()) throw TvException("Demande bloquée par sécurité : Claude Code avait accès à ${extra.joinToString()}. Mets Zappette à jour.")
     }
 
-    /** Une version plus ancienne ignorerait en silence les réglages qui ferment le reste du Mac. */
+    /** An older version would silently ignore the settings that close off the rest of the Mac. */
     private fun checkVersion(version: String) {
         val parts = version.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
         val recent = parts.size >= 3 && compareValuesBy(parts, OLDEST, { it[0] }, { it[1] }, { it[2] }) >= 0

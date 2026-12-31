@@ -5,8 +5,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Le lecteur et les menus d'OQEE, avec les gestes mesurés sur cette TV dans le projet AndroidTv (OQEE 3.21.0).
- * OQEE ne laisse lire son écran que lorsque l'image est arrêtée : on met en pause, on agit, puis on rend la lecture comme on l'a trouvée.
+ * OQEE's player and menus, with the gestures measured on this TV in the AndroidTv project (OQEE 3.21.0).
+ * OQEE only lets its screen be read when the picture is stopped: we pause, act, then hand playback back as we found it.
  */
 class OqeePlayer(private val shell: (String) -> String, private val hands: Hands, private val sleep: (Long) -> Unit) {
 
@@ -51,7 +51,7 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         }
     }
 
-    /** Met en pause le temps de [block]. Reprend ensuite la lecture si elle était en cours, ou toujours si [always]. */
+    /** Pauses for the length of [block]. Then resumes playback if it was running, or always if [always]. */
     private fun paused(wait: Long, always: Boolean = false, block: () -> String): String {
         val playing = hands.sounding(PKG)
         if (playing != false) { media(false); sleep(wait) }
@@ -62,7 +62,7 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         }
     }
 
-    /** Fait apparaître les commandes du lecteur, sans rien activer. */
+    /** Brings up the player's controls, without activating anything. */
     private fun controls(): Screen {
         var screen = hands.look()
         if (screen.has("Toutes les chaînes")) { hands.press(TvKey.BACK); sleep(700); screen = hands.look() }
@@ -84,7 +84,7 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         return "Programme repris du début."
     }
 
-    /** Le panneau reste ouvert : la personne ou l'IA y choisit. */
+    /** The panel stays open: the person or the AI chooses there. */
     private fun panel(button: String, title: String): String = paused(HIDDEN) {
         val screen = controls()
         hands.tap(screen.find(button) ?: throw TvException("OQEE ne propose pas « $button » ici. Commandes affichées : ${list(screen)}"))
@@ -98,7 +98,7 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         var screen = hands.look()
         if (open(screen)) throw TvException("Un panneau est ouvert dans OQEE : ferme-le avec Retour.")
         if (Screen.same(screen.focusName, BAR)) { hands.press(TvKey.UP); sleep(400); screen = hands.look() }
-        // OK part à la fin et seul : relire l'écran après coup recréerait du différé.
+        // OK goes last and alone: reading the screen again afterwards would create a time shift.
         val steps = BUTTONS.entries.firstOrNull { Screen.same(screen.focusName, it.key) }?.value
         if (steps == null) {
             if (shown(screen)) throw TvException("Je ne sais pas d'où partir pour revenir au direct : « ${screen.focusName} » est surligné.")
@@ -111,16 +111,16 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         return "Retour au direct demandé."
     }
 
-    // ---- Barre de temps
+    // ---- Time bar
 
     private fun position(s: Screen): Int? = s.labels.mapNotNull { CURSOR.matchEntire(Screen.plain(it.label)) }.map { it.groupValues[1].toInt() * 3600 + it.groupValues[2].toInt() * 60 + it.groupValues[3].toInt() }.distinct().singleOrNull()
     private fun limits(s: Screen) = s.labels.map { Screen.plain(it.label) }.filter { LIMIT.matches(it) }.toSet()
 
-    /** L'heure du curseur saute à minuit : on garde le jour le plus proche de l'heure attendue. */
+    /** The cursor's time jumps at midnight: we keep the day closest to the expected time. */
     private fun near(time: Int, expected: Int) = listOf(time - DAY, time, time + DAY).sortedBy { abs(it - expected) }.first()
 
     private fun seek(seconds: Int): String {
-        var chosen = false // une position est prévisualisée sans être validée
+        var chosen = false // a position is previewed without being confirmed
         try {
             var screen = bar()
             val limits = limits(screen)
@@ -133,7 +133,7 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
                 sleep(500)
                 screen = hands.look()
                 if (!Screen.same(screen.focusName, BAR)) {
-                    chosen = false // Retour, sur l'image seule, quitterait OQEE
+                    chosen = false // Back, on the picture alone, would leave OQEE
                     throw TvException("La barre de temps a disparu : rien n'a été validé.")
                 }
                 if (limits.isNotEmpty() && limits(screen).let { it.isNotEmpty() && it != limits }) throw TvException("Le programme a changé pendant le saut : rien n'a été validé.")
@@ -151,7 +151,7 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
                 at = move(if (target > at) TvKey.RIGHT else TvKey.LEFT, minOf(times, 400), target)
                 if (at == before) { limited = true; break }
             }
-            // Loin du but sans avoir atteint un bout de la barre : la mesure est fausse, on ne valide pas.
+            // Far from the target without having reached an end of the bar: the measure is wrong, we do not confirm.
             val exact = abs(at - target) <= step / 2 + 1
             if (!exact && !limited) throw TvException("Je n'ai pas réussi à viser juste : rien n'a été validé.")
             hands.press(TvKey.OK)
@@ -163,7 +163,7 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         }
     }
 
-    /** Place la sélection sur la barre de temps. */
+    /** Places the selection on the time bar. */
     private fun bar(): Screen {
         var screen = controls()
         repeat(2) {
@@ -208,7 +208,7 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         throw TvException("Le menu d'OQEE ne s'affiche pas.")
     }
 
-    /** Le premier toucher d'un onglet ne fait souvent que le sélectionner. Le second est sans risque : c'est le même onglet. */
+    /** The first tap on a tab often only selects it. The second is safe: it is the same tab. */
     private fun tab(name: String, screen: Screen): Screen {
         val node = screen.labels.firstOrNull { Screen.same(it.label, "Menu: $name") || name == PROFILE && it.label.startsWith("Menu: $PROFILE") } ?: missing(name, screen)
         hands.tap(node)
@@ -225,14 +225,14 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         hands.activate(before, before.find(SEARCH) ?: missing(SEARCH, before))
         var screen = hands.await(4, 600) { it.find(FIELD) != null }
         val field = screen.find(FIELD) ?: missing("le champ de recherche", screen)
-        shell("input tap ${field.right - 2} ${field.y}") // au bout du texte, pour effacer l'ancienne recherche
+        shell("input tap ${field.right - 2} ${field.y}") // to the end of the text, to erase the previous search
         sleep(600)
         val old = field.text.length
         if (old > 0) hands.press(TvKey.DELETE, minOf(old, 200))
-        // La TV prend ces touches pour celles d'un clavier français.
+        // The TV takes these keys for those of a French keyboard.
         shell("input text ${AdbTools.quote(words.map { AZERTY[it] ?: it }.joinToString("").replace(" ", "%s"))}")
         sleep(2000)
-        hands.press(TvKey.BACK) // ferme le clavier
+        hands.press(TvKey.BACK) // closes the keyboard
         sleep(800)
         screen = hands.look()
         val typed = screen.find(FIELD)?.text.orEmpty()
@@ -247,14 +247,14 @@ class OqeePlayer(private val shell: (String) -> String, private val hands: Hands
         private const val SEARCH = "Recherche"
         private const val FIELD = "searchInputText"
         private const val PROFILE = "Vos profils et réglages"
-        /** Les commandes déjà affichées disparaissent dans ce délai : on les rouvre ensuite, avec tout le temps de les lire. */
+        /** Controls already shown disappear within this delay: we then reopen them, with plenty of time to read them. */
         private const val HIDDEN = 6000L
         private const val DAY = 24 * 3600
         private val CURSOR = Regex("(\\d{1,2})h(\\d{2}):(\\d{2})")
         private val LIMIT = Regex("\\d{1,2}h\\d{2}")
         private val AZERTY = mapOf('a' to 'q', 'q' to 'a', 'w' to 'z', 'z' to 'w', 'm' to ';')
 
-        /** Boutons du lecteur, et nombre d'appuis à droite jusqu'à « Revenir au direct ». */
+        /** Player buttons, and number of presses to the right to reach "Revenir au direct". */
         private val BUTTONS = linkedMapOf(
             "Reprendre du début" to 4, "Reculer de 10 secondes" to 3, "Mettre en pause" to 2, "Reprendre la lecture" to 2,
             "Avancer de 10 secondes" to 1, "Revenir au direct" to 0,

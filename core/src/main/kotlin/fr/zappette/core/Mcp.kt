@@ -5,13 +5,13 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Serveur MCP sans état. Parle la révision 2026-07-28 (métadonnées dans chaque requête) et les révisions
- * précédentes (poignée de main `initialize`), que beaucoup de clients utilisent encore.
+ * Stateless MCP server. Speaks revision 2026-07-28 (metadata in every request) and the previous
+ * revisions (`initialize` handshake), which many clients still use.
  */
 class Mcp(private val tools: Tools, private val version: String) {
     class Reply(val status: Int, val body: JSONObject?)
 
-    /** [header] lit un en-tête HTTP sans tenir compte de la casse. Il est absent en stdio, où rien n'est à recouper. */
+    /** [header] reads an HTTP header regardless of case. It is absent over stdio, where there is nothing to cross-check. */
     fun handle(body: String, header: ((String) -> String?)? = null): Reply {
         val request = try {
             JSONObject(body)

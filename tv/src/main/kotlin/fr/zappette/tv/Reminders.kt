@@ -5,10 +5,10 @@ import fr.zappette.core.Store
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Rappels à montrer à l'écran : émissions choisies, cinq minutes avant, et rendez-vous de l'agenda. Aucun code Android ici : [ReminderReceiver] réveille et affiche. */
+/** Reminders to show on screen: chosen shows, five minutes before, and calendar appointments. No Android code here: [ReminderReceiver] wakes up and displays. */
 class Reminders(private val store: Store, private val more: () -> List<Note> = { emptyList() }, private val now: () -> Long) {
     class Note(val id: String, val title: String, private val place: String, val start: Long, val at: Long, val until: Long, private val said: String? = null) {
-        /** « Dans 5 minutes sur Arte, à 21:05 » */
+        /** "Dans 5 minutes sur Arte, à 21:05" */
         fun line(now: Long): String {
             if (said != null) return said
             val minutes = ((start - now + MINUTE - 1) / MINUTE).toInt()
@@ -25,13 +25,13 @@ class Reminders(private val store: Store, private val more: () -> List<Note> = {
         fun json(now: Long): JSONObject = JSONObject().put("id", id).put("title", title).put("line", line(now)).put("start", start)
     }
 
-    /** Émissions choisies et pas encore commencées. */
+    /** Shows chosen and not started yet. */
     @Synchronized
     fun shows(): JSONArray = JSONArray(saved().filter { it.getLong("start") > now() })
 
     private fun saved(): List<JSONObject> = store.get(SHOWS)?.let { JSONArray(it) }.let { a -> (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) } }
 
-    /** Ajoute le rappel, ou le retire s'il existe. Vrai s'il est ajouté. */
+    /** Adds the reminder, or removes it if it exists. True if added. */
     @Synchronized
     fun toggle(channel: String, title: String, start: Long): Boolean {
         val id = "$channel:$start"
@@ -43,7 +43,7 @@ class Reminders(private val store: Store, private val more: () -> List<Note> = {
         return added
     }
 
-    /** Tout ce qui reste à annoncer. [lead] : minutes avant un rendez-vous, 0 pour ne pas l'annoncer. */
+    /** Everything left to announce. [lead]: minutes before an appointment, 0 not to announce it. */
     @Synchronized
     private fun waiting(events: JSONArray, lead: Int): List<Note> {
         val time = now()
@@ -58,7 +58,7 @@ class Reminders(private val store: Store, private val more: () -> List<Note> = {
 
     fun due(events: JSONArray, lead: Int): List<Note> = waiting(events, lead).filter { it.at <= now() }
 
-    /** Un rappel montré ne revient pas. */
+    /** A reminder already shown does not come back. */
     @Synchronized
     fun shown(notes: List<Note>) {
         val o = JSONObject()
@@ -68,10 +68,10 @@ class Reminders(private val store: Store, private val more: () -> List<Note> = {
         store.put(TOLD, o.toString())
     }
 
-    /** Moment du prochain réveil, ou null s'il n'y a rien à surveiller. Un rappel en attente d'un écran allumé est réessayé chaque minute. */
+    /** Time of the next wake-up, or null if there is nothing to watch. A reminder waiting for a lit screen is retried every minute. */
     fun next(events: JSONArray, lead: Int, watching: Boolean, series: Boolean = false): Long? {
         val at = waiting(events, lead).minOfOrNull { maxOf(it.at, now() + MINUTE) }
-        // L'agenda change ailleurs : sans relecture, un rendez-vous ajouté dans la journée serait oublié.
+        // The calendar changes elsewhere: without a new reading, an appointment added during the day would be forgotten.
         val read = if (series || watching && lead > 0) now() + 30 * MINUTE else null
         return listOfNotNull(at, read).minOrNull()
     }

@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit
 import java.util.jar.JarFile
 
 /**
- * Met le Mac à jour à partir d'un paquet « zappette-mac-x.zip », envoyé par un téléphone associé ou déposé dans ~/.zappette/a-installer.
- * Un paquet ne vaut que s'il porte en entier la signature de Zappette, la même que celle des applis, et s'il est plus récent.
+ * Updates the Mac from a "zappette-mac-x.zip" package, sent by a paired phone or dropped into ~/.zappette/a-installer.
+ * A package is only valid if all of it carries Zappette's signature, the same as the apps', and if it is newer.
  */
 class Updates(private val home: File, private val version: String, private val signer: String = SIGNER, private val java: String = File(System.getProperty("java.home"), "bin/java").path) {
     class Pack(val file: File, val version: String, val phone: String, val tv: String)
@@ -25,7 +25,7 @@ class Updates(private val home: File, private val version: String, private val s
     val inbox = File(home, "a-installer")
     private var known: Pair<String, Pack?>? = null
 
-    /** Le paquet le plus récent parmi ceux qui attendent, ou null. Relu seulement quand le dossier change. */
+    /** The newest package among those waiting, or null. Read again only when the folder changes. */
     @Synchronized
     fun waiting(): Pack? {
         val files = inbox.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".zip") }.sorted()
@@ -35,7 +35,7 @@ class Updates(private val home: File, private val version: String, private val s
             .fold(null as Pack?) { best, p -> if (best == null || isNewer(p.version, best.version)) p else best }.also { known = key to it }
     }
 
-    /** Vérifie la signature de chaque fichier. Rien n'est écrit. */
+    /** Checks the signature of every file. Nothing is written. */
     fun read(file: File): Pack = open(file) { it }
 
     private fun <T> open(file: File, use: JarFile.(Pack) -> T, copy: ((String, JarFile, java.util.jar.JarEntry) -> Unit)? = null): T = try {
@@ -59,7 +59,7 @@ class Updates(private val home: File, private val version: String, private val s
                         if (name == "VERSION" && size < 100) text.append(String(buffer, 0, n, Charsets.UTF_8))
                     }
                 }
-                // Les signataires ne sont connus qu'une fois le fichier lu en entier.
+                // Signers are only known once the file has been read in full.
                 if (entry.codeSigners.orEmpty().none { s -> Identity.fingerprint(s.signerCertPath.certificates[0] as X509Certificate).equals(signer, true) }) throw TvException(FOREIGN)
                 when {
                     name == "VERSION" -> label = text.toString().trim()
@@ -75,7 +75,7 @@ class Updates(private val home: File, private val version: String, private val s
 
     private fun open(file: File, copy: ((String, JarFile, java.util.jar.JarEntry) -> Unit)? = null, use: (Pack) -> Pack): Pack = open(file, { use(it) }, copy)
 
-    /** Reçoit le paquet qu'un téléphone envoie, et ne le garde que s'il est bon. */
+    /** Receives the package a phone sends, and keeps it only if it is good. */
     @Synchronized
     fun receive(channel: Relay.Channel, size: Long): Pack {
         if (size !in 1..MAX) throw TvException("Ce fichier n'est pas un paquet Zappette.")
@@ -103,7 +103,7 @@ class Updates(private val home: File, private val version: String, private val s
         } finally { part.delete() }
     }
 
-    /** Remplace le programme et les applis, après en avoir gardé une copie. Le nouveau programme doit d'abord démarrer. Le relais doit ensuite se relancer. */
+    /** Replaces the program and the apps, after keeping a copy of them. The new program must first start. The relay must then restart. */
     @Synchronized
     fun install(): Pack {
         val pack = waiting() ?: throw TvException("Aucun nouveau paquet n'attend sur le Mac.")
@@ -116,7 +116,7 @@ class Updates(private val home: File, private val version: String, private val s
             val old = current()
             old.forEach { it.copyTo(File(saved, it.name), overwrite = true) }
             File(home, MARK).writeText(JSONObject().put("from", version).put("tries", 0).toString())
-            // Un programme déjà ouvert garde l'ancien fichier : le nouveau prend sa place d'un coup.
+            // A program already open keeps the old file: the new one takes its place in one go.
             for (f in stage.listFiles().orEmpty()) if (f.name != "VERSION") Files.move(f.toPath(), File(home, f.name).toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
             old.filter { it.name != "zappette.jar" && it.name != "Zappette-${pack.phone}.apk" && it.name != "Zappette-TV-${pack.tv}.apk" }
                 .forEach { f -> if (if (f.name.startsWith("Zappette-TV-")) pack.tv.isNotEmpty() else pack.phone.isNotEmpty()) f.delete() }
@@ -139,7 +139,7 @@ class Updates(private val home: File, private val version: String, private val s
         } finally { out.delete() }
     }
 
-    /** À l'ouverture du relais. Trois démarrages ratés de suite après une mise à jour ramènent la version d'avant ; renvoie true s'il faut relancer. */
+    /** When the relay opens. Three failed starts in a row after an update bring back the previous version; returns true if a restart is needed. */
     fun starting(): Boolean {
         val mark = File(home, MARK)
         val o = try { JSONObject(mark.readText()) } catch (_: IOException) { return false } catch (_: JSONException) { mark.delete(); return false }
@@ -153,11 +153,11 @@ class Updates(private val home: File, private val version: String, private val s
         return true
     }
 
-    /** Le relais tient : la mise à jour est acquise. */
+    /** The relay holds: the update is settled. */
     fun settled() { File(home, MARK).delete() }
 
     companion object {
-        /** Empreinte du certificat qui signe les applis et les paquets. */
+        /** Fingerprint of the certificate that signs the apps and packages. */
         const val SIGNER = "7aeef8d9731e0d3397a1acc6e8ba7ac5a59a3e54361f0ec786f453ddbb6baaf6"
         private const val MAX = 80L * 1024 * 1024
         private const val MARK = "maj.json"

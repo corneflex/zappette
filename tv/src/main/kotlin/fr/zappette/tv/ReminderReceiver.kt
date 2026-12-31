@@ -24,11 +24,11 @@ import android.widget.Toast
 import fr.zappette.app.CrashReport
 import org.json.JSONObject
 
-/** Réveillée par Android à l'heure d'un rappel, après un démarrage de la TV ou une mise à jour. */
+/** Woken by Android at a reminder's time, after a TV start or an update. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as TvApp
-        // Après sa mise à jour, Android a fermé l'appli. La rouvrir n'est permis qu'avec l'autorisation d'affichage.
+        // After its update, Android closed the app. Reopening it is only allowed with the overlay permission.
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Settings.canDrawOverlays(app) && awake(app))
             try { app.startActivity(Intent(app, TvActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: RuntimeException) {}
         val pending = goAsync()
@@ -39,7 +39,7 @@ class ReminderReceiver : BroadcastReceiver() {
         private val main = Handler(Looper.getMainLooper())
         private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "rappels").apply { isDaemon = true } }
 
-        /** Montre ce qui est dû, relit l'agenda, puis prévoit le prochain réveil. */
+        /** Shows what is due, reads the calendar again, then plans the next wake-up. */
         fun check(context: Context) = run(context.applicationContext as TvApp) {}
 
         private fun run(app: TvApp, done: () -> Unit) = worker.execute {
@@ -54,14 +54,14 @@ class ReminderReceiver : BroadcastReceiver() {
 
         private fun awake(context: Context) = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
 
-        /** Écran éteint, les rappels attendent : personne ne les verrait. */
+        /** Screen off, reminders wait: nobody would see them. */
         private fun tell(app: TvApp) { if (awake(app)) for (note in app.hub.dueReminders()) if (!app.hub.announce(note)) main.post { show(app, note) } }
 
-        /** Sans réveiller la TV : un rappel prévu pendant la veille est donné à son retour, s'il a encore un sens. */
+        /** Without waking the TV: a reminder due during standby is given on its return, if it still makes sense. */
         fun arm(context: Context) {
             val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val wake = PendingIntent.getBroadcast(context, 1, Intent(context, ReminderReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            // Même sans rappel : la rangée « Ce soir » de l'accueil doit changer de jour.
+            // Even without a reminder: the home screen's "Ce soir" row must change day.
             val at = minOf((context.applicationContext as TvApp).hub.nextReminder() ?: Long.MAX_VALUE, System.currentTimeMillis() + ROWS)
             try { alarms.setExact(AlarmManager.RTC, at, wake) } catch (_: SecurityException) { alarms.set(AlarmManager.RTC, at, wake) }
         }
@@ -73,7 +73,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
         private var turn = 0L
 
-        /** Bandeau en haut à droite. Il ne prend ni les touches ni l'image : le programme continue. */
+        /** Banner at the top right. It takes neither the keys nor the picture: the programme continues. */
         private fun show(context: Context, note: JSONObject) {
             val wait = maxOf(0, turn - System.currentTimeMillis())
             turn = System.currentTimeMillis() + wait + STAY + 600
@@ -83,7 +83,7 @@ class ReminderReceiver : BroadcastReceiver() {
         private fun place(context: Context, note: JSONObject) {
             val title = note.getString("title")
             val line = note.getString("line")
-            // Dernier recours, si la TV refuse l'affichage par-dessus les autres applis.
+            // Last resort, if the TV refuses display over other apps.
             if (!Settings.canDrawOverlays(context)) return Toast.makeText(context, "$title\n$line", Toast.LENGTH_LONG).show()
             val windows = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             val view = banner(context, title, line)
@@ -103,7 +103,7 @@ class ReminderReceiver : BroadcastReceiver() {
             }, STAY)
         }
 
-        /** Un seul carillon, au volume choisi pour les sons de l'interface. */
+        /** A single chime, at the volume chosen for the interface sounds. */
         private fun chime(context: Context) {
             val volume = when ((context.applicationContext as TvApp).hub.sounds) { "off" -> return; "loud" -> .9f; else -> .45f }
             try {

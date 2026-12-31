@@ -1,6 +1,6 @@
 'use strict';
-/* Sous la vidéo du téléphone : la passer sur la TV, ses chapitres, la suite. La vidéo elle-même est dans une autre fenêtre, sans accès à celle-ci.
-   Android appelle __start, __state et __reply ; cette page l'appelle par ZappetteVideo. */
+/* Below the phone's video: send it to the TV, its chapters, what follows. The video itself is in another window, with no access to this one.
+   Android calls __start, __state and __reply; this page calls it through ZappetteVideo. */
 const $ = id => document.getElementById(id);
 let video = {}, queue = [], ideas = [], marks = [], facts = {}, now = { at: 0, duration: 0, playing: false }, soon = 0, turn = 0, leaving = false, ended = false;
 function h(tag, props, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props || {})) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== undefined && v !== false) e.setAttribute(k, v); e.append(...kids.filter(x => x !== null && x !== undefined && x !== false)); return e; }
@@ -16,7 +16,7 @@ function say(text, bad) { const s = $('say'); s.textContent = text; s.className 
 const attempt = p => p.catch(e => say(e.message, true));
 
 window.__start = o => { queue = o.next || []; open(o.video, false); };
-/** Montre [v] sous la vidéo. [play] : c'est cette page qui demande à la lire. */
+/** Shows [v] below the video. [play]: this page is the one asking to play it. */
 function open(v, play = true) {
   const mine = ++turn;
   video = v; ideas = []; marks = []; facts = {}; now = { at: v.at || 0, duration: 0, playing: true }; ended = false; cancelSoon();
@@ -42,13 +42,13 @@ function draw(waiting = false) {
   $('next').replaceChildren(...(next.length ? next.slice(0, 20).map(row) : waiting ? [h('div', { class: 'wait' }), h('div', { class: 'wait' }), h('div', { class: 'wait' })] : [h('p', {}, 'YouTube n’a rien proposé.')]));
   lit();
 }
-/** Allume le chapitre en cours et le garde en vue. */
+/** Lights up the current chapter and keeps it in view. */
 function lit() {
   const at = marks.reduce((k, m, i) => (m.at <= now.at + .5 ? i : k), -1);
   [...$('marks').children].forEach((b, i) => { const on = i === at; if (on && !b.classList.contains('on')) $('marks').scrollTo({ left: b.offsetLeft - 16, behavior: 'smooth' }); b.classList.toggle('on', on); });
 }
 
-/** Chaque seconde, où en est la vidéo. */
+/** Every second, where the video is. */
 window.__state = s => {
   if (s.id && s.id !== video.id) return;
   now = s; lit();

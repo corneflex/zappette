@@ -5,7 +5,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Une fausse TV avec un lecteur OQEE, des menus et une fiche Google TV, commandée par les mêmes lignes adb que la vraie. */
+/** A fake TV with an OQEE player, menus and a Google TV page, controlled by the same adb lines as the real one. */
 private class FakeTv {
     val sent = ArrayList<String>()
     var window = PLAYER
@@ -14,7 +14,7 @@ private class FakeTv {
     var focus = 2
     var bar = false
     var panel = ""
-    var cursor = 23 * 3600 + 59 * 60 + 50 // minuit approche
+    var cursor = 23 * 3600 + 59 * 60 + 50 // midnight is approaching
     var preview: Int? = null
     var step = 10
     var floor = -100_000
@@ -113,7 +113,7 @@ class SkillsTest {
         assertEquals("Reculé de 2 min.", run("tv_seek", """{"seconds":-120}"""))
         assertEquals(23 * 3600 + 57 * 60 + 50, tv.cursor)
         assertTrue(tv.playing)
-        // Deux OK seulement : l'un ouvre les commandes, l'autre valide.
+        // Only two OKs: one opens the controls, the other confirms.
         assertEquals(2, keys.count { it == "input keyevent 23" })
     }
 
@@ -177,7 +177,7 @@ class SkillsTest {
 
     @Test fun menusOpenFromThePlayer() {
         assertTrue("Replay contenu" in run("tv_oqee_menu", """{"page":"replay"}"""))
-        assertTrue("Chaînes contenu" in run("tv_oqee_menu", """{"page":"channels"}""")) // libellé échappé deux fois
+        assertTrue("Chaînes contenu" in run("tv_oqee_menu", """{"page":"channels"}""")) // label escaped twice
     }
 
     @Test fun oqeeSearchTypesOnAFrenchKeyboard() {
@@ -200,7 +200,7 @@ class SkillsTest {
         tv.offers = listOf("Louer 3,99 €", "Disney+, Regarder")
         assertTrue("Disney+" in fails { run("tv_watch", """{"title":"X","provider":"Netflix"}""") })
         assertFalse("input keyevent 23" in keys)
-        // Le bon bouton n'est pas le premier : on y va avec les flèches.
+        // The right button is not the first: we go to it with the arrows.
         run("tv_watch", """{"title":"X","provider":"Disney"}""")
         assertEquals(1, tv.offerFocus)
     }

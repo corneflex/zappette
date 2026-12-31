@@ -1,7 +1,7 @@
-/* Le bouton TV, le même en haut de tous les écrans. Allumé, la TV montre l'écran du téléphone et le suit ; ses commandes arrivent en bas.
-   Éteint, parcourir l'appli ne change rien sur la TV. Il s'éteint à chaque ouverture de l'appli. */
+/* The TV button, the same at the top of every screen. When lit, the TV shows the phone's screen and follows it; its controls come up at the bottom.
+   When off, browsing the app changes nothing on the TV. It goes off each time the app opens. */
 let beaming = false, beamSent = null, beamTalk = null, beamWait, beamHere = false, beamGone = 0, beamSleep = 0;
-/** Page de la TV qui correspond à l'écran du téléphone. Vide : la TV garde la sienne. Null : on ne fait que passer. */
+/** TV page matching the phone's screen. Empty: the TV keeps its own. Null: just passing through. */
 const beamPage = () => (setup || tab === 'settings' ? null : tab === 'ai' ? 'claude' : tab === 'menus' ? room : tab === 'remote' ? '' : twinPage(tab));
 
 async function beamToggle() {
@@ -12,9 +12,9 @@ async function beamToggle() {
   if (!ok) { beaming = false; drawBeam(); }
   readTv();
 }
-/** Montre [page] sur la TV. Si elle y est déjà, la recharger fermerait la vidéo ou la platine en cours. */
+/** Shows [page] on the TV. If it is already there, reloading it would close the current video or turntable. */
 async function beamShow(page) {
-  if (page === 'claude' && beamTurn && !beamTurn.sent) { // une question attend sa réponse : la TV l'attend aussi
+  if (page === 'claude' && beamTurn && !beamTurn.sent) { // a question is waiting for its answer: the TV waits for it too
     if (!onTvApp() && !await quickGo('claude')) return false;
     return await beamPose() || quickGo('claude');
   }
@@ -23,28 +23,28 @@ async function beamShow(page) {
   if (roomDay && room === page && (page === 'agenda' || page === 'meteo') && onTvApp()) return (await pilot({ do: 'day', page, day: roomDay }, true)).ok;
   return quickGo(page);
 }
-/** La dernière question et sa réponse, telles quelles : Claude n'est pas interrogé une deuxième fois. */
+/** The last question and its answer, as they are: Claude is not asked a second time. */
 async function beamSay(turn) {
   const t = beamTalk = lastTalk;
   if (!onTvApp() && !await quickGo('claude')) { beamTalk = null; return false; }
-  return (await pilot({ do: 'said', q: t.q.slice(0, 300), a: t.a.slice(0, 12000), ...(turn && { turn }) }, true)).ok || quickGo('claude'); // une TV plus ancienne montre au moins la page de Claude
+  return (await pilot({ do: 'said', q: t.q.slice(0, 300), a: t.a.slice(0, 12000), ...(turn && { turn }) }, true)).ok || quickGo('claude'); // an older TV at least shows Claude's page
 }
-/** À chaque dessin : un autre écran sur le téléphone, et la TV le suit. Ce qui change sur la TV seule ne déclenche rien ici. */
+/** On every draw: another screen on the phone, and the TV follows. Changes made on the TV alone trigger nothing here. */
 function beamSync() {
   if (!beaming || beamPage() === beamSent) return;
   clearTimeout(beamWait);
-  beamWait = setTimeout(() => { // traverser un écran ne l'envoie pas
+  beamWait = setTimeout(() => { // passing through a screen does not send it
     const page = beamPage();
     if (!beaming || page === null || page === beamSent) return;
     beamSent = page;
     if (page && (onTvApp() || tvNow && tvNow.open)) beamShow(page);
   }, 260);
 }
-// ---- Une question posée ici se suit sur la TV : la question et l'attente aussitôt, ce que Claude cherche, puis la réponse
+// ---- A question asked here is followed on the TV: the question and loader at once, what Claude looks up, then the answer
 
-let beamTurn = null; // question en cours : { id, q, step, sent }, « sent » promet de dire si la TV l'a prise
+let beamTurn = null; // current question: { id, q, step, sent }, "sent" promises to say whether the TV took it
 const beamTalks = () => beaming && (tab === 'ai' || quickOpen() && room === 'claude');
-/** Sans jamais rouvrir Zappette : si Claude vient de mettre une chaîne, elle reste. Une TV plus ancienne refuse, et reçoit la réponse à la fin. */
+/** Without ever reopening Zappette: if Claude has just put a channel on, it stays. An older TV refuses, and gets the answer at the end. */
 const beamCalm = order => call('pilot', { ...order, calm: true }).then(() => true, () => false);
 function beamAsk(q) { beamTurn = { id: Date.now(), q: q.slice(0, 300), step: '', sent: null }; if (beamTalks()) beamPose(); }
 function beamPose() {
@@ -53,7 +53,7 @@ function beamPose() {
   if (t.step) beamStep(t.step);
   return t.sent;
 }
-/** Une étape à la fois : si Claude va plus vite que la TV, seule la dernière part. */
+/** One step at a time: if Claude goes faster than the TV, only the last one is sent. */
 async function beamStep(text) {
   const t = beamTurn; if (!t) return;
   t.step = text;
@@ -62,7 +62,7 @@ async function beamStep(text) {
   if (await t.sent) for (let told = ''; t === beamTurn && told !== t.step;) { told = t.step; await beamCalm({ do: 'askStep', turn: t.id, text: told }); }
   t.telling = false;
 }
-/** La réponse est là. Si Claude a agi sur la TV, ce qu'il y a montré reste : la réponse se range sans passer devant. */
+/** The answer is here. If Claude acted on the TV, what it showed stays: the answer is filed without coming to the front. */
 async function beamAnswer(acted, answer) {
   const t = beamTurn; beamTurn = null;
   const taken = !!t && !!t.sent && await t.sent;
@@ -74,7 +74,7 @@ async function beamFail(why) {
   if (t && t.sent && await t.sent) beamCalm({ do: 'askFail', turn: t.id, text: why });
 }
 
-/** La TV s'est endormie ou montre une autre appli : le bouton s'éteint. */
+/** The TV fell asleep or shows another app: the button goes off. */
 function beamState() {
   const tv = state.tv;
   if (!beaming || tv.link !== 'CONNECTED') return;
@@ -85,24 +85,24 @@ function beamState() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { beamSleep = Date.now(); return; }
-  if (beaming && beamSleep && Date.now() - beamSleep > 120000) { beaming = false; drawBeam(); } // la dictée quitte l'appli un instant, ce n'est pas une ouverture
+  if (beaming && beamSleep && Date.now() - beamSleep > 120000) { beaming = false; drawBeam(); } // dictation leaves the app for a moment, that is not an opening
 });
 
-// ---- La télécommande du bas
+// ---- The bottom remote
 
-/** Grande ou petite, la télécommande du bas garde la taille choisie sur ce téléphone, dans tous les écrans. */
+/** Large or small, the bottom remote keeps the size chosen on this phone, on every screen. */
 let dockSmall = false;
-try { dockSmall = localStorage.getItem('dock') === 'petite'; } catch { /* sans mémoire, elle s'ouvre en grand */ }
+try { dockSmall = localStorage.getItem('dock') === 'petite'; } catch { /* without storage, it opens large */ }
 function dockSize(small, lent) {
   dockSmall = small;
-  if (!lent) try { localStorage.setItem('dock', small ? 'petite' : ''); } catch { /* le choix vaut pour cette visite */ }
+  if (!lent) try { localStorage.setItem('dock', small ? 'petite' : ''); } catch { /* the choice holds for this visit */ }
   drawDock(); if ($('room')) drawRoom();
 }
 function drawDock() {
   document.body.classList.toggle('petite', dockSmall);
   for (const b of document.querySelectorAll('.grip')) { b.setAttribute('aria-expanded', String(!dockSmall)); b.setAttribute('aria-label', dockSmall ? 'Agrandir les commandes' : 'Réduire les commandes'); }
 }
-/** Un appui change la taille ; tirée vers le bas elle réduit, vers le haut elle agrandit. */
+/** A tap changes the size; pulled down it shrinks, pulled up it grows. */
 function dockGrip() {
   let y = null, moved = false;
   return h('button', { class: 'grip', 'aria-expanded': String(!dockSmall), 'aria-label': dockSmall ? 'Agrandir les commandes' : 'Réduire les commandes', onclick: () => { if (!moved) dockSize(!dockSmall); moved = false; },
@@ -131,14 +131,14 @@ function drawBeam() {
 const volumeWord = tv => (tv.muted ? 'Muet' : tv.volumeMax > 0 ? String(tv.volume) : 'Son');
 $('beamButton').onclick = e => { pop(e.currentTarget); beamToggle(); };
 
-// ---- Plein écran : un appui l'ouvre sur la TV, le suivant le referme
+// ---- Full screen: one tap opens it on the TV, the next closes it
 
 const tvWide = page => (quickWant || tvNow && tvNow.open && tvNow.page || '') === page;
 async function wideGo(page) {
   if (!tvWide(page)) return quickGo(page);
   const back = quickWant = page === 'platine' ? 'musique' : 'photos';
   clearTimeout(quickWantEnd); drawQuick();
-  try { await call('pilot', { do: 'small' }); } catch { await act('tvGo', { page: back }, true); } // une TV plus ancienne ne sait que changer de page
+  try { await call('pilot', { do: 'small' }); } catch { await act('tvGo', { page: back }, true); } // an older TV can only change page
   if (quickWant === back) quickWantEnd = setTimeout(() => { quickWant = ''; drawQuick(); }, 1500);
   setTimeout(readTv, 400);
 }

@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.Inet6Address
 
-/** Cherche les TV Android du Wi-Fi par mDNS. */
+/** Looks for Android TVs on the Wi-Fi through mDNS. */
 class TvDiscovery(context: Context, private val onDevices: (JSONObject) -> Unit) {
     private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -58,7 +58,7 @@ class TvDiscovery(context: Context, private val onDevices: (JSONObject) -> Unit)
         resolveNext()
     }
 
-    /** NsdManager ne résout qu'un service à la fois. */
+    /** NsdManager only resolves one service at a time. */
     private fun resolveNext() {
         if (resolving || queue.isEmpty()) return
         resolving = true

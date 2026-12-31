@@ -9,17 +9,17 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 
 /**
- * Météo, agenda, photos, vidéos et musique. La TV et le téléphone en ont chacun un : le téléphone marche ainsi sans la TV,
- * et les deux donnent les mêmes réponses, sous la même forme.
+ * Weather, calendar, photos, videos and music. The TV and the phone each have one: the phone thus works without the TV,
+ * and both give the same answers, in the same form.
  */
 class Contents(
     private val store: Store,
     private val work: ExecutorService,
-    /** Nom de cet appareil chez Spotify. */
+    /** This device's name on Spotify. */
     private val device: String,
     urls: Urls = Urls(),
     private val now: () -> Long = System::currentTimeMillis,
-    /** Vrai sur le téléphone. */
+    /** True on the phone. */
     private val phone: Boolean = false,
     private val midnight: () -> Long,
 ) {
@@ -42,12 +42,12 @@ class Contents(
     fun calendars(): List<String> = store.getSecret("tv.calendars").orEmpty().split('\n').filter(String::isNotEmpty)
     fun albumLink(): String = store.getSecret("tv.album").orEmpty()
 
-    // ---- Réglages. Un réglage n'est gardé que s'il a marché.
+    // ---- Settings. A setting is only kept if it worked.
 
     fun setCity(typed: String) {
         val found = sky.find(typed) ?: throw TvException("Je ne trouve pas « ${typed.trim()} ».")
         place(found.name, found.latitude, found.longitude)
-        if (phone) option("city.mine", "1") // une ville choisie sur ce téléphone y reste
+        if (phone) option("city.mine", "1") // a town chosen on this phone stays there
     }
     private fun place(name: String, latitude: Double, longitude: Double) {
         option("city", name); option("latitude", latitude.toString()); option("longitude", longitude.toString()); drop("weather")
@@ -68,7 +68,7 @@ class Contents(
         return if (found == null) "Album retiré." else "Album « ${found.getString("title")} » relié : ${found.getJSONArray("photos").length()} photos."
     }
 
-    // ---- Dernière réponse gardée : l'écran s'affiche tout de suite, et reste rempli sans réseau
+    // ---- Last answer kept: the screen shows at once, and stays filled without a network
 
     private val fresh = ConcurrentHashMap<String, Long>()
     fun drop(key: String) { fresh.remove(key); store.putBlob("tv.cache.$key", null) }
@@ -99,7 +99,7 @@ class Contents(
     fun photos(force: Boolean = false): JSONObject {
         val link = albumLink()
         if (link.isEmpty()) return JSONObject().put("photos", JSONArray())
-        // Les adresses des images expirent : une heure est le délai que Google annonce pour les siennes.
+        // Image addresses expire: one hour is the time Google announces for its own.
         return cached("album", 50 * MINUTE, force) { album.fetch(link) }
     }
 
@@ -111,7 +111,7 @@ class Contents(
 
     private fun strings(a: JSONObject, key: String) = a.optJSONArray(key)?.let { l -> (0 until minOf(l.length(), 100)).map(l::getString) }.orEmpty()
 
-    /** Exécute une demande de [NAMES]. */
+    /** Runs a request from [NAMES]. */
     fun run(what: String, a: JSONObject): Any? = when (what) {
         "weather" -> weather(a.optBoolean("fresh"))
         "agenda" -> events(a.optBoolean("fresh"))
@@ -131,7 +131,7 @@ class Contents(
         "musicState" -> { soundState(); soundNow().also { if (!it.has("playing")) it.put("playing", false) } }
         "musicDevices" -> JSONArray(spotify.devices())
         "musicPlay" -> play(a)
-        "musicMove" -> { if (!a.optBoolean("once")) option("speaker", a.getString("name")); // un passage d'un appareil à l'autre ne change pas le choix habituel
+        "musicMove" -> { if (!a.optBoolean("once")) option("speaker", a.getString("name")); // moving from one device to the other does not change the usual choice
             spotify.move(a.getString("id")); null }
         "musicDo" -> { spotify.command(a.getString("action")); forgetHeard(); null }
         "musicQueue" -> spotify.queue()
@@ -140,9 +140,9 @@ class Contents(
         else -> throw TvException("Commande inconnue : $what")
     }
 
-    // ---- Le téléphone sans la TV
+    // ---- The phone without the TV
 
-    /** Ce qui manque au téléphone pour répondre seul : un compte à relier. Vide si rien ne manque. */
+    /** What the phone lacks to answer alone: an account to connect. Empty if nothing is missing. */
     private fun missing(what: String) = when {
         what == "agenda" && calendars().isEmpty() -> "agenda"
         what == "album" && albumLink().isEmpty() -> "photos"
@@ -150,13 +150,13 @@ class Contents(
         else -> ""
     }
 
-    /** Répond sans la TV, sous la même forme qu'elle. « need » nomme le compte qui manque. */
+    /** Answers without the TV, in the same form as it. "need" names the missing account. */
     fun here(a: JSONObject): JSONObject {
         val what = a.getString("what"); if (what !in NAMES) return JSONObject().put("closed", true)
         val need = missing(what); if (need.isNotEmpty()) return JSONObject().put("here", true).put("need", need)
         val done = try { run(what, a) } catch (e: Spotify.NoDevice) {
             if (what != "musicPlay") throw e
-            // Rien n'est allumé : l'interface ouvre Spotify sur ce téléphone, et on lance dès qu'il répond.
+            // Nothing is running: the interface opens Spotify on this phone, and we start as soon as it answers.
             work.execute { playSoon(a) }
             JSONObject().put("opening", true)
         }
@@ -174,16 +174,16 @@ class Contents(
         }
     }
 
-    /** Comptes reliés à cet appareil, sans leurs adresses. */
+    /** Accounts connected to this device, without their addresses. */
     fun linked(): JSONObject = JSONObject().put("agenda", calendars().size).put("photos", albumLink().isNotEmpty()).put("musique", spotify.linked).put("client", spotify.client.isNotEmpty()).put("city", city)
 
     private var door: java.net.ServerSocket? = null
-    /** Page de Spotify à ouvrir. Son accord revient à l'adresse [Spotify.REDIRECT], donc à ce téléphone, qui l'attend cinq minutes. Rien d'autre que lui ne peut s'y adresser. */
+    /** Spotify page to open. Its consent returns to the address [Spotify.REDIRECT], hence to this phone, which waits for it for five minutes. Nothing else can reach it. */
     @Synchronized
     fun connect(port: Int = 8899, done: (String) -> Unit): String {
         val page = spotify.authorize()
         try { door?.close() } catch (_: java.io.IOException) {}
-        val s = try { java.net.ServerSocket(port, 5, java.net.InetAddress.getByName("127.0.0.1")) } catch (_: java.io.IOException) { return page } // port pris : reste la copie de l'adresse à la main
+        val s = try { java.net.ServerSocket(port, 5, java.net.InetAddress.getByName("127.0.0.1")) } catch (_: java.io.IOException) { return page } // port taken: copying the address by hand remains
         door = s; s.soTimeout = 300_000
         work.execute {
             try {
@@ -200,36 +200,36 @@ class Contents(
                         if (error == "") return@execute
                     }
                 }
-            } catch (_: java.io.IOException) {} // cinq minutes sont passées, ou un nouvel essai a commencé
+            } catch (_: java.io.IOException) {} // five minutes have passed, or a new attempt has started
         }
         return page
     }
 
-    /** Dernier état donné par Spotify, l'instant où il l'a donné, et jusqu'à quand le croire. */
+    /** Last state given by Spotify, the moment it gave it, and until when to believe it. */
     private class Heard(val at: Long, val state: JSONObject?, val until: Long)
     @Volatile private var heard: Heard? = null
-    /** Fin du moment où Spotify peut encore répondre par l'état d'avant une commande. */
+    /** End of the time when Spotify may still answer with the state from before a command. */
     @Volatile private var settling = 0L
     fun forgetHeard() { heard = null; settling = now() + 2500 }
-    /** Une commande vient de partir : ce que dit Spotify dans la seconde ne compte pas encore. */
+    /** A command has just gone out: what Spotify says within the second does not count yet. */
     val unsettled get() = settling - now() > 1600
 
-    /** L'état de Spotify, gardé trois secondes ; moins longtemps juste après une commande, et jamais au-delà de la fin du titre. */
+    /** Spotify's state, kept three seconds; less just after a command, and never beyond the end of the track. */
     fun soundState(): JSONObject? {
         val old = heard
         if (old != null && now() < old.until) return old.state
         val asked = now()
         val s = try { spotify.state().takeIf { it.optJSONObject("track") != null } } catch (_: TvException) { old?.let { heard = Heard(it.at, it.state, now() + 5000); return it.state }; null }
-        val got = now(); val at = (asked + got) / 2 // Spotify a répondu entre les deux
+        val got = now(); val at = (asked + got) / 2 // Spotify answered in between
         val left = if (s != null && s.optBoolean("playing")) s.getJSONObject("track").optLong("duration") - s.optLong("progress") + 400 else Long.MAX_VALUE
         heard = Heard(at, s, minOf(got + if (got < settling) 800 else 3000, if (left > 0 && left < 3000) got + left else Long.MAX_VALUE))
         return s
     }
 
-    /** Le dernier état entendu, avancé jusqu'à maintenant. */
+    /** The last state heard, moved forward to now. */
     fun soundNow(): JSONObject = heard?.let { h -> h.state?.let { JSONObject(it.toString()).put("progress", it.optLong("progress") + if (it.optBoolean("playing")) maxOf(0, now() - h.at) else 0) } } ?: JSONObject()
 
-    /** Musique en cours chez Spotify. Null si rien n'est lancé. */
+    /** Music playing on Spotify. Null if nothing is running. */
     fun playing(): JSONObject? {
         if (!spotify.linked) return null
         soundState()
@@ -240,23 +240,23 @@ class Contents(
             .put("shuffle", s.optBoolean("shuffle")).put("device", s.optString("device")).put("elsewhere", s.optString("device").isNotEmpty() && s.optString("type") !in setOf("TV", "CAST_VIDEO")).put("duration", t.optLong("duration")).put("progress", minOf(s.optLong("progress") + gone, t.optLong("duration")))
     }
 
-    // ---- La journée, pour les rappels et le widget
+    // ---- The day, for reminders and the widget
 
-    /** Minutes avant un rendez-vous, 0 pour ne rien annoncer. */
+    /** Minutes before an appointment, 0 to announce nothing. */
     var lead: Int
         get() = option("phone.lead").toIntOrNull() ?: 10
         set(value) { require(value in 0..120); option("phone.lead", value.toString()) }
 
-    /** Rendez-vous déjà lus, sans réseau. */
+    /** Appointments already read, without a network. */
     private fun known(): List<JSONObject> = if (calendars().isEmpty()) emptyList() else try { store.getBlob("tv.cache.agenda")?.let { JSONObject(String(it, Charsets.UTF_8)).getJSONArray("events").items() } } catch (_: JSONException) { null }.orEmpty()
     private fun mark(e: JSONObject) = "${e.getLong("start")}:${e.getString("title")}"
     private fun told(): Map<String, Long> = try { store.get("tv.phone.told")?.let(::JSONObject)?.let { o -> o.keys().asSequence().associateWith(o::getLong) } } catch (_: JSONException) { null }.orEmpty().filterValues { it > now() }
     private fun waiting(): List<JSONObject> { val told = told(); return known().filter { !it.optBoolean("allDay") && it.getLong("start") > now() && mark(it) !in told } }
 
-    /** Prochain moment où regarder l'agenda : un rappel à donner, ou une relecture, car un rendez-vous s'ajoute souvent dans la journée. */
+    /** Next time to look at the calendar: a reminder to give, or a new reading, since appointments are often added during the day. */
     fun nextReminder(): Long? = if (lead == 0 || calendars().isEmpty()) null else minOf(waiting().minOfOrNull { maxOf(it.getLong("start") - lead * MINUTE, now() + 2000) } ?: Long.MAX_VALUE, maxOf((option("phone.read").toLongOrNull() ?: 0) + 2 * 60 * MINUTE, now() + 2000))
 
-    /** Rappels à donner maintenant. Relit l'agenda s'il date. Un rappel ne revient pas ; un rendez-vous déplacé en donne un nouveau. */
+    /** Reminders to give now. Reads the calendar again if it is old. A reminder does not come back; a moved appointment gives a new one. */
     @Synchronized
     fun dueReminders(): List<JSONObject> {
         if (lead == 0 || calendars().isEmpty()) return emptyList()
@@ -266,7 +266,7 @@ class Contents(
         return due
     }
 
-    /** Météo, prochains rendez-vous et musique. Ce qui manque est simplement absent. */
+    /** Weather, next appointments and music. What is missing is simply absent. */
     fun day(): JSONObject {
         val out = JSONObject().put("city", city).put("agenda", calendars().isNotEmpty())
         try { out.put("weather", weather()) } catch (_: TvException) {}
@@ -276,8 +276,8 @@ class Contents(
         return out.put("midnight", midnight())
     }
 
-    /** Touche de lecture pressée sur le téléphone, sans la TV. */
-    /** Met Spotify en pause s'il joue sur la TV [tv], puis attend sa confirmation, deux secondes au plus. Ne lève jamais d'erreur : ce n'est qu'une préparation. */
+    /** Playback key pressed on the phone, without the TV. */
+    /** Pauses Spotify if it is playing on the TV [tv], then waits for its confirmation, two seconds at most. Never throws: it is only a preparation. */
     fun hush(tv: String): Boolean {
         if (!spotify.linked) return true
         try {
@@ -301,19 +301,19 @@ class Contents(
         return ""
     }
 
-    // ---- Entre la TV et le téléphone
+    // ---- Between the TV and the phone
 
-    /** Côté TV : refait ce que le téléphone a changé seul, puis donne l'état complet des vidéos et la ville. Aucun compte n'y figure. */
+    /** TV side: redoes what the phone changed alone, then gives the full state of videos and the town. No account appears in it. */
     fun meet(ops: JSONArray): JSONObject { videos.repeatAll(ops); if (ops.length() > 0) drop("videos"); return videos.export().put("city", city).put("latitude", latitude).put("longitude", longitude) }
-    /** Côté téléphone : reprend ce que [meet] a rendu. */
+    /** Phone side: takes in what [meet] returned. */
     fun met(o: JSONObject, sent: JSONArray) {
         videos.adopt(o, sent)
         if (option("city.mine").isEmpty() && o.has("latitude") && o.getString("city") != city) place(o.getString("city"), o.getDouble("latitude"), o.getDouble("longitude"))
     }
 
-    /** Côté TV : adresses de l'agenda et de l'album, pour un téléphone autorisé dont la personne l'a demandé. Spotify se relie à part : une même clé pour deux appareils finirait par en déconnecter un. */
+    /** TV side: addresses of the calendar and album, for an authorised phone whose owner asked for it. Spotify is connected separately: one key for two devices would end up disconnecting one of them. */
     fun accounts(): JSONObject = JSONObject().put("calendars", calendars().joinToString("\n")).put("album", albumLink()).put("spotifyClient", spotify.client)
-    /** Côté téléphone. Rend ce qui a été relié. */
+    /** Phone side. Returns what was connected. */
     fun adopt(o: JSONObject): List<String> {
         val done = ArrayList<String>()
         o.optString("calendars").takeIf { it.isNotEmpty() }?.let { store.putSecret("tv.calendars", it); drop("agenda"); done += "l'agenda" }
@@ -322,7 +322,7 @@ class Contents(
         return done
     }
 
-    /** Retire de cet appareil un compte et ce qu'il en gardait. */
+    /** Removes from this device an account and what it kept of it. */
     fun forget(what: String) = when (what) {
         "agenda" -> { store.putSecret("tv.calendars", null); drop("agenda") }
         "photos" -> { store.putSecret("tv.album", null); drop("album") }

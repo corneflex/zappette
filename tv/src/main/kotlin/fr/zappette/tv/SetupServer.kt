@@ -16,8 +16,8 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
- * Page de réglages ouverte depuis le téléphone, tant que les réglages sont affichés sur la TV. L'adresse contient un code
- * qui change à chaque ouverture : sans lui, on n'obtient rien.
+ * Settings page opened from the phone, while the settings are shown on the TV. The address contains a code
+ * that changes each time it opens: without it, nothing is returned.
  */
 class SetupServer(private val port: Int, private val page: (String) -> String, private val submit: (JSONObject) -> JSONObject, private val receive: (JSONObject) -> String) {
     private var server: ServerSocket? = null
@@ -86,7 +86,7 @@ class SetupServer(private val port: Int, private val page: (String) -> String, p
                 flush()
             }
         } catch (_: IOException) {
-            // Le téléphone est parti avant la réponse.
+            // The phone left before the answer.
         }
     }
 

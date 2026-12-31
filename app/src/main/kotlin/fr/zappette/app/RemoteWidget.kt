@@ -24,8 +24,8 @@ import fr.zappette.core.TvKey
 import kotlin.concurrent.thread
 
 /**
- * Émission en cours, touches de la TV, flèches et chaînes favorites. Ce qui s'affiche dépend de la taille donnée au widget.
- * Trois tailles de départ existent, car certains écrans d'accueil proposent mal le redimensionnement.
+ * Current programme, TV keys, arrows and favourite channels. What shows depends on the size given to the widget.
+ * Three starting sizes exist, because some home screens make resizing awkward.
  */
 open class RemoteWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -49,7 +49,7 @@ open class RemoteWidget : AppWidgetProvider() {
         )
         private val STRIP = setOf(R.id.volume_down, R.id.volume_up, R.id.play, R.id.power)
 
-        /** Le guide et la photo peuvent demander le réseau : tout se fait hors du fil principal. */
+        /** The guide and photo may need the network: everything happens off the main thread. */
         fun refresh(context: Context, done: () -> Unit = {}) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = if (manager == null) emptyList() else KINDS.flatMap { manager.getAppWidgetIds(ComponentName(context, it))?.toList().orEmpty() }
@@ -68,7 +68,7 @@ open class RemoteWidget : AppWidgetProvider() {
                     val air = controller.onAir()
                     for (id in ids) {
                         val size = manager.getAppWidgetOptions(id)
-                        // Téléphone debout : largeur minimale, hauteur maximale.
+                        // Phone upright: minimum width, maximum height.
                         val width = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
                         val height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
                         manager.updateAppWidget(id, views(context, controller, air, if (width > 0) width else 340, if (height > 0) height else 220))
@@ -81,18 +81,18 @@ open class RemoteWidget : AppWidgetProvider() {
             }
         }
 
-        /** [width] et [height] en dp. */
+        /** [width] and [height] in dp. */
         fun views(context: Context, controller: AppController, air: AppController.OnAir, width: Int, height: Int): RemoteViews {
             val strip = height < 95
             val pad = height >= 270
             val channels = height >= 165 && !pad || height >= 380
-            // Les ambiances demandent une rangée de plus : elles n'apparaissent que si le widget est assez haut.
+            // Moods need one more row: they only appear if the widget is tall enough.
             val lights = width >= 180 && controller.lightChoices().isNotEmpty() && (height >= 225 && !pad || height >= 440)
             val views = RemoteViews(context.packageName, if (strip) R.layout.widget_strip else R.layout.widget)
             for ((id, key) in KEYS) if (!strip || id in STRIP) views.setOnClickPendingIntent(id, Shortcuts.button(context, "key", key.name))
             views.setOnClickPendingIntent(R.id.air, PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
 
-            // Place de la photo et du titre, marges des fichiers de mise en page déduites.
+            // Room for the photo and title, layout file margins deducted.
             val shown: Int
             val wide: Int
             if (strip) {
@@ -100,7 +100,7 @@ open class RemoteWidget : AppWidgetProvider() {
                 views.setViewVisibility(R.id.power, shown(keys == 4 || keys == 2))
                 views.setViewVisibility(R.id.volume_down, shown(keys >= 3))
                 views.setViewVisibility(R.id.volume_up, shown(keys >= 3))
-                views.setViewVisibility(R.id.air, shown(width >= 180)) // plus étroit, le titre serait illisible
+                views.setViewVisibility(R.id.air, shown(width >= 180)) // narrower, the title would be unreadable
                 shown = height - 16
                 wide = width - 16 - 50 * keys
             } else {
@@ -111,8 +111,8 @@ open class RemoteWidget : AppWidgetProvider() {
                 views.setViewVisibility(R.id.channels, shown(channels))
                 views.setViewVisibility(R.id.lights, shown(lights))
                 if (lights) choices(context, views, controller, width)
-                // Étroit, le widget garde le volume et la lecture ; plus large, il ajoute les chaînes puis le son coupé.
-                // Minuscule, il ne garde que deux grandes touches : lecture et arrêt.
+                // Narrow, the widget keeps volume and playback; wider, it adds channels then mute.
+                // Tiny, it only keeps two large keys: playback and power off.
                 views.setViewVisibility(R.id.volume_down, shown(wide >= 120))
                 views.setViewVisibility(R.id.volume_up, shown(wide >= 120))
                 views.setViewVisibility(R.id.power_key, shown(wide < 120))
@@ -126,15 +126,15 @@ open class RemoteWidget : AppWidgetProvider() {
             }
             views.setImageViewBitmap(R.id.photo, scene(air.photo, WIDTH * shown.coerceAtLeast(30) / wide.coerceAtLeast(60)))
 
-            // Le titre prend toute la place qu'il peut : deux lignes si la hauteur le permet, et une taille accordée à sa longueur.
+            // The title takes all the room it can: two lines if the height allows, and a size matched to its length.
             val tiny = !strip && wide < 120
             val lines = if (shown >= (if (tiny) 55 else if (wide >= 230) 90 else 84)) 2 else 1
             val detail = shown >= 44 && !tiny
-            // Bas, le bloc met l'interrupteur à côté du titre et non au-dessus.
+            // When low, the block puts the power button beside the title, not above.
             val side = if (!strip && shown < 104 && wide >= 120) 52 else 12
             val fit = (wide - 12 - side) * (if (lines == 2) 1.8f else 1f) / (air.title.length.coerceAtLeast(6) * 0.47f)
             views.setInt(R.id.title, "setMaxLines", lines)
-            // Un mot trop long pour la ligne serait coupé en plein milieu.
+            // A word too long for the line would be cut in the middle.
             val word = (wide - 12 - side) / (air.title.split(' ').maxOf { it.length }.coerceAtLeast(4) * 0.52f)
             val size = minOf(minOf(fit, word), (shown - 14 - if (detail) 19 else 0) / (1.2f * lines), 28f).coerceAtLeast(if (wide >= 180) 17f else 14f)
             views.setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_DIP, size)
@@ -160,7 +160,7 @@ open class RemoteWidget : AppWidgetProvider() {
 
         private val LIGHTS = listOf("normal" to R.id.light_normal, "dim" to R.id.light_dim, "cinema" to R.id.light_cinema, "sunset" to R.id.light_sunset, "off" to R.id.light_off)
 
-        /** Étroit, le widget garde les ambiances les plus utiles devant la TV. */
+        /** Narrow, the widget keeps the moods most useful in front of the TV. */
         private fun choices(context: Context, views: RemoteViews, controller: AppController, width: Int) {
             val left = if (width >= 300) emptySet() else if (width >= 235) setOf("sunset") else if (width >= 150) setOf("sunset", "normal") else setOf("sunset", "normal", "cinema")
             val now = controller.lightAct
@@ -172,7 +172,7 @@ open class RemoteWidget : AppWidgetProvider() {
             }
         }
 
-        /** Widget des lumières seules. */
+        /** Lights-only widget. */
         fun lamps(context: Context, controller: AppController, width: Int, height: Int): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_lights)
             val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -208,7 +208,7 @@ open class RemoteWidget : AppWidgetProvider() {
 
         private fun decode(bytes: ByteArray?): Bitmap? = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 
-        /** Photo recadrée, assombrie vers le bas pour le texte, coins arrondis : un widget ne sait pas le faire lui-même. */
+        /** Cropped photo, darkened at the bottom for the text, rounded corners: a widget cannot do that itself. */
         private fun scene(photo: ByteArray?, wanted: Int): Bitmap {
             val tall = wanted.coerceIn(120, WIDTH)
             val result = Bitmap.createBitmap(WIDTH, tall, Bitmap.Config.ARGB_8888)
@@ -222,7 +222,7 @@ open class RemoteWidget : AppWidgetProvider() {
                 canvas.drawRect(0f, 0f, WIDTH.toFloat(), tall.toFloat(), paint)
                 return result
             }
-            // Les visages sont plutôt dans le tiers haut de l'image.
+            // Faces are usually in the upper third of the image.
             val high = minOf(picture.height, picture.width * tall / WIDTH)
             val wide = minOf(picture.width, high * WIDTH / tall)
             val top = (picture.height - high) * 28 / 100
@@ -236,11 +236,11 @@ open class RemoteWidget : AppWidgetProvider() {
     }
 }
 
-/** Deux cases sur deux : le titre, le volume et la lecture. */
+/** Two cells by two: title, volume and playback. */
 class SmallWidget : RemoteWidget()
 
-/** Avec les flèches, OK et les chaînes favorites. */
+/** With arrows, OK and favourite channels. */
 class LargeWidget : RemoteWidget()
 
-/** Ambiances de la pièce de la TV. */
+/** Moods for the TV's room. */
 class LightsWidget : RemoteWidget()

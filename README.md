@@ -75,7 +75,7 @@ bash tools/screens.sh --servers                        # try the interface with 
 
 With `--servers`, the phone is at http://localhost:8080 and the TV at http://localhost:8090. The screenshots can then be redone with `node tools/screenshots/art.js && node tools/screenshots/cap.js`.
 
-GitHub Actions runs all of this on every push and builds both apps and the Mac package. Code comments are in French.
+GitHub Actions runs all of this on every push and builds both apps and the Mac package.
 
 ### Signing
 

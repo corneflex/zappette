@@ -38,7 +38,7 @@ data class TvState(
     val model: String = "",
 )
 
-/** Ce que l'application attend d'une TV. L'implémentation réelle est [AndroidTvRemote]. */
+/** What the app expects of a TV. The real implementation is [AndroidTvRemote]. */
 interface TvRemote {
     val state: TvState
     fun press(key: TvKey, press: Press = Press.SHORT)
@@ -47,11 +47,11 @@ interface TvRemote {
 }
 
 /**
- * Télécommande Android TV / Google TV (protocole v2, port 6466). Garde la connexion ouverte et la rétablit seule.
- * Un seul thread lit la TV ; les écritures peuvent venir de n'importe quel thread.
+ * Android TV / Google TV remote (protocol v2, port 6466). Keeps the connection open and restores it by itself.
+ * A single thread reads the TV; writes can come from any thread.
  */
 class AndroidTvRemote(
-    /** Relue à chaque connexion : un nouvel appairage, même fait par un autre processus, la remplace. */
+    /** Read again at each connection: a new pairing, even made by another process, replaces it. */
     private val identity: () -> Identity,
     private val store: Store,
     private val port: Int = 6466,
@@ -102,8 +102,8 @@ class AndroidTvRemote(
     }
 
     /**
-     * Réessaie sans attendre. Au réveil du téléphone, la connexion peut être morte sans que rien ne l'ait signalé :
-     * si la TV n'a plus donné signe de vie, on coupe pour en ouvrir une neuve.
+     * Tries again without waiting. When the phone wakes up, the connection may be dead without anything having signalled it:
+     * if the TV has given no more sign of life, we cut it to open a new one.
      */
     fun retryNow() {
         val stale = synchronized(lock) {
@@ -114,7 +114,7 @@ class AndroidTvRemote(
         stale?.closeNow()
     }
 
-    /** Attend brièvement que la TV soit prête, utile quand l'appli ou le serveur MCP vient d'être réveillé. */
+    /** Waits briefly for the TV to be ready, useful when the app or the MCP server has just been woken. */
     fun awaitConnected(timeoutMs: Long = 5000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         retryNow()
@@ -127,7 +127,7 @@ class AndroidTvRemote(
             }
             Thread.sleep(50)
         }
-        // La TV annonce son appli et son volume juste après la connexion : sans eux, on zapperait à l'aveugle.
+        // The TV announces its app and volume just after the connection: without them, we would change channel blindly.
         while (state.link == Link.CONNECTED && (state.app.isEmpty() || state.volumeMax == 0) && System.currentTimeMillis() - connectedAt < 1000) {
             Thread.sleep(20)
         }
@@ -174,8 +174,8 @@ class AndroidTvRemote(
                 session(host) { ready = true; delay = 1000L; refusals = 0 }
             } catch (e: Exception) {
                 if (!isCurrent()) return
-                // Un refus TLS répété avant la moindre réponse : la TV ne connaît pas (ou plus) ce téléphone.
-                // Une seule fois ne prouve rien, Android signale aussi de cette façon une simple coupure réseau.
+                // A TLS refusal repeated before the slightest answer: the TV does not know this phone (any more).
+                // Once proves nothing, Android also reports a mere network drop this way.
                 refusals = if (!ready && e is SSLException) refusals + 1 else 0
                 if (refusals >= 3 || e.isCertificateChanged()) {
                     refused = used
@@ -197,7 +197,7 @@ class AndroidTvRemote(
         val pinKey = "pin.$host"
         val s = identity().connect(host, port, store.get(pinKey))
         try {
-            // La TV envoie un ping toutes les 5 s : 16 s de silence veulent dire qu'elle est partie.
+            // The TV sends a ping every 5 s: 16 s of silence mean it is gone.
             s.soTimeout = 16_000
             synchronized(lock) {
                 if (worker !== Thread.currentThread()) return
@@ -266,7 +266,7 @@ class AndroidTvRemote(
         val before: TvState
         val next: TvState
         synchronized(lock) {
-            // Une connexion abandonnée ne doit plus rien changer à l'état affiché.
+            // An abandoned connection must no longer change anything in the state shown.
             val thread = Thread.currentThread()
             if (thread is Worker && thread !== worker) return
             before = state
@@ -280,7 +280,7 @@ class AndroidTvRemote(
     companion object {
         const val NOT_RECOGNISED = "La TV ne reconnaît plus cet appareil : il faut refaire l'appairage."
 
-        // ping 1, touches 2, saisie 4, marche/arrêt 32, volume 64, ouverture de liens 512
+        // ping 1, keys 2, text input 4, power 32, volume 64, link opening 512
         private const val WANTED_FEATURES = 1 or 2 or 4 or 32 or 64 or 512
     }
 }

@@ -5,7 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Logos des applis et des radios, téléchargés à la demande : aucun n'est embarqué, ils appartiennent à leurs marques. */
+/** App and radio logos, downloaded on demand: none is bundled, they belong to their brands. */
 class Icons(
     private val apps: String = "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/",
     private val commons: String = "https://commons.wikimedia.org/wiki/Special:FilePath/",
@@ -13,7 +13,7 @@ class Icons(
 ) {
     class Known(val pkg: String, val name: String, val icon: String)
 
-    /** Image prête à afficher, ou null si on ne connaît pas de logo. */
+    /** Image ready to show, or null if no logo is known. */
     fun app(pkg: String, name: String): String? {
         val icon = (KNOWN.firstOrNull { it.pkg == pkg } ?: KNOWN.firstOrNull { normalize(it.name) == normalize(name) })?.icon.orEmpty()
         return when {
@@ -25,7 +25,7 @@ class Icons(
 
     fun station(name: String): String? = STATIONS[normalize(name)]?.let(::wiki)
 
-    /** « wiki:Fichier » est sur Wikimedia Commons, « wiki:fr:Fichier » sur Wikipédia en français. */
+    /** "wiki:File" is on Wikimedia Commons, "wiki:fr:File" on the French Wikipedia. */
     private fun wiki(icon: String): String? {
         val file = icon.removePrefix("wiki:")
         val base = if (file.startsWith("fr:")) wikipedia else commons
@@ -37,9 +37,9 @@ class Icons(
         try {
             connection.connectTimeout = 10_000
             connection.readTimeout = 15_000
-            // Wikimedia refuse les clients qui ne se nomment pas.
+            // Wikimedia refuses clients that do not name themselves.
             connection.setRequestProperty("User-Agent", "Zappette/1.15")
-            if (connection.responseCode == 404) return null // logo renommé : mieux vaut s'en passer que bloquer les autres
+            if (connection.responseCode == 404) return null // renamed logo: better do without it than block the others
             if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
             return connection.inputStream.use { it.readBytes() }
         } catch (e: IOException) {
@@ -50,7 +50,7 @@ class Icons(
     }
 
     companion object {
-        /** Applis courantes des Android TV. Le nom sert aussi à présenter celles que la TV ne donne que par leur identifiant. */
+        /** Common Android TV apps. The name also serves to present those the TV only gives by identifier. */
         val KNOWN = listOf(
             Known("com.netflix.ninja", "Netflix", "netflix"), Known("com.disney.disneyplus", "Disney+", "disney-plus"),
             Known("com.google.android.youtube.tv", "YouTube", "youtube"), Known("com.google.android.youtube.tvmusic", "YouTube Music", "youtube-music"),
@@ -77,7 +77,7 @@ class Icons(
     }
 }
 
-/** Image téléchargée, sous une forme que l'interface affiche directement. */
+/** Downloaded image, in a form the interface shows directly. */
 fun dataUrl(bytes: ByteArray): String {
     val jpeg = bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
     return "data:image/${if (jpeg) "jpeg" else "png"};base64," + encode64(bytes)

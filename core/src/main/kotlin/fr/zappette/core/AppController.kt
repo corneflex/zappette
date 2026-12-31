@@ -12,43 +12,43 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Point d'entrée unique de l'interface : [call] exécute une commande, [listener] reçoit les changements d'état. */
+/** The interface's only entry point: [call] runs a command, [listener] receives state changes. */
 class AppController(
     private val store: Store,
     private val version: String,
     ports: Ports = Ports(),
     apiUrl: String = "https://api.anthropic.com",
-    /** Réveil fourni par la plateforme, qui doit rappeler [runDue] à l'heure dite. Sans lui, un simple minuteur suffit tant que le programme tourne. */
+    /** Alarm provided by the platform, which must call [runDue] back at the set time. Without it, a simple timer is enough while the program runs. */
     alarm: ((Long?) -> Unit)? = null,
-    /** Nom sous lequel le Mac listera cet appareil. */
+    /** Name under which the Mac will list this device. */
     private val device: String = "Téléphone",
-    /** Prévient la personne, même appli fermée. */
+    /** Notifies the person, even with the app closed. */
     private val notify: (Notice) -> Unit = {},
-    /** Reçoit les erreurs imprévues des tâches de fond. Sur Android, une seule qui s'échappe ferme toute l'appli. */
+    /** Receives unexpected errors from background tasks. On Android, a single one escaping closes the whole app. */
     private val onError: (Throwable) -> Unit = {},
     now: () -> Long = System::currentTimeMillis,
-    /** Réduit une image PNG de la TV en un petit JPEG. Chaque plateforme a sa façon de faire. */
+    /** Reduces a PNG image of the TV to a small JPEG. Each platform has its own way. */
     shrink: ((ByteArray) -> ByteArray)? = null,
     cinemaUrl: String = "https://api.themoviedb.org/3",
-    /** Laisse le Wi-Fi écouter les annonces des appareils de la maison pendant une recherche. */
+    /** Lets the Wi-Fi listen to home devices' announcements during a search. */
     listening: (() -> Unit) -> Unit = { it() },
     homeCenters: List<String> = TuyaCloud.CENTERS,
     contentUrls: Contents.Urls = Contents.Urls(),
 ) {
-    /** Notification. [button] déclenche le raccourci [action] avec [value] ; vide, elle n'a pas de bouton. */
-    class Notice(val id: Int, val title: String, val text: String, val button: String = "", val action: String = "", val value: String = "", /** Écran du téléphone ouvert par un appui. */ val page: String = "")
+    /** Notification. [button] triggers shortcut [action] with [value]; empty, it has no button. */
+    class Notice(val id: Int, val title: String, val text: String, val button: String = "", val action: String = "", val value: String = "", /** Phone screen opened by a tap. */ val page: String = "")
 
     class Ports(val adb: Int = 5555, val pairing: Int = 6467, val remote: Int = 6466, val cast: Int = 8009, val mcp: Int = 8765, val relay: Int = Relay.PORT, val pilot: Int = Pilot.PORT)
 
-    /** Reçoit (nom de l'événement, données). Appelé depuis n'importe quel thread. */
+    /** Receives (event name, data). Called from any thread. */
     @Volatile var listener: ((String, JSONObject) -> Unit)? = null
 
-    /** Prévenu des mêmes changements que [listener], même quand l'interface est fermée : widget et écran verrouillé. */
+    /** Told of the same changes as [listener], even when the interface is closed: widget and lock screen. */
     @Volatile var onChange: (() -> Unit)? = null
 
     private val ports = ports
     private val identity by lazy { Identity.loadOrCreate(store) }
-    /** Celle que la TV connaît. Les appairages d'avant la version 1.5 utilisaient l'identité générale de l'appareil. */
+    /** The one the TV knows. Pairings from before version 1.5 used the device's general identity. */
     private fun tvIdentity(): Identity = Identity.load(store, TV_IDENTITY) ?: identity
     private val catalog = Catalog(store)
     private val logos = Logos()
@@ -57,7 +57,7 @@ class AppController(
             guarded {
                 actions.onStateChanged(before, after)
                 if (before.link == Link.CONNECTED && after.link == Link.CONNECTED && before.on && !after.on && follow.on) work.launch {
-                    // Une TV qui redémarre ou change d'entrée s'annonce parfois éteinte un instant.
+                    // A TV that restarts or changes input sometimes reports itself off for a moment.
                     Thread.sleep(5000)
                     if (remote.state.let { it.link != Link.CONNECTED || !it.on }) follow.tvOff()
                 }
@@ -72,7 +72,7 @@ class AppController(
             override fun stop() = cast.stop(tvHost())
         }, elsewhere = free::find, start = ::startApp, anyStation = lookup::station, hush = ::hush)
     }
-    /** Avant une chaîne : Zappette TV arrête tout ce qu'elle joue et le confirme ; sans elle, le Spotify de ce téléphone met la TV en pause. */
+    /** Before a channel: Zappette TV stops everything it plays and confirms; without it, this phone's Spotify pauses the TV. */
     private fun hush() { if (pilot.quick(Pilot.order("hush")) == null) contents.hush(store.get("tv.name").orEmpty()) }
     private val lookup = Lookup()
     private val adb by lazy { Adb(store, ports.adb) }
@@ -87,7 +87,7 @@ class AppController(
     private val house = House(store, homeCenters, listening, now = now) { publish() }
     private val follow = Follow(store, house, now)
     private val plans = Plans(store, now)
-    /** Météo, agenda, photos, vidéos et musique de ce téléphone, pour quand Zappette n'est pas à l'écran de la TV. */
+    /** This phone's weather, calendar, photos, videos and music, for when Zappette is not on the TV screen. */
     val contents by lazy { Contents(store, work, device, contentUrls, now, phone = true) { guide.clock(0, 0) } }
     private val adbTools = AdbTools(::onTv, later = later, lookup = lookup, openLink = { actions.openLink(it) }, capture = shrink?.let { { it(picture()) } })
     private val tools by lazy { Tools(actions, catalog, guide, timers, local, { remote.state }, { awaitReady() }, adbTools.all + house.tools, pilot) }
@@ -100,25 +100,25 @@ class AppController(
     private val local by lazy { LocalCommands(actions, catalog, guide, timers, ::searchTv, ::watchTv, ::player, house::command, pilot::send) }
     private val http by lazy { HttpServer(ports.mcp, ::mcpToken, mcp) }
 
-    /** Le même serveur MCP, sans transport : le Mac le relie à l'entrée et à la sortie standard. */
+    /** The same MCP server, without transport: the Mac connects it to standard input and output. */
     val mcp by lazy { Mcp(tools, version) }
     private var pairing: Pairing? = null
 
     private var nextTimer: Long? = null
     private val wakeUp = alarm ?: ::wakeInProcess
-    /** Le rendez-vous du soir demande un appareil qui se réveille tout seul : le téléphone, pas le Mac. */
+    /** The evening appointment needs a device that wakes by itself: the phone, not the Mac. */
     private val daily = alarm != null
 
-    /** Un seul réveil sert aux ordres programmés et au rendez-vous de 20 h 30. */
+    /** A single alarm serves scheduled orders and the 8:30 pm appointment. */
     private fun arm() = wakeUp(listOfNotNull(nextTimer, nextEvening(), if (daily && house.ready) plans.next() else null, if (daily) contents.nextReminder() else null).minOrNull())
 
-    // Les touches passent par une file unique pour garder leur ordre ; le reste peut prendre son temps à côté.
+    // Keys go through a single queue to keep their order; the rest can take its time alongside.
     private val keys: ExecutorService = Executors.newSingleThreadExecutor()
     private val work: ExecutorService = Executors.newCachedThreadPool()
 
     private fun guarded(block: () -> Unit) = try { block() } catch (e: Throwable) { onError(e) }
 
-    /** Tâche de fond dont personne n'attend le résultat. */
+    /** Background task whose result nobody waits for. */
     private fun ExecutorService.launch(block: () -> Unit) = execute { guarded(block) }
 
     fun start() {
@@ -128,11 +128,11 @@ class AppController(
             if (key in PLAYBACK) follow.onKey()
             if (!house.filmByTv || follow.json().getBoolean("pause")) work.launch { house.onPlayback(key) }
         }
-        // Interface fermée, une lecture par minute suffit et ménage la batterie.
+        // With the interface closed, one reading per minute is enough and spares the battery.
         watcher.scheduleWithFixedDelay({
             val tick = ticks++
             if (listener != null || onChange != null && lockWanted && tick % 6 == 0) guarded { look() }
-            // Les lumières doivent suivre une pause d'assez près, même téléphone en veille.
+            // Lights must follow a pause fairly closely, even with the phone asleep.
             if (follow.on && (listener != null || onChange != null && tick % 2 == 0 && follow.awake())) guarded { observe() }
         }, 3, 10, TimeUnit.SECONDS)
         startup = work.submit { store.get("tv.host")?.let { remote.connect(it) } }
@@ -142,26 +142,26 @@ class AppController(
     @Volatile private var startup: Future<*>? = null
 
     private fun awaitReady() {
-        startup?.get() // sans quoi un ordre donné dès le lancement croirait qu'aucune TV n'est configurée
+        startup?.get() // otherwise an order given right at launch would think no TV is configured
         remote.awaitConnected()
     }
 
-    /** À appeler quand l'appli revient à l'écran : inutile d'attendre la prochaine tentative. */
+    /** Call when the app returns to the screen: no need to wait for the next attempt. */
     fun resume() = work.launch {
         remote.retryNow()
         publish()
         if (System.currentTimeMillis() - checkedAt > 30 * 60_000L) try { checkUpdate() } catch (_: TvException) {}
     }
 
-    // ---- Mises à jour, déposées sur le Mac par son installateur
+    // ---- Updates, put on the Mac by its installer
 
     @Volatile private var update: RelayClient.App? = null
     @Volatile private var checkedAt = 0L
 
-    /** Ce que le Mac dit des trois appareils, ou null tant qu'il est trop ancien. */
+    /** What the Mac says about the three devices, or null while it is too old. */
     @Volatile private var versions: JSONObject? = null
 
-    /** Version à annoncer : celle qui manque au téléphone, à la TV ou au Mac. Vide si tout est à jour. */
+    /** Version to announce: the one the phone, TV or Mac lacks. Empty if all is up to date. */
     private fun pending(): String {
         update?.let { return it.version }
         val v = versions ?: return ""
@@ -169,7 +169,7 @@ class AppController(
         return if (v.optString("tvHas").isNotEmpty() && isNewer(v.optString("tv"), v.optString("tvHas"))) "TV " + v.optString("tv") else ""
     }
 
-    /** Les trois appareils : version installée et version prête. */
+    /** The three devices: installed version and ready version. */
     private fun updates(): JSONObject {
         if (!mac.paired) throw TvException("Associe d'abord ton Mac : c'est lui qui garde les nouvelles versions.")
         val v = mac.versions(); versions = v
@@ -185,7 +185,7 @@ class AppController(
         return out
     }
 
-    /** Fait installer sur la TV la version que le Mac tient prête. Sans accès direct, c'est la TV qui la demande, et la personne y confirme. */
+    /** Has the version the Mac holds ready installed on the TV. Without direct access, the TV asks for it, and the person confirms there. */
     private fun updateTv(): JSONObject = try {
         JSONObject().put("text", mac.install("tvUpdate").optString("text")).put("confirm", false)
     } catch (e: TvException) {
@@ -194,12 +194,12 @@ class AppController(
         JSONObject().put("text", try { pilot.send(Pilot.order("update")) } catch (_: TvException) { throw e }).put("confirm", true)
     }
 
-    /** Envoie au Mac un paquet reçu par le téléphone. À appeler hors du fil principal. */
+    /** Sends the Mac a package received by the phone. Call off the main thread. */
     fun sendPackage(file: java.io.File, onProgress: (Int) -> Unit): String = mac.sendPackage(file, onProgress)
 
-    // ---- Côté Mac : l'appli de la TV, par adb
+    // ---- Mac side: the TV app, through adb
 
-    /** Version de Zappette installée sur la TV. TV éteinte ou muette : la dernière connue. */
+    /** Zappette version installed on the TV. TV off or silent: the last known one. */
     fun tvAppVersion(): String {
         val seen = try { Regex("versionName=(\\S+)").find(onTv("dumpsys package ${Handover.PACKAGE} | grep versionName"))?.groupValues?.get(1)?.takeIf { Regex("[0-9.]+").matches(it) } } catch (_: TvException) { null }
         if (seen != null) store.put("tv.app.version", seen)
@@ -217,7 +217,7 @@ class AppController(
         return "Zappette TV $wanted est installée."
     }
 
-    /** Demande au Mac s'il tient une version plus récente. */
+    /** Asks the Mac whether it holds a newer version. */
     private fun checkUpdate(): RelayClient.App? {
         if (store.get("mac.pin") == null) return null
         val was = pending()
@@ -230,7 +230,7 @@ class AppController(
         return found
     }
 
-    /** Le Mac prépare un code pour la TV : c'est elle qui s'associe, pour n'y chercher que ses mises à jour. */
+    /** The Mac prepares a code for the TV: the TV is the one that pairs, only to look for its updates there. */
     private fun tvSend(code: String): String {
         val content = JSONObject().put("channels", catalog.channels.map { it.copy(image = "") }.let(Catalog::json)).put("pilot", pilot.introduce())
         if (house.ready) content.put("home", house.share())
@@ -239,23 +239,23 @@ class AppController(
         return Handover.send(tvHost(), code, content) + problem
     }
 
-    /** Télécharge la mise à jour dans [target]. À appeler hors du fil principal. */
+    /** Downloads the update into [target]. Call off the main thread. */
     fun fetchUpdate(target: java.io.File, onProgress: (Int) -> Unit) {
         val app = checkUpdate() ?: throw TvException("Le Mac n'a pas de version plus récente.")
         mac.download(app, target, onProgress)
         store.put("update.asked", app.version)
     }
 
-    /** À appeler quand Android vient de remplacer l'appli, ce qui l'a fermée : une notification permet de la rouvrir. */
+    /** Call when Android has just replaced the app, which closed it: a notification lets you reopen it. */
     fun updated() {
         if (store.get("update.asked") != version) return
         store.put("update.asked", null)
         notify(Notice(UPDATE, "Zappette $version est installée", "Touche pour l'ouvrir."))
     }
 
-    // ---- Rendez-vous de 20 h 30 : très bons films du soir, et nouvelle version
+    // ---- 8:30 pm appointment: very good evening films, and new version
 
-    /** Étoiles à partir desquelles un film est signalé, ou 0 pour ne rien signaler. */
+    /** Stars from which a film is announced, or 0 to announce nothing. */
     private val filmStars: Int get() = store.get("ui.films")?.toIntOrNull() ?: 4
 
     private fun nextEvening(): Long? {
@@ -276,10 +276,10 @@ class AppController(
                 filmNotice(guide.topFilms(catalog.channels, filmStars))?.let(notify)
                 break
             } catch (_: TvException) {
-                if (attempt < 3) Thread.sleep(5000) // le téléphone sort de veille, le réseau revient
+                if (attempt < 3) Thread.sleep(5000) // the phone comes out of sleep, the network returns
             }
         }
-        try { checkUpdate() } catch (_: TvException) { return } // Mac éteint ou en veille : ce sera pour demain
+        try { checkUpdate() } catch (_: TvException) { return } // Mac off or asleep: tomorrow then
         val ready = pending().ifEmpty { return }
         if (store.get("update.told") == ready) return
         store.put("update.told", ready)
@@ -303,7 +303,7 @@ class AppController(
         return remind(channel, show.title, show.start)
     }
 
-    // ---- Chaîne réellement à l'écran
+    // ---- Channel actually on screen
 
     private val watcher = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "ecran").apply { isDaemon = true } }
 
@@ -311,7 +311,7 @@ class AppController(
         get() = store.get("screen.on") == "1"
         set(value) = store.put("screen.on", if (value) "1" else null)
 
-    /** Lit la chaîne dans le journal d'OQEE, sans toucher à la TV. En cas de doute, ne change rien. */
+    /** Reads the channel in OQEE's log, without touching the TV. When in doubt, changes nothing. */
     @Synchronized
     private fun look() {
         val s = remote.state
@@ -324,16 +324,16 @@ class AppController(
             publish()
             return
         } catch (_: java.io.IOException) {
-            return // débogage coupé ou TV occupée : on reste sur la dernière chaîne demandée
+            return // debugging off or TV busy: stay on the last channel requested
         } ?: return
-        if (asked != actions.settledAt) return // on a zappé pendant la lecture
+        if (asked != actions.settledAt) return // the channel was changed during the reading
         val before = actions.lastTuned
         if (before?.number == found.number && before.seen && System.currentTimeMillis() - before.at < 60_000) return
         actions.remember(found.number, seen = true)
         if (before?.number != found.number || !before.seen) publish()
     }
 
-    /** Commande d'un outil de l'IA. Seul l'accord déjà donné sur la TV l'autorise. */
+    /** Command from an AI tool. Only consent already given on the TV allows it. */
     private fun onTv(command: String): String = onTv(command, 1024 * 1024)
 
     private fun onTv(command: String, max: Int): String {
@@ -348,14 +348,14 @@ class AppController(
         }
     }
 
-    /** Image de l'écran, telle que la TV la donne. Vide ou refusée pour une vidéo protégée. */
+    /** Screen image, as the TV gives it. Empty or refused for a protected video. */
     private fun picture(): ByteArray {
         val text = onTv("screencap -p 2>/dev/null | base64", 16 * 1024 * 1024).filter { !it.isWhitespace() }
         if (!text.startsWith("iVBOR")) throw TvException("La TV refuse de montrer cette image : la vidéo est protégée.")
         return try { decode64(text) } catch (_: IllegalArgumentException) { throw TvException("L'image de la TV est arrivée incomplète.") }
     }
 
-    /** Dit aux lumières si un film joue. Sans l'accord de la TV, seuls les films des chaînes se reconnaissent, par leur programme. */
+    /** Tells the lights whether a film is playing. Without the TV's consent, only films on channels are recognised, by their programme. */
     private fun observe() {
         val s = remote.state
         if (!house.ready || s.link != Link.CONNECTED || !s.on) return
@@ -363,7 +363,7 @@ class AppController(
         val streaming = s.app in FILM_APPS
         val channel = if (streaming) null else watching()
         if (!streaming && channel == null) return follow.see("", null)
-        // Le lecteur de la TV annonce « lecture », « chargement » ou « pause ».
+        // The TV's player announces "playing", "loading" or "paused".
         val playing = if (canLook && s.app.isNotEmpty()) try { adbTools.nowPlaying(s.app)?.optString("state") ?: "" } catch (_: TvException) { null } else null
         if (streaming) return if (playing == null) Unit else follow.see(if (playing.isEmpty()) "" else s.app, playing == "pause")
         val show = try { guide.at(channel!!.name, guide.now()) } catch (_: TvException) { return }
@@ -371,10 +371,10 @@ class AppController(
         follow.see(if (film) "${channel.number}:${show!!.start}" else "", if (playing.isNullOrEmpty()) null else playing == "pause")
     }
 
-    /** Vrai tant que les lumières doivent suivre la TV : le téléphone reste alors à son écoute. */
+    /** True while the lights must follow the TV: the phone then keeps listening to it. */
     val follows: Boolean get() = follow.on && house.ready
 
-    /** Lumières du widget : pièce de la TV et ambiances à proposer. Vide sans lumière reliée. */
+    /** Widget lights: the TV's room and moods to offer. Empty with no light connected. */
     fun lightChoices(): List<Pair<String, String>> = if (!house.ready) emptyList() else LIGHT_CHOICES
     val lightRoom: String get() = follow.room
     val lightsOn: Int get() = house.lit(follow.room)
@@ -382,13 +382,13 @@ class AppController(
 
     private fun homeJson() = house.json().put("shared", store.get(HOME_SHARED) == "1").put("follow", follow.json()).put("plans", plans.json())
 
-    /** Une image des trois sources de galeries, et d'aucune autre adresse. */
+    /** An image from the three gallery sources, and from no other address. */
     private fun imageOf(url: String): ByteArray {
         if (!CASTABLE.matches(url)) throw TvException("Cette image ne peut pas être ouverte.")
         return try { Lookup.bytes(url, 12 * 1024 * 1024) } catch (e: java.io.IOException) { throw TvException("Cette image ne s'est pas téléchargée.", e) }
     }
 
-    /** Pour la partager ou en faire un fond d'écran. À appeler hors du fil principal. */
+    /** To share it or make it a wallpaper. Call off the main thread. */
     fun fetchImage(url: String): ByteArray = imageOf(url)
 
     private fun keptImages(): JSONArray = JSONArray(store.get("images.kept") ?: "[]")
@@ -402,7 +402,7 @@ class AppController(
         return if (on) "Image gardée dans Films > Mes images." else "Image retirée."
     }
 
-    /** Trois idées pour ce soir : une à la télé, deux dans les abonnements. Chaque [turn] en propose d'autres. */
+    /** Three ideas for tonight: one on TV, two in the subscriptions. Each [turn] offers others. */
     private fun tonight(turn: Int): JSONObject {
         val late = guide.now() > guide.clock(22, 0)
         val apps = if (cinema.hasKey) try { cinema.tonight(turn, 2, late) } catch (e: TvException) { emptyList() } else emptyList()
@@ -426,7 +426,7 @@ class AppController(
 
     private fun needLook() { if (!canLook) throw TvException("Active d'abord « Lire la chaîne affichée sur la TV » dans les réglages : c'est ce qui permet ce geste.") }
 
-    /** Pour la personne : la phrase seule, sans le contenu de l'écran que l'IA, elle, doit lire. */
+    /** For the person: the sentence alone, without the screen content that the AI must read. */
     private fun gesture(block: () -> String): String {
         needLook()
         return try { brief(block()) } catch (e: TvException) { throw TvException(brief(e.message.orEmpty()), e) }
@@ -436,7 +436,7 @@ class AppController(
 
     private fun watchTv(title: String, provider: String): String = gesture { adbTools.watch(title, provider) }
 
-    /** Appli à l'écran, avec le titre qu'elle annonce si la TV a donné son accord. */
+    /** App on screen, with the title it announces if the TV gave its consent. */
     private fun nowPlaying(): JSONObject {
         val pkg = remote.state.app
         val playing = if (canLook && pkg.isNotEmpty()) try { adbTools.nowPlaying(pkg) } catch (_: TvException) { null } else null
@@ -446,14 +446,14 @@ class AppController(
 
     private fun startApp(pkg: String): Boolean = canLook && try { adbTools.open(pkg) } catch (_: TvException) { false }
 
-    /** Applis de la TV si elle a donné son accord, sinon les plus courantes. */
+    /** The TV's apps if it gave its consent, otherwise the most common ones. */
     private fun tvApps(): JSONObject {
         val installed = if (canLook) try { adbTools.installed() } catch (_: TvException) { emptyList() } else emptyList()
         val list = installed.ifEmpty { Icons.KNOWN.map { it.pkg } }
         return JSONObject().put("installed", installed.isNotEmpty()).put("items", list.toJson { put("pkg", it).put("name", Icons.nameOf(it)) })
     }
 
-    /** Identifiant chez Free d'une chaîne de la personne, pour lire son programme. */
+    /** Free's identifier for one of the person's channels, to read its programme. */
     private fun freeId(name: String): Int? {
         val channel = catalog.channels.firstOrNull { it.name == name }
         return channel?.link?.takeIf { it > 0 } ?: Oqee.id(name) ?: free.find(name)?.link
@@ -462,7 +462,7 @@ class AppController(
     private fun prepareGuide(vararg times: Long) = freeGuide.prepare(catalog.channels.filter { !guide.covers(it.name) }.mapNotNull { freeId(it.name) }, times.toList())
 
     private fun remind(channel: Channel, title: String, start: Long): String {
-        // Deux minutes d'avance, le temps d'allumer la TV.
+        // Two minutes early, time to turn the TV on.
         timers.add(maxOf(start - 120_000L, guide.now() + 1000), Timers.reminder(channel.number, "$title commence à ${Guide.hour(start)} sur ${channel.name}"))
         publish()
         return "Je te préviendrai juste avant ${Guide.hour(start)}."
@@ -490,7 +490,7 @@ class AppController(
         return "C'est autorisé : Zappette lit maintenant la chaîne à l'écran."
     }
 
-    // ---- Ordres programmés et raccourcis (widget, tuile, partage)
+    // ---- Scheduled orders and shortcuts (widget, tile, sharing)
 
     private val clock by lazy { Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "timers").apply { isDaemon = true } } }
     private var wake: ScheduledFuture<*>? = null
@@ -503,7 +503,7 @@ class AppController(
     val hasTimers: Boolean get() = timers.all.isNotEmpty() || running.get() > 0
     private val running = AtomicInteger()
 
-    /** Exécute les ordres arrivés à échéance, puis appelle [done]. Insiste un peu si la TV tarde à répondre. */
+    /** Runs orders that are due, then calls [done]. Insists a little if the TV is slow to answer. */
     fun runDue(done: () -> Unit) {
         running.incrementAndGet()
         work.launch {
@@ -519,7 +519,7 @@ class AppController(
                         if (plan.act != "cinema" || !house.filmOn) house.ambience(plan.act, plan.room)
                         break
                     } catch (e: TvException) {
-                        if (attempt == 1) Thread.sleep(4000) // le Wi-Fi sort de veille
+                        if (attempt == 1) Thread.sleep(4000) // the Wi-Fi comes out of sleep
                         else listener?.invoke("notice", JSONObject().put("text", "Un horaire de lumière n'a pas pu se faire. ${e.message}"))
                     }
                 }
@@ -550,11 +550,11 @@ class AppController(
         }
     }
 
-    /** Raccourci lancé hors de l'interface. [done] reçoit la phrase à montrer, ou null s'il n'y a rien à dire. */
+    /** Shortcut run outside the interface. [done] receives the sentence to show, or null if there is nothing to say. */
     fun shortcut(action: String, value: String, done: (String?) -> Unit) = work.launch {
         done(
             try {
-                if (action != "remind" && action != "light" && action != "music") awaitReady() // un rappel ou une lumière se passe de la TV
+                if (action != "remind" && action != "light" && action != "music") awaitReady() // a reminder or a light does not need the TV
                 when (action) {
                     "remind" -> remindFilm(value)
                     "key" -> { TvKey.valueOf(value).let { actions.onKey(it); remote.press(it) }; null }
@@ -575,23 +575,23 @@ class AppController(
         )
     }
 
-    /** Chaîne voisine dans la liste de la personne, comme les flèches de l'interface. */
+    /** Neighbouring channel in the person's list, like the interface's arrows. */
     private fun step(by: Int) {
         val list = catalog.channels
         val at = list.indexOfFirst { it.number == watching()?.number }
         if (at < 0) remote.press(if (by > 0) TvKey.CHANNEL_UP else TvKey.CHANNEL_DOWN) else actions.tune(list[Math.floorMod(at + by, list.size)])
     }
 
-    /** Ce que montrent le widget et l'écran verrouillé. [start] et [end] valent 0 sans programme connu. */
+    /** What the widget and lock screen show. [start] and [end] are 0 with no known programme. */
     class OnAir(val title: String, val detail: String, val start: Long, val end: Long, val logo: ByteArray?, val photo: ByteArray?, val track: Track? = null)
 
-    /** Musique ou vidéo lue par Zappette sur la TV, en millisecondes. [skips] : il y a un titre d'après. */
+    /** Music or video played by Zappette on the TV, in milliseconds. [skips]: there is a next track. */
     class Track(val playing: Boolean, val at: Long, val length: Long, val skips: Boolean, val video: Boolean)
 
-    /** Zappette est à l'écran de la TV : ce qu'elle joue peut changer à tout moment. */
+    /** Zappette is on the TV screen: what it plays can change at any time. */
     val zappetteShown: Boolean get() = remote.state.let { it.link == Link.CONNECTED && it.on && it.app == Handover.PACKAGE } && pilot.known
 
-    /** Zappette est à l'écran de la TV : elle répond, pour que les deux montrent la même chose. Sinon ce téléphone répond seul, tout de suite, sans rien ouvrir. */
+    /** Zappette is on the TV screen: it answers, so that both show the same thing. Otherwise this phone answers alone, at once, without opening anything. */
     private fun readContent(a: JSONObject): JSONObject {
         if (zappetteShown) {
             val r = try { pilot.read(a) } catch (e: TvException) { if (a.getString("what").startsWith("music") && "relié" in e.message.orEmpty() && contents.spotify.linked) JSONObject() else throw e }
@@ -600,7 +600,7 @@ class AppController(
         return contents.here(a).also { if (a.getString("what") == "agenda") arm() }
     }
 
-    /** Fait passer la musique sur la TV ou sur ce téléphone, au même endroit du titre. Ouvre Spotify là où il n'est pas prêt, puis l'attend. */
+    /** Moves the music to the TV or to this phone, at the same point of the track. Opens Spotify where it is not ready, then waits for it. */
     private fun handMusic(toTv: Boolean): String {
         if (toTv) { awaitReady(); if (!remote.state.on) actions.launchZappette("musique") }
         for (attempt in 0..12) {
@@ -619,7 +619,7 @@ class AppController(
         throw TvException(if (toTv) "Spotify ne répond pas sur la TV. Y est-il installé et connecté à ton compte ?" else "Spotify ne répond pas sur ce téléphone. Ouvre-le une fois, puis recommence.")
     }
 
-    /** État technique pour un signalement. Ni nom, ni adresse, ni compte, ni titre : seulement ce qui aide à trouver la panne. */
+    /** Technical state for a report. No name, address, account or title: only what helps find the fault. */
     private fun report(): JSONObject {
         val s = remote.state
         val out = JSONObject().put("version", version).put("tv", s.link.name).put("on", s.on).put("model", s.model).put("zappette", zappetteShown).put("known", pilot.known).put("mac", mac.paired).put("screen", canLook)
@@ -630,9 +630,9 @@ class AppController(
 
     private val filmsBusy = java.util.concurrent.atomic.AtomicBoolean()
     @Volatile private var filmsAt = 0L
-    /** Films aimés, vus ou gardés : les mêmes sur la TV et ici, dès que l'un des deux change. */
+    /** Films liked, seen or kept: the same on the TV and here, as soon as either changes. */
     private fun meetFilms(tv: JSONObject) {
-        if (!tv.has("marks")) return // une TV plus ancienne garde les siens
+        if (!tv.has("marks")) return // an older TV keeps its own
         fun mark(key: String) = store.get(key)?.toLongOrNull() ?: -1
         val mine = mark("cinema.met.mine"); val theirs = mark("cinema.met.tv")
         if (cinema.latest <= mine && tv.getLong("marks") <= theirs || System.currentTimeMillis() - filmsAt < 4000 || !filmsBusy.compareAndSet(false, true)) return
@@ -648,26 +648,26 @@ class AppController(
             } catch (_: TvException) {} finally { filmsBusy.set(false) }
         }
     }
-    /** La même liste que « garde ça pour après », pour que l'IA la connaisse aussi. */
+    /** The same list as "keep that for later", so that the AI knows it too. */
     private fun keepLater(title: String, on: Boolean) {
         if (on) later.add(title, "", "") else later.items().firstOrNull { it.link.isEmpty() && normalize(it.title) == normalize(title) }?.let(later::remove)
     }
 
     @Volatile private var metAt = 0L
-    /** La TV et le téléphone se racontent ce qu'ils ont fait chacun de leur côté : vidéos commencées, gardées, chaînes suivies. */
+    /** The TV and the phone tell each other what each did on its own: videos started, kept, channels followed. */
     private fun meetTv() {
         val ops = contents.videos.todo()
         if (!zappetteShown || System.currentTimeMillis() - metAt < if (ops.length() > 0) 5000 else 120_000) return
         metAt = System.currentTimeMillis()
         work.launch {
-            // Une demande à la TV est limitée en taille : la suite partira au passage suivant.
+            // A request to the TV is limited in size: the rest will go on the next pass.
             val sent = JSONArray(); for (i in 0 until minOf(ops.length(), 60)) sent.put(ops.get(i))
-            // Une TV plus ancienne ne connaît pas cette demande : chacun garde alors ses vidéos.
+            // An older TV does not know this request: each then keeps its own videos.
             try { pilot.read(JSONObject().put("what", "videosSync").put("ops", sent)).optJSONObject("data")?.let { contents.met(it, sent) } } catch (_: TvException) {}
         }
     }
 
-    /** Peut télécharger le guide et une photo : à appeler hors du fil principal. */
+    /** May download the guide and a photo: call off the main thread. */
     fun onAir(): OnAir {
         val s = remote.state
         val live = s.link == Link.CONNECTED
@@ -675,7 +675,7 @@ class AppController(
             return OnAir(p.getString("title"), p.optString("detail").ifEmpty { "Zappette" }, 0, 0, null, p.optString("image").takeIf { it.startsWith("https://") }?.let(::photo),
                 Track(p.optBoolean("playing"), p.optLong("at"), p.optLong("length"), p.optBoolean("skips"), p.optString("kind") == "video"))
         }
-        // TV injoignable : ce qui a été demandé il y a longtemps n'est sûrement plus à l'écran.
+        // TV unreachable: what was requested long ago is surely no longer on screen.
         val channel = watching()?.takeIf { live || System.currentTimeMillis() - (actions.lastTuned?.at ?: 0) < 3 * 3_600_000L }
         if (channel == null) {
             val app = if (live && s.on) catalog.apps.firstOrNull { it.pkg == s.app } else null
@@ -701,18 +701,18 @@ class AppController(
         return try { download(url, 1024 * 1024).also { lastPhoto = url to it } } catch (_: java.io.IOException) { null }
     }
 
-    /** Commandes sur l'écran verrouillé, actives sauf si la personne les a refusées. */
+    /** Controls on the lock screen, active unless the person refused them. */
     val lockWanted: Boolean get() = store.get("ui.lock") != "0"
     val tvOn: Boolean get() = remote.state.on
     val volume: Pair<Int, Int> get() = remote.state.let { it.volume to it.volumeMax }
 
-    /** Chaînes à proposer dans le widget : les favorites, puis les premières. Le logo est un PNG, ou null. */
+    /** Channels to offer in the widget: favourites, then the first ones. The logo is a PNG, or null. */
     fun shortcutChannels(count: Int): List<Pair<Channel, ByteArray?>> =
         catalog.channels.sortedByDescending { it.favorite }.take(count).map { it to store.getBlob("image.${it.image}") }
 
     val connected: Boolean get() = remote.state.link == Link.CONNECTED
 
-    /** Touche envoyée par la plateforme elle-même (boutons de volume du téléphone). */
+    /** Key sent by the platform itself (the phone's volume buttons). */
     fun press(key: TvKey) = keys.launch { try { actions.onPlayback(key); remote.press(key) } catch (_: TvException) {} }
 
     fun call(method: String, args: JSONObject, reply: (Boolean, Any) -> Unit) {
@@ -724,7 +724,7 @@ class AppController(
                 reply(false, describe(e))
             } catch (e: Error) {
                 onError(e)
-                // Mieux vaut un message qu'une appli qui se ferme.
+                // Better a message than an app that closes.
                 reply(false, "Erreur interne : ${e.javaClass.simpleName} ${e.message.orEmpty()} (${e.stackTrace.take(4).joinToString(" < ") { it.fileName + ":" + it.lineNumber }})")
             }
         }
@@ -855,7 +855,7 @@ class AppController(
         }
         "tvLaunch" -> { awaitReady(); actions.launchZappette() }
         "tvPage" -> { awaitReady(); actions.showPage(a.getString("page")) }
-        // Le plus court chemin vers une page : la liaison directe, sinon un lien, sinon allumer la TV dessus.
+        // The shortest way to a page: the direct connection, otherwise a link, otherwise turn the TV on at it.
         "tvGo" -> {
             awaitReady()
             val page = a.getString("page"); require(page in Handover.PAGES)
@@ -867,7 +867,7 @@ class AppController(
             s.put("check", pilot.check)
         }
         "pilotRead" -> readContent(a)
-        // Le lecteur du téléphone garde ses propres listes : la TV les apprend à la prochaine rencontre.
+        // The phone's player keeps its own lists: the TV learns them at the next meeting.
         "phoneVideo" -> contents.here(a.also { require(it.getString("what").startsWith("video")) })
         "videoHand" -> {
             awaitReady()
@@ -959,13 +959,13 @@ class AppController(
         else -> throw IllegalArgumentException("Commande inconnue : $method")
     }
 
-    /** Tient le Mac au courant d'une nouvelle liste. S'il dort, elle partira au prochain changement. */
+    /** Keeps the Mac informed of a new list. If it is asleep, the list will go at the next change. */
     private fun shareHome(clear: Boolean = false) {
         if (!mac.paired || !clear && store.get(HOME_SHARED) != "1") return
         work.launch { try { mac.home(if (clear) emptyHome() else house.share()) } catch (_: TvException) {} }
     }
 
-    /** Un scénario d'exemple, ajouté une seule fois. */
+    /** A sample scenario, added only once. */
     private fun addCinema(): String {
         if (catalog.findScenario("Cinéma") == null) catalog.saveScenarios(catalog.scenariosJson().put(JSONObject().put("name", "Cinéma").put("steps", "mode cinéma")))
         return "1"
@@ -975,7 +975,7 @@ class AppController(
         show.toJson().put("number", channel.number).put("day", if (show.start > guide.clock(23, 59) + 5 * 3_600_000L) "Demain" else "")
     }
 
-    /** Programme de chaque chaîne, pour l'écran Chaînes. */
+    /** Each channel's programme, for the Channels screen. */
     private fun guideFor(moment: String): JSONObject {
         val result = JSONObject()
         val time = guide.now()
@@ -989,7 +989,7 @@ class AppController(
         return result
     }
 
-    /** Programme de toutes les chaînes entre deux heures, pour la grille. */
+    /** Programme of all channels between two times, for the grid. */
     private fun gridFor(from: Long, to: Long): JSONObject {
         val end = minOf(to, from + 12 * 3_600_000L)
         prepareGuide(from - 3 * 3_600_000L, from + 3 * 3_600_000L)
@@ -1006,12 +1006,12 @@ class AppController(
         return result
     }
 
-    // ---- Appairage
+    // ---- Pairing
 
     private fun pairStart(host: String, name: String): Any? {
         if (host.isEmpty()) throw TvException("Indique l'adresse IP de la TV.")
         pairing?.close()
-        // La TV ne garde qu'un appareil par nom : partagé, il ferait oublier le téléphone en appairant le Mac, et inversement.
+        // The TV keeps only one device per name: if shared, pairing the Mac would make it forget the phone, and vice versa.
         val own = Identity.load(store, TV_IDENTITY) ?: Identity.create("zappette-" + ByteArray(4).also { SecureRandom().nextBytes(it) }.toHex())
         val attempt = Pairing(own, host, ports.pairing)
         try {
@@ -1044,27 +1044,27 @@ class AppController(
         return "TV appairée."
     }
 
-    // ---- IA
+    // ---- AI
 
-    /** L'interface envoie une photo JPEG déjà réduite, sous forme d'adresse data:. */
+    /** The interface sends an already reduced JPEG photo, as a data: address. */
     private fun tvPhoto(data: String): ByteArray {
         val bytes = try { decode64(data.substringAfter("base64,", "")) } catch (_: IllegalArgumentException) { ByteArray(0) }
         if (!Relay.isPhoto(bytes)) throw TvException("Cette photo ne peut pas être envoyée. Reprends-la.")
         return bytes
     }
 
-    /** [note] : bouton touché dans une interface de l'IA, ou interface qu'elle a mal écrite. */
+    /** [note]: button tapped in an AI interface, or interface it wrote badly. */
     private fun ask(question: String, photo: ByteArray? = null, voice: Boolean = false, note: String = ""): JSONObject {
         val text = question.ifEmpty { if (photo == null) "" else PHOTO_ONLY }
         if (text.isEmpty()) throw TvException("Écris ou dicte une demande.")
-        // Un ordre simple pour la maison n'a pas besoin de l'IA : il part tout de suite, même sans le Mac.
+        // A simple order for the home does not need the AI: it goes at once, even without the Mac.
         if (photo == null && note.isEmpty() && house.ready && local.touchesHome(text)) {
             if (!local.homeOnly(text)) awaitReady()
             return JSONObject().put("answer", local.run(text)!!.joinToString(" ").also { publish() })
         }
         if (viaMac) {
             val answer = mac.ask((text + note + context(text) + taste(text + note)).framed(voice), newTalk, photo) {
-                // Le Mac a pu zapper : la télécommande doit le savoir aussi.
+                // The Mac may have changed channel: the remote must know it too.
                 TUNED.find(it)?.let { m -> actions.remember(m.groupValues[1].toInt()); publish() }
                 listener?.invoke("action", JSONObject().put("text", it))
             }
@@ -1086,10 +1086,10 @@ class AppController(
         return JSONObject().put("answer", done.joinToString(" "))
     }
 
-    /** À voix haute, une réponse courte ; à l'écran, une interface possible. */
+    /** Aloud, a short answer; on screen, an interface is possible. */
     private fun String.framed(voice: Boolean) = (if (voice) SPOKEN else Ui.READY).let { if (length + it.length < Relay.MAX_QUESTION) this + it else this }
 
-    /** Distribution d'un film, ou personnes citées. Wikipédia complète TMDB, et le remplace sans clé. */
+    /** A film's cast, or people mentioned. Wikipedia completes TMDB, and replaces it when there is no key. */
     private fun people(film: String, names: List<String>): JSONObject {
         if (film.isNotBlank() && (cinema.hasKey || names.isEmpty())) cinema.cast(film)?.let { return it }
         val found = if (cinema.hasKey) cinema.people(names) else names.map { JSONObject().put("name", it).put("photo", "") }
@@ -1099,7 +1099,7 @@ class AppController(
         return JSONObject().put("title", "").put("people", JSONArray(found))
     }
 
-    /** Images d'un film, d'une personne ou d'un article, avec de quoi ouvrir la fiche. */
+    /** Images of a film, a person or an article, with what it takes to open the sheet. */
     private fun gallery(film: String, person: String, subject: String): JSONObject {
         if (film.isNotEmpty()) {
             val found = cinema.title(film) ?: throw TvException("Titre introuvable : $film.")
@@ -1114,7 +1114,7 @@ class AppController(
         val name = subject.ifEmpty { person }
         val first = encyclopedia.pictures(listOf(name)).filter { it.getString("photo").isNotEmpty() }
         val files = encyclopedia.gallery(name)
-        // L'image principale ouvre la galerie, une seule fois.
+        // The main image opens the gallery, only once.
         return JSONObject().put("items", JSONArray(first + files.filter { f -> first.none { it.getString("full") == f.getString("full") } }))
     }
 
@@ -1126,14 +1126,14 @@ class AppController(
         return result
     }
 
-    /** Abonnements et goûts, ajoutés seulement quand la question porte sur quelque chose à regarder. */
+    /** Subscriptions and tastes, added only when the question is about something to watch. */
     private fun taste(text: String): String {
         if (!cinema.hasKey || !TO_WATCH.containsMatchIn(text)) return ""
         val note = "\n\n[Note de l'appli : ${cinema.context()}]"
         return if (text.length + note.length + 300 > Relay.MAX_QUESTION) "" else note
     }
 
-    /** Le Mac ignore ce qui a été demandé depuis le téléphone. */
+    /** The Mac does not know what was asked from the phone. */
     private fun context(text: String): String {
         look()
         val name = watching()?.name ?: return ""
@@ -1142,7 +1142,7 @@ class AppController(
         return if (text.length + note.length > Relay.MAX_QUESTION) "" else note
     }
 
-    /** Dernière chaîne demandée, si la télévision en direct semble toujours à l'écran. */
+    /** Last channel requested, if live television still seems to be on screen. */
     private fun watching(): Channel? {
         val s = remote.state
         val tuner = actions.tunerPackage
@@ -1157,7 +1157,7 @@ class AppController(
 
     // ---- MCP
 
-    /** Démarre le serveur. Côté Android, un service de premier plan le garde en vie. */
+    /** Starts the server. On Android, a foreground service keeps it alive. */
     fun startMcp(loopbackOnly: Boolean = false) { http.start(loopbackOnly); store.put("mcp.on", "1"); publish() }
     fun stopMcp() { http.stop(); store.put("mcp.on", null); publish() }
     val mcpWanted: Boolean get() = store.get("mcp.on") == "1"
@@ -1168,7 +1168,7 @@ class AppController(
 
     fun mcpUrl(): String = "http://${localAddress() ?: "adresse-du-telephone"}:${ports.mcp}/mcp"
 
-    // ---- État
+    // ---- State
 
     private fun tvHost() = store.get("tv.host") ?: throw TvException("Aucune TV n'est configurée.")
 
@@ -1177,7 +1177,7 @@ class AppController(
         onChange?.invoke()
     }
 
-    /** Force de la vibration des touches, de 0 (coupée) à 3. */
+    /** Strength of the key vibration, from 0 (off) to 3. */
     val haptic: Int get() = store.get("ui.haptic")?.toIntOrNull() ?: 2
 
     private fun snapshot(): JSONObject {
@@ -1236,24 +1236,24 @@ class AppController(
         private const val HOME_SHARED = "home.shared"
         private fun emptyHome() = JSONObject().put("devices", JSONArray()).put("labels", JSONObject())
         private val PLAYBACK = setOf(TvKey.PLAY, TvKey.PAUSE, TvKey.PLAY_PAUSE)
-        /** Applis où ce qui joue est presque toujours un film ou un épisode. YouTube et la musique n'en sont pas. */
+        /** Apps where what plays is almost always a film or an episode. YouTube and music are not among them. */
         private val FILM_APPS = setOf("com.netflix.ninja", "com.disney.disneyplus", "com.amazon.amazonvideo.livingroom", "com.apple.atve.androidtv.appletv", "com.canal.android.canal", "com.wbd.stream", "com.cbs.ca",
             "com.crunchyroll.crunchyroid", "com.google.android.videos", "fr.francetv.pluzz", "fr.tf1.mytf1", "fr.m6.m6replay", "tv.arte.plus7", "com.plexapp.android", "org.videolan.vlc", "org.xbmc.kodi")
         private val LIGHT_CHOICES = listOf("normal" to "Normal", "dim" to "Tamisée", "cinema" to "Cinéma", "sunset" to "Soleil", "off" to "Éteindre")
         private const val FILMS = 900
         private const val UPDATE = 901
-        /** Au-delà de ce retard, prévenir des films du soir n'a plus d'intérêt. */
+        /** Beyond this delay, announcing the evening films is no longer of interest. */
         private const val EVENING = 45 * 60_000L
         private const val TV_IDENTITY = "identity.tv"
 
-        /** Ces demandes aboutissent même si la TV est éteinte. */
+        /** These requests succeed even if the TV is off. */
         private val TO_WATCH = Regex("films?\\b|s[ée]ries?\\b|regarder|\\bvoir\\b|conseil|propose|recommand|id[ée]e|soir|netflix|prime|disney", RegexOption.IGNORE_CASE)
         private val GUIDE_ONLY = Regex("ce soir|demain|en ce moment|programme|annule|\\bdans \\d+|\\d ?h", RegexOption.IGNORE_CASE)
 
         const val PHOTO_ONLY = "Voici ce que ma TV affiche. Dis-moi ce que tu vois et ce que je peux faire."
         val MODELS = listOf("claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6")
 
-        /** Adresse de cet appareil sur le Wi-Fi, de préférence à celles d'un VPN ou du réseau mobile. */
+        /** This device's address on the Wi-Fi, in preference to those of a VPN or the mobile network. */
         fun localAddress(): String? = try {
             NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback }

@@ -14,7 +14,7 @@ import android.os.PowerManager
 import fr.zappette.core.TvException
 import kotlin.concurrent.thread
 
-/** Garde le serveur MCP joignable quand l'appli n'est plus à l'écran. */
+/** Keeps the MCP server reachable when the app is no longer on screen. */
 class McpService : Service() {
     private var wake: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
@@ -28,11 +28,11 @@ class McpService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        // Obligatoire dès le démarrage, même si on s'arrête juste après : sinon Android tue l'application.
+        // Mandatory right at start, even if we stop just after: otherwise Android kills the application.
         try {
             startForeground(1, notification())
         } catch (_: IllegalStateException) {
-            // Android refuse parfois de relancer un service en arrière-plan : il repartira à l'ouverture de l'appli.
+            // Android sometimes refuses to restart a background service: it will start again when the app opens.
             stopSelf()
             return START_NOT_STICKY
         }

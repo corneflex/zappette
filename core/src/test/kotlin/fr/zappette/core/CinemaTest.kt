@@ -10,7 +10,7 @@ import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.util.Collections
 
-/** Faux TMDB, avec la forme des vraies réponses. */
+/** Fake TMDB, with the shape of the real answers. */
 class FakeTmdb(port: Int = 0) {
     val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
     private fun movie(id: Int, title: String, vote: Double = 7.5, year: String = "2021") = JSONObject().put("id", id).put("title", title).put("original_title", title)
@@ -60,7 +60,7 @@ class FakeTmdb(port: Int = 0) {
         executor = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
         start()
     }
-    /** Un numéro stable par titre cherché. */
+    /** A stable number per title searched. */
     private fun found(q: Map<String, String>) = normalize(q.getValue("query")).let { if (it == "dune") 0 else (it.hashCode() and 0xffff) * 10 }
     val url get() = "http://127.0.0.1:${server.address.port}/3"
 
@@ -78,9 +78,9 @@ class CinemaTest {
         assertEquals(listOf("Une Cinéaste:Sa série"), look("montre-moi une série de Une Cinéaste ?"))
         assertEquals(listOf("Avec Une Cinéaste:Petit rôle"), look("avec Une Cinéaste"))
         assertEquals(listOf("Hayao Miyazaki:Son film"), look("Un film de Miyazaki"))
-        // Le nom seul donne la personne, puis les titres qui lui ressemblent.
+        // The name alone gives the person, then the titles that resemble it.
         assertEquals(listOf("Une Cinéaste:Son film,Sa série", "Films et séries:Une cinéaste au travail"), look("Une Cinéaste"))
-        // Un titre reste un titre, même s'il commence comme une phrase.
+        // A title remains a title, even if it starts like a sentence.
         assertTrue(tmdb.asked.none { "query=battre mon coeur" in it }); look("De battre mon coeur s'est arrêté"); assertTrue(tmdb.asked.any { "query=De battre mon coeur s'est arrêté" in it })
         look("Le film d'Almodovar"); assertTrue(tmdb.asked.any { "query=Almodovar" in it })
         fails { cinema.look(" ") }
@@ -142,7 +142,7 @@ class CinemaTest {
         assertEquals(setOf("you", "NETFLIX", "best", "rent"), rows.keys)
         assertEquals(listOf("movie", "tv"), rows.getValue("NETFLIX").take(2).map { it.getString("kind") })
         assertEquals("Netflix", rows.getValue("NETFLIX")[0].getString("service"))
-        // Les deux formules de Netflix, mais ni la boutique d'Amazon ni les options payantes.
+        // Both Netflix plans, but neither Amazon's shop nor the paid options.
         assertTrue(tmdb.asked.any { "with_watch_providers=8|1796" in it && "watch_region=FR" in it })
         assertTrue(tmdb.asked.any { "/discover/movie" in it && "with_watch_monetization_types=rent" in it && "with_watch_providers" !in it })
         assertFalse(tmdb.asked.any { "1825" in it })
@@ -188,7 +188,7 @@ class CinemaTest {
         assertEquals(listOf(8), cinema.find(listOf("Dune (2021)")).map { it.getInt("id") })
         assertEquals(listOf(7), cinema.find(listOf("Dune")).map { it.getInt("id") })
         assertEquals(0, cinema.find(listOf("Dune (1950)")).length())
-        assertEquals(1, cinema.find(listOf("The Killer (2023)\nKiller (2021)")).length()) // une seule carte par titre cité
+        assertEquals(1, cinema.find(listOf("The Killer (2023)\nKiller (2021)")).length()) // a single card per title mentioned
         assertEquals(1, cinema.find(listOf("Le Phare (2021)", "le phare (2021)", "Le Phare (2021)")).length())
     }
 
@@ -208,7 +208,7 @@ class CinemaTest {
         assertEquals("", cast.getJSONArray("people").getJSONObject(2).getString("photo"))
         assertNull(cinema.cast("?"))
         val people = cinema.people(listOf("Zoé Un", "Inconnu Deux"))
-        // Le premier résultat porte un autre nom : il ne doit jamais prêter son visage.
+        // The first result has another name: it must never lend its face.
         assertEquals(listOf(81, 81), people.map { it.getInt("id") })
         assertEquals("", people[1].getString("photo"))
         val person = cinema.person(81)

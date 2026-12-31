@@ -7,9 +7,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-/** Séries suivies : ce qui sort sur les plateformes, et ce qui passe à la télévision. */
+/** Followed series: what comes out on platforms, and what is on television. */
 class Series(private val store: Store, private val now: () -> Long) {
-    /** Passage à la télévision : la chaîne et l'heure. */
+    /** Television broadcast: the channel and time. */
     class Airing(val channel: String, val start: Long)
 
     private fun saved(): List<JSONObject> = store.get(KEY)?.let { JSONArray(it).map { s -> s } }.orEmpty()
@@ -18,7 +18,7 @@ class Series(private val store: Store, private val now: () -> Long) {
     val any: Boolean get() = store.get(KEY) != null
     fun has(id: Int) = saved().any { it.getInt("id") == id }
 
-    /** Vrai si la série est maintenant suivie. */
+    /** True if the series is now followed. */
     @Synchronized
     fun toggle(a: JSONObject): Boolean {
         val id = a.getInt("id")
@@ -30,12 +30,12 @@ class Series(private val store: Store, private val now: () -> Long) {
         return added
     }
 
-    /** Affiches des séries suivies, celle dont l'épisode est le plus proche d'abord. */
+    /** Posters of the followed series, the one with the closest episode first. */
     fun json(): JSONArray = JSONArray(saved().map { s -> JSONObject(s.toString()).apply { remove("airs"); put("note", note(s)); put("soon", soon(s)) } }.sortedBy { s ->
         s.optJSONObject("next")?.let { day(it.getString("date")) }?.takeIf { it >= today() } ?: Long.MAX_VALUE
     })
 
-    /** Quelques mots sur l'affiche, seulement s'il se passe quelque chose cette semaine. */
+    /** A few words on the poster, only if something happens this week. */
     private fun soon(s: JSONObject): String {
         val next = s.optJSONObject("next")?.let { day(it.getString("date")) }?.takeIf { it >= today() && it < today() + 7 * 24 * HOUR }
         val last = s.optJSONObject("last")?.let { day(it.getString("date")) }?.takeIf { it > today() - 7 * 24 * HOUR }
@@ -55,7 +55,7 @@ class Series(private val store: Store, private val now: () -> Long) {
 
     private fun tag(e: JSONObject) = "saison ${e.getInt("season")}, épisode ${e.getInt("number")}"
 
-    /** Relit tout au plus toutes les six heures. [episodes] et [airings] peuvent échouer : la dernière réponse reste. */
+    /** Reads everything again at most every six hours. [episodes] and [airings] may fail: the last answer stays. */
     fun refresh(force: Boolean = false, episodes: (Int) -> JSONObject, airings: (Set<String>) -> Map<String, List<Airing>>) {
         val list = saved()
         val stale = list.filter { force || now() - it.optLong("at") >= 6 * HOUR }
@@ -63,7 +63,7 @@ class Series(private val store: Store, private val now: () -> Long) {
         val fresh = stale.map { s -> s.getInt("id") to try { episodes(s.getInt("id")) } catch (_: TvException) { null } }.toMap()
         val shown = try { airings(list.map { normalize(it.getString("title")) }.toSet()) } catch (_: TvException) { null }
         synchronized(this) {
-            // La liste a pu changer pendant la lecture : seules les séries toujours suivies sont complétées.
+            // The list may have changed during the reading: only series still followed are completed.
             save(saved().map { s ->
                 val o = JSONObject(s.toString())
                 fresh[s.getInt("id")]?.let { e -> for (k in listOf("last", "next", "service", "ended")) o.put(k, e.opt(k) ?: JSONObject.NULL) }
@@ -74,7 +74,7 @@ class Series(private val store: Store, private val now: () -> Long) {
         }
     }
 
-    /** À annoncer : la veille au soir n'intéresse personne, donc le jour même dès 18 h, et cinq minutes avant un passage à la télé. */
+    /** To announce: the evening before interests nobody, so the same day from 6 pm, and five minutes before a TV broadcast. */
     fun notes(): List<Reminders.Note> = saved().flatMap { s ->
         val title = s.getString("title")
         val out = listOfNotNull(s.optJSONObject("last"), s.optJSONObject("next")).mapNotNull { e ->

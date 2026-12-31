@@ -6,7 +6,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-/** Le strict nécessaire de protobuf pour parler à la TV, sans dépendance ni génération de code. */
+/** The bare minimum of protobuf to talk to the TV, without a dependency or code generation. */
 class ProtoWriter {
     private val out = ByteArrayOutputStream()
 
@@ -33,7 +33,7 @@ class ProtoWriter {
 
 fun proto(build: ProtoWriter.() -> Unit): ByteArray = ProtoWriter().apply(build).toByteArray()
 
-/** Message décodé : numéro de champ -> dernière valeur reçue (Long ou ByteArray). */
+/** Decoded message: field number -> last value received (Long or ByteArray). */
 class ProtoMessage private constructor(private val fields: Map<Int, Any>) {
     fun has(field: Int) = field in fields
     fun long(field: Int): Long = fields[field] as? Long ?: 0L
@@ -102,7 +102,7 @@ internal fun readExactly(input: InputStream, size: Int): ByteArray {
 
 private const val MAX_FRAME = 1 shl 20
 
-/** Trames de la télécommande Android TV : longueur en varint puis message. */
+/** Android TV remote frames: length as a varint then message. */
 internal fun OutputStream.writeDelimited(message: ByteArray) {
     val frame = ByteArrayOutputStream(message.size + 5)
     writeVarint(frame, message.size.toLong())

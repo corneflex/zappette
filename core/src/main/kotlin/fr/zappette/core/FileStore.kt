@@ -5,8 +5,8 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /**
- * Stockage dans un fichier JSON lisible par son seul propriétaire, pour un ordinateur. Sans fichier, tout reste en mémoire.
- * Plusieurs processus se le partagent (Claude Desktop, Claude Code, le relais) : chaque écriture repart du contenu actuel.
+ * Storage in a JSON file readable only by its owner, for a computer. Without a file, everything stays in memory.
+ * Several processes share it (Claude Desktop, Claude Code, the relay): each write starts again from the current content.
  */
 class FileStore(private val file: File?) : Store {
     private var data = JSONObject()
@@ -31,7 +31,7 @@ class FileStore(private val file: File?) : Store {
             guard.channel.lock().use {
                 if (file.isFile) data = JSONObject(file.readText())
                 data.put(key, value)
-                // Écrire à côté puis renommer : une coupure ne peut pas laisser un fichier à moitié écrit.
+                // Write alongside then rename: an interruption cannot leave a half-written file.
                 val next = File(folder, "${file.name}.${System.nanoTime()}")
                 next.createNewFile()
                 restrict(next)
@@ -66,7 +66,7 @@ class FileStore(private val file: File?) : Store {
     }
 
     private companion object {
-        /** Commun à toutes les instances : un même programme ne peut pas verrouiller deux fois un fichier. */
+        /** Shared by all instances: one program cannot lock a file twice. */
         val LOCK = Any()
     }
 }

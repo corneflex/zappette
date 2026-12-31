@@ -19,7 +19,7 @@ import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-/** Reçoit les demandes des appareils autorisés, seulement tant que Zappette est à l'écran. */
+/** Receives requests from authorised devices, only while Zappette is on screen. */
 class PilotServer(private val port: Int, private val store: Store, private val obey: (JSONObject) -> JSONObject) {
     private var server: ServerSocket? = null
     private val refused = ConcurrentHashMap.newKeySet<String>()
@@ -67,7 +67,7 @@ class PilotServer(private val port: Int, private val store: Store, private val o
         val sealed = input.block()
         fun same(text: String) = Pilot.decode(text)?.takeIf { Pilot.id(it).contentEquals(id) }
         val key = saved().firstNotNullOfOrNull { same(it.getString("key")) }
-        // Une clé connue mais un message illisible : quelqu'un d'autre a recopié l'identifiant.
+        // A known key but an unreadable message: someone else copied the identifier.
         val order = key?.let { Pilot.open(it, challenge, sealed) }
         if (key == null || order == null) { out.write(if (refused.any { same(it) != null }) Pilot.REFUSED else Pilot.UNKNOWN); out.flush(); return@use }
         val answer = obey(order)

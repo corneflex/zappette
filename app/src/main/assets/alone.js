@@ -1,19 +1,19 @@
-/* Le téléphone sans la TV : quand Zappette n'y est pas à l'écran, il lit lui-même météo, YouTube, agenda, photos et musique.
-   Il garde alors ses propres comptes, copiés une fois depuis la TV ou reliés ici. */
+/* The phone without the TV: when Zappette is not on its screen, the phone plays weather, YouTube, calendar, photos and music itself.
+   It then keeps its own accounts, copied once from the TV or connected here. */
 
-/** La TV est allumée et répond : on peut lui proposer quelque chose. */
+/** The TV is on and answering: we can offer it something. */
 const tvReady = () => !!state && state.tv.link === 'CONNECTED' && state.tv.on;
-/** Zappette est à l'écran de la TV : le contenu vient d'elle, et ce qu'on touche s'y montre. */
+/** Zappette is on the TV screen: content comes from it, and what is tapped shows there. */
 const tvLive = () => onTvApp() && state.tv.link === 'CONNECTED';
 const freeRoom = page => {
   for (const k of Object.keys(roomData)) if (page === 'musique' ? /^(music|sound|queue)/.test(k) : page === 'agenda' ? k === 'agenda' : page === 'photos' ? k === 'album' : page === 'meteo' ? k === 'weather' : false) delete roomData[k];
   if (page === 'musique') queueDraft = queueUndo = null;
-  if (room === page) setTimeout(loadRoom); // l'écran ouvert se relit de lui-même
+  if (room === page) setTimeout(loadRoom); // the open screen reloads by itself
 };
 
-// ---- Vidéos
+// ---- Videos
 
-/** Lit sur ce téléphone, là où on s'était arrêté. [next] : les vidéos d'après. */
+/** Plays on this phone, where it was left off. [next]: the videos that follow. */
 function videoHere(v, next = []) {
   closeSheet();
   const brief = x => ({ id: x.id, title: x.title || '', channel: x.channel || '', channelId: x.channelId || '', length: x.length || '', info: x.info || '', image: x.image || '', at: x.at || 0, part: x.part || 0 });
@@ -21,35 +21,35 @@ function videoHere(v, next = []) {
   videoHere.on = true;
   return platform('video', { video: brief(v), at: v.at > 10 && !(v.part > .95) ? Math.floor(v.at) : 0, next: next.slice(0, 50).map(brief) }).catch(e => toast(e.message, true));
 }
-/** Une vidéo touchée hors de l'écran YouTube : sur la TV si elle est allumée, sinon ici. */
+/** A video tapped outside the YouTube screen: on the TV if it is on, otherwise here. */
 const openVideo = v => (tvReady() ? act('openLink', { url: 'https://www.youtube.com/watch?v=' + v.id }) : videoHere(v));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !videoHere.on) return;
-  videoHere.on = false; delete roomData.mine; // la place vient de changer
+  videoHere.on = false; delete roomData.mine; // the position has just changed
   setTimeout(loadRoom);
 });
 
-// ---- Proposer Zappette sur la TV, sans jamais bloquer
+// ---- Offer Zappette on the TV, without ever blocking
 
 let offerOff = false;
-/** Une ligne, dans les écrans où la TV apporte quelque chose. Écartée, elle ne revient qu'à la prochaine ouverture de l'appli. */
+/** One line, on screens where the TV adds something. Dismissed, it only comes back the next time the app opens. */
 function tvOffer() {
   if (offerOff || beaming || tvLive() || !tvReady() || !['videos', 'musique', 'photos'].includes(room)) return false;
-  if ((roomData[{ videos: 'ideas', musique: 'music', photos: 'album' }[room]] || {}).need) return false; // d'abord relier le compte
+  if ((roomData[{ videos: 'ideas', musique: 'music', photos: 'album' }[room]] || {}).need) return false; // connect the account first
   const words = { videos: 'Les voir en grand ?', musique: 'La pochette en grand ?', photos: 'Les voir en grand ?' }[room];
   return h('div', { class: 'offer' }, icon('tv'), h('span', {}, words), h('button', { class: 'offerGo', onclick: e => { pop(e.currentTarget); beamToggle(); } }, 'Ouvrir sur la TV'),
     h('button', { class: 'round', 'aria-label': 'Ne plus proposer', onclick: () => { offerOff = true; drawRoom(); } }, icon('nope')));
 }
 const offerKey = () => [offerOff, beaming, tvLive(), tvReady()];
 
-// ---- Comptes de ce téléphone
+// ---- This phone's accounts
 
 const ACCOUNT = {
   agenda: ['Relie ton agenda', 'Ce téléphone pourra le montrer seul, même TV éteinte.', 'Coller une adresse'],
   photos: ['Relie ton album', 'Ce téléphone pourra le montrer seul, même TV éteinte.', 'Coller un lien'],
   musique: ['Relie Spotify', 'Une seule fois sur ce téléphone, pour lancer ta musique même TV éteinte.', 'Saisir l’identifiant'],
 };
-/** Il manque un compte : le copier de la TV, ou le relier ici. */
+/** An account is missing: copy it from the TV, or connect it here. */
 function needCard(what) {
   const [big, small, by] = ACCOUNT[what];
   return [h('div', { class: 'rmSay' }, quickIcon(ROOM_SIGN[what]), h('b', {}, big), h('p', {}, small),
@@ -57,7 +57,7 @@ function needCard(what) {
     (what === 'musique' || tvReady()) && h('button', { class: 'plain', onclick: () => accountSheet(what) }, by),
     what !== 'musique' && !tvReady() && h('p', { class: 'hint' }, 'Déjà relié sur la TV ? Allume-la et reviens ici pour le copier.'))];
 }
-/** Copie agenda, album et identifiant Spotify. Zappette s'ouvre sur la TV le temps de répondre, et l'y annonce. */
+/** Copies calendar, album and Spotify identifier. Zappette opens on the TV just long enough to answer, and says so there. */
 async function copyAccounts(button, what) {
   const was = button.textContent; button.disabled = true; button.textContent = 'Je demande à la TV…';
   const r = await act('accountsCopy', {}, true);
@@ -73,7 +73,7 @@ async function copyAccounts(button, what) {
   }
   return linked;
 }
-/** Le téléphone a sa propre autorisation : partager celle de la TV finirait par déconnecter l'un des deux. */
+/** The phone has its own authorisation: sharing the TV's would end up signing one of the two out. */
 async function linkSpotify(button) {
   let linked = (await act('accounts', {}, true)).result; if (!linked) return;
   if (!linked.client && tvReady() && button) { linked = await copyAccounts(button, 'musique'); if (!linked) return; }
@@ -107,7 +107,7 @@ function accountSheet(what) {
   };
   sheet(h('h2', {}, big), h('p', { class: 'hint' }, small), input, h('button', { class: 'wide main', onclick: save }, music ? 'Continuer' : 'Enregistrer'));
 }
-/** Dans les réglages : ce que ce téléphone peut montrer sans la TV. */
+/** In the settings: what this phone can show without the TV. */
 async function drawAccounts() {
   const box = drawAccounts.box = $('phoneAccounts'); if (!box) return;
   let a; try { a = await call('accounts'); } catch { return; } if (!a) return;

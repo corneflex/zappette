@@ -12,10 +12,10 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
-/** Un rendez-vous, déjà placé dans le temps. Une journée entière va de minuit à minuit. */
+/** An event, already placed in time. A whole day goes from midnight to midnight. */
 data class Event(val title: String, val start: Long, val end: Long, val allDay: Boolean, val place: String, val notes: String = "")
 
-/** Lit un agenda au format iCalendar, celui de « l'adresse secrète » de Google Agenda, d'iCloud ou d'Outlook. Lecture seule. */
+/** Reads a calendar in iCalendar format, the one behind the "secret address" of Google Calendar, iCloud or Outlook. Read only. */
 class Agenda(private val zone: ZoneId = ZoneId.of("Europe/Paris")) {
 
     fun fetch(address: String, from: Long, to: Long): List<Event> {
@@ -37,7 +37,7 @@ class Agenda(private val zone: ZoneId = ZoneId.of("Europe/Paris")) {
             when {
                 line == "BEGIN:VEVENT" -> { fields = ArrayList(); depth = 0 }
                 line == "END:VEVENT" -> { fields?.let { f -> try { read(f)?.let(raws::add) } catch (_: DateTimeException) {} catch (_: NumberFormatException) {} catch (_: IndexOutOfBoundsException) {} }; fields = null }
-                fields != null && line.startsWith("BEGIN:") -> depth++ // les alarmes ont leurs propres champs
+                fields != null && line.startsWith("BEGIN:") -> depth++ // alarms have their own fields
                 fields != null && line.startsWith("END:") -> depth--
                 fields != null && depth == 0 -> { val at = colon(line); if (at > 0) fields!!.add(line.substring(0, at) to line.substring(at + 1)) }
             }
@@ -50,7 +50,7 @@ class Agenda(private val zone: ZoneId = ZoneId.of("Europe/Paris")) {
             for (t in times.distinct()) {
                 val start = t.atZone(r.zone).toInstant().toEpochMilli()
                 if (r.replaces == null && (start in r.skipped || moved[r.uid]?.contains(start) == true)) continue
-                // Une journée entière garde ses bornes à minuit même au changement d'heure.
+                // A whole day keeps its bounds at midnight even when the clocks change.
                 val end = if (r.allDay) t.plusMinutes(r.minutes).atZone(r.zone).toInstant().toEpochMilli() else start + r.minutes * 60_000
                 if ((end > from || start >= from) && start < to) found.add(Event(r.title, start, end, r.allDay, r.place, r.notes))
             }
@@ -58,7 +58,7 @@ class Agenda(private val zone: ZoneId = ZoneId.of("Europe/Paris")) {
         return found.distinct().sortedBy { it.start }
     }
 
-    /** Une ligne trop longue se poursuit à la suivante, qui commence alors par une espace. */
+    /** A line that is too long continues on the next, which then starts with a space. */
     private fun unfold(text: String): List<String> {
         val out = ArrayList<String>()
         val line = StringBuilder()
@@ -70,7 +70,7 @@ class Agenda(private val zone: ZoneId = ZoneId.of("Europe/Paris")) {
         return out
     }
 
-    /** Le premier deux-points hors des guillemets sépare le nom de la valeur. */
+    /** The first colon outside quotes separates name from value. */
     private fun colon(line: String): Int {
         var quoted = false
         for (i in line.indices) if (line[i] == '"') quoted = !quoted else if (line[i] == ':' && !quoted) return i
@@ -101,7 +101,7 @@ class Agenda(private val zone: ZoneId = ZoneId.of("Europe/Paris")) {
     private fun zoneOf(f: Pair<String, String>): ZoneId {
         if (f.second.endsWith("Z")) return ZoneOffset.UTC
         val name = Regex("TZID=\"?([^\";]+)").find(f.first)?.groupValues?.get(1) ?: return zone
-        // Outlook nomme les fuseaux à sa manière.
+        // Outlook names time zones its own way.
         return try { ZoneId.of(WINDOWS[name] ?: name) } catch (_: DateTimeException) { zone }
     }
 
@@ -151,7 +151,7 @@ class Agenda(private val zone: ZoneId = ZoneId.of("Europe/Paris")) {
                     period = origin.withDayOfYear(1).plusYears(step)
                     (if (months.isEmpty()) listOf(origin.monthValue) else months.sorted()).flatMap { month(period.withMonth(it), days, monthDays, origin.dayOfMonth) }
                 }
-                else -> return listOf(r.start) // à la minute ou à l'heure : hors sujet pour un agenda affiché
+                else -> return listOf(r.start) // by the minute or hour: irrelevant for a displayed calendar
             }.filter { months.isEmpty() || it.monthValue in months }
             if (period.atStartOfDay(r.zone).toInstant().toEpochMilli() > limit) break
             val chosen = if (positions.isEmpty()) dates else positions.mapNotNull { p -> dates.getOrNull(if (p > 0) p - 1 else dates.size + p) }.sorted()
@@ -180,7 +180,7 @@ class Agenda(private val zone: ZoneId = ZoneId.of("Europe/Paris")) {
         }.distinct().sorted()
     }
 
-    /** Description du rendez-vous, en texte simple : Google y laisse parfois des balises. */
+    /** Event description, as plain text: Google sometimes leaves tags in it. */
     private fun notes(v: String) = Regex("\\\\([nN,;\\\\])").replace(v) { m -> if (m.groupValues[1].lowercase() == "n") "\n" else m.groupValues[1] }
         .replace(Regex("(?i)<br\\s*/?>|</(?:p|div|li)>"), "\n").replace(Regex("<[^>]{0,500}>"), "").replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
         .replace(Regex("[ \\t]+"), " ").replace(Regex(" ?\n[ \n]*"), "\n").trim().let { if (it.length > 600) it.take(600).trimEnd() + "…" else it }

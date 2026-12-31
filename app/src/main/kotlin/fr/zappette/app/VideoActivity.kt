@@ -34,9 +34,9 @@ import org.json.JSONObject
 import kotlin.concurrent.thread
 
 /**
- * Une vidéo YouTube lue sur le téléphone. En haut, le lecteur officiel, dans une fenêtre sans aucun pont natif et devant laquelle rien ne passe.
- * Dessous, la page de Zappette (video.html). Téléphone couché, la vidéo prend tout l'écran.
- * Retour ou Accueil la réduit en petite fenêtre d'Android : elle continue pendant qu'on navigue. C'est pour cela qu'elle a sa propre tâche.
+ * A YouTube video played on the phone. At the top, the official player, in a window without any native bridge and with nothing passing in front.
+ * Below, Zappette's page (video.html). With the phone on its side, the video fills the screen.
+ * Back or Home shrinks it to an Android picture-in-picture window: it continues while you browse. That is why it has its own task.
  */
 class VideoActivity : Activity() {
     private lateinit var player: WebView
@@ -61,7 +61,7 @@ class VideoActivity : Activity() {
             settings.mediaPlaybackRequiresUserGesture = false
             setWebChromeClient(WebChromeClient())
             setWebViewClient(object : WebViewClient() {
-                /** Les liens du lecteur s'ouvrent dans l'appli YouTube, jamais ici. */
+                /** Links in the player open in the YouTube app, never here. */
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     if (!request.isForMainFrame || request.url.host == "www.youtube.com" && request.url.path.orEmpty().startsWith("/embed/")) return false
                     if (request.hasGesture() && request.url.scheme == "https") try { leaving = true; startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: ActivityNotFoundException) {}
@@ -96,7 +96,7 @@ class VideoActivity : Activity() {
         video = v; next = n
         return true
     }
-    /** Une autre vidéo est choisie pendant que celle-ci continue en petit : elle prend sa place, en grand. */
+    /** Another video is chosen while this one continues small: it takes its place, large. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (!::player.isInitialized) return
@@ -106,7 +106,7 @@ class VideoActivity : Activity() {
         page.evaluateJavascript("window.__start && __start(${JSONObject().put("video", video).put("next", next)})", null)
     }
 
-    // ---- Petite fenêtre. Une pause y reste possible : c'est la seule touche qu'Android laisse ajouter.
+    // ---- Small window. Pausing is still possible there: it is the only key Android lets us add.
     private var small = false
     private var stopped = false
     private var playing = true
@@ -118,7 +118,7 @@ class VideoActivity : Activity() {
         val tap = PendingIntent.getBroadcast(this, 0, Intent(TOGGLE).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
         return PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setActions(listOf(RemoteAction(Icon.createWithResource(this, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play), label, label, tap))).build()
     }
-    /** Faux si ce téléphone ne le permet pas, ou si la personne l'a refusé dans ses réglages. */
+    /** False if this phone does not allow it, or if the person refused it in their settings. */
     private fun shrink(): Boolean = playing && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) && try { enterPictureInPictureMode(params()) } catch (_: IllegalStateException) { false }
     override fun onUserLeaveHint() { super.onUserLeaveHint(); if (::player.isInitialized && !leaving) shrink() }
     override fun onPictureInPictureModeChanged(on: Boolean, config: Configuration) {
@@ -126,7 +126,7 @@ class VideoActivity : Activity() {
         small = on
         if (!::player.isInitialized) return
         place()
-        // Fermée par sa croix, et non remise en grand : il n'y a plus rien à garder.
+        // Closed by its cross, not enlarged again: there is nothing left to keep.
         if (!on) player.postDelayed({ if (stopped && !isDestroyed) finishAndRemoveTask() }, 400)
     }
     private var leaving = false
@@ -141,13 +141,13 @@ class VideoActivity : Activity() {
     }
     override fun onConfigurationChanged(config: Configuration) { super.onConfigurationChanged(config); if (::player.isInitialized) place() }
 
-    // YouTube demande aux applis de se nommer ainsi, sinon le lecteur refuse la vidéo (erreur 153).
+    // YouTube asks apps to identify themselves this way, otherwise the player refuses the video (error 153).
     private fun play(at: Int) {
         last = ""
         player.loadUrl("https://www.youtube.com/embed/${video.getString("id")}?autoplay=1&playsinline=1&rel=0&fs=0&hl=fr" + if (at > 0) "&start=$at" else "", mapOf("Referer" to "https://$packageName"))
     }
 
-    /** Position lue dans le lecteur, sauf pendant une publicité, dont la durée n'est pas celle de la vidéo. */
+    /** Position read in the player, except during an ad, whose length is not the video's. */
     private fun read() {
         val id = video.optString("id")
         player.evaluateJavascript("(function(){var v=document.querySelector('video'),p=document.querySelector('.html5-video-player');return v&&v.duration>0&&!(p&&p.classList.contains('ad-showing'))?[v.currentTime,v.duration,v.paused?0:1,v.ended?1:0].join('|'):''})()") { said ->
@@ -165,7 +165,7 @@ class VideoActivity : Activity() {
     }
 
     private var kept = ""
-    /** Garde la place, pour reprendre ici ou sur la TV. */
+    /** Keeps the position, to resume here or on the TV. */
     private fun note() {
         if (last.isEmpty() || last == kept) return
         kept = last
@@ -175,7 +175,7 @@ class VideoActivity : Activity() {
 
     private fun say(code: String) { if (!isDestroyed) page.evaluateJavascript("window.__state && $code", null) }
 
-    /** Seulement ce que la page du lecteur demande : aucune autre commande de l'appli n'y est accessible. */
+    /** Only what the player page asks for: no other command of the app is reachable from it. */
     private inner class Bridge {
         @JavascriptInterface
         fun call(id: String, method: String, args: String) {
@@ -201,11 +201,11 @@ class VideoActivity : Activity() {
 
     @Deprecated("Suffisant tant que targetSdk reste à 33")
     override fun onBackPressed() {
-        // Plein écran demandé par la touche : Retour revient d'abord à la page.
+        // Full screen requested by the key: Back first returns to the page.
         if (forced) { forced = false; requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; player.postDelayed({ if (!isDestroyed && !forced) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER }, 2500) } else if (!shrink()) finishAndRemoveTask()
     }
 
-    // La petite fenêtre est « en pause » pour Android alors qu'elle se voit : la vidéo ne s'arrête que lorsqu'elle est cachée.
+    // The small window is "paused" for Android although it is visible: the video only stops when hidden.
     override fun onPause() { if (::player.isInitialized) note(); super.onPause() }
     override fun onResume() { super.onResume(); leaving = false }
     override fun onStop() { stopped = true; if (::player.isInitialized) { note(); player.onPause() }; super.onStop() }

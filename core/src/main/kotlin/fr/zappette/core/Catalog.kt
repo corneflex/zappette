@@ -5,17 +5,17 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.text.Normalizer
 
-/** [image] : identifiant d'une image enregistrée, « » tant que le logo n'a pas été cherché, « none » s'il n'en faut pas. */
+/** [image]: identifier of a saved image, "" until the logo has been looked for, "none" if there must not be one. */
 data class Channel(
     val number: Int, val name: String, val favorite: Boolean = false, val image: String = "",
-    /** Identifiants chez Free quand la chaîne vient de sa liste, sinon 0 : voir [FreePlan.Item]. */
+    /** Free's identifiers when the channel comes from its list, otherwise 0: see [FreePlan.Item]. */
     val link: Int = 0, val service: Int = 0,
 )
 
-/** [link] ouvre l'appli par son lien ; [pkg] sert à vérifier qu'elle s'est ouverte, et de second essai. */
+/** [link] opens the app by its link; [pkg] is used to check that it opened, and as a second attempt. */
 data class TvApp(val name: String, val link: String, val pkg: String, val image: String = "")
 
-/** [steps] : des ordres en français, compris par [LocalCommands] et exécutés l'un après l'autre. */
+/** [steps]: orders in French, understood by [LocalCommands] and run one after another. */
 data class Scenario(val name: String, val steps: String)
 
 data class Station(val name: String, val url: String, val image: String = "", val favorite: Boolean = false) {
@@ -30,11 +30,11 @@ data class Station(val name: String, val url: String, val image: String = "", va
         }
 }
 
-/** Minuscules, sans accents ni ponctuation : « L'Équipe » devient « lequipe », « Disney+ » devient « disneyplus ». */
+/** Lower case, without accents or punctuation: "L'Équipe" becomes "lequipe", "Disney+" becomes "disneyplus". */
 fun normalize(text: String): String =
     Normalizer.normalize(text.lowercase().replace("+", "plus"), Normalizer.Form.NFD).filter { it in 'a'..'z' || it in '0'..'9' }
 
-/** Les chaînes, applis et radios de la personne. Préremplies, puis entièrement modifiables. */
+/** The person's channels, apps and radios. Prefilled, then fully editable. */
 class Catalog(private val store: Store) {
     @Volatile var channels: List<Channel> = load("channels", DEFAULT_CHANNELS, ::channelFromJson)
         .map { it.copy(image = existing(it.image)) }
@@ -48,7 +48,7 @@ class Catalog(private val store: Store) {
 
     init { addRtl9(); addNetflixMovies(); addScenes() }
 
-    /** Raccourci arrivé en 1.19, ajouté une seule fois après Netflix aux listes déjà enregistrées. */
+    /** Shortcut that arrived in 1.19, added only once after Netflix to lists already saved. */
     private fun addNetflixMovies() {
         if (store.get("apps.netflixMovies") != null) return
         store.put("apps.netflixMovies", "1")
@@ -57,13 +57,13 @@ class Catalog(private val store: Store) {
         if (at >= 0) storeApps(apps.take(at + 1) + MOVIES.copy(image = apps[at].image) + apps.drop(at + 1))
     }
 
-    /** L'appli dont un raccourci reprend le logo : « Films Netflix » contient « Netflix ». */
+    /** The app whose logo a shortcut reuses: "Films Netflix" contains "Netflix". */
     fun parentOf(name: String): TvApp? = normalize(name).let { n -> apps.firstOrNull { it.pkg.isNotEmpty() && normalize(it.name).length >= 4 && normalize(it.name) in n } }
 
-    /** Une image dont le fichier a disparu redevient un logo à chercher. */
+    /** An image whose file has disappeared becomes a logo to look for again. */
     private fun existing(image: String) = if (image.isEmpty() || image == NO_IMAGE || store.getBlob("image.$image") != null) image else ""
 
-    /** RTL9 a rejoint les chaînes d'origine en 1.11 : on l'ajoute une seule fois aux listes déjà enregistrées. */
+    /** RTL9 joined the original channels in 1.11: it is added only once to lists already saved. */
     private fun addRtl9() {
         if (store.get("channels.rtl9") != null) return
         store.put("channels.rtl9", "1")
@@ -75,7 +75,7 @@ class Catalog(private val store: Store) {
         }
     }
 
-    /** « Bonne nuit » éteint tout et « Matin » arrivent en 2.12, une seule fois. Un « Bonne nuit » ou un « Matin » écrit par la personne garde ses ordres, sous un autre nom. */
+    /** "Bonne nuit" turning everything off and "Matin" arrive in 2.12, only once. A "Bonne nuit" or "Matin" written by the person keeps its orders, under another name. */
     private fun addScenes() {
         if (store.get("scenarios.scenes") != null) return
         store.put("scenarios.scenes", "1")
@@ -106,7 +106,7 @@ class Catalog(private val store: Store) {
         storeChannels(list)
     }
 
-    /** Attache les logos trouvés, sans toucher à ce qui a été modifié entre-temps ni à ce qui a déjà une image. [kind] : channels, apps ou stations. */
+    /** Attaches the logos found, without touching what was edited meanwhile or what already has an image. [kind]: channels, apps or stations. */
     @Synchronized
     fun attachLogos(kind: String, json: JSONArray) {
         val found = json.map { normalize(it.getString("name")) to it.optString("data") }.toMap()
@@ -139,7 +139,7 @@ class Catalog(private val store: Store) {
         sweepImages()
     }
 
-    /** Efface les images qui ne servent plus à rien. */
+    /** Deletes images no longer used for anything. */
     private fun sweepImages() {
         val used = (channels.map { it.image } + apps.map { it.image } + stations.map { it.image }).toSet()
         val (kept, orphans) = imageIds().partition { it in used }
@@ -147,7 +147,7 @@ class Catalog(private val store: Store) {
         store.put("images", kept.joinToString(","))
     }
 
-    /** Range une image (déjà réduite par l'interface) à part des chaînes : l'état envoyé à l'écran reste léger. */
+    /** Stores an image (already reduced by the interface) apart from the channels: the state sent to the screen stays light. */
     @Synchronized
     fun saveImage(data: String): String {
         if (!data.startsWith(PNG) || data.length > 300_000) throw TvException("Cette image ne peut pas être utilisée.")
@@ -184,7 +184,7 @@ class Catalog(private val store: Store) {
     fun findApp(query: String): TvApp? = best(apps, normalize(query)) { it.name }
     fun findStation(query: String): Station? = best(stations, normalize(query)) { it.name }
 
-    /** Égalité d'abord, puis début du nom, à condition qu'il n'y ait qu'un candidat. */
+    /** Equality first, then start of the name, provided there is only one candidate. */
     private fun <T> best(items: List<T>, wanted: String, name: (T) -> String): T? {
         if (wanted.isEmpty()) return null
         items.firstOrNull { normalize(name(it)) == wanted }?.let { return it }
@@ -212,7 +212,7 @@ class Catalog(private val store: Store) {
         const val NETFLIX_MOVIES = "https://www.netflix.com/browse/genre/34399"
         const val NETFLIX_SERIES = "https://www.netflix.com/browse/genre/83"
 
-        /** Sans identifiant d'appli : le lien part même si Netflix est déjà à l'écran. */
+        /** Without an app identifier: the link goes even if Netflix is already on screen. */
         val MOVIES = TvApp("Films Netflix", NETFLIX_MOVIES, "")
 
         const val NO_IMAGE = "none"
@@ -224,10 +224,10 @@ class Catalog(private val store: Store) {
         fun scenarioFromJson(o: JSONObject) = Scenario(o.getString("name").trim(), o.getString("steps").trim())
         fun stationFromJson(o: JSONObject) = Station(o.getString("name").trim(), o.getString("url").trim(), o.optString("image"), o.optBoolean("favorite"))
 
-        /** Son numéro chez Free : RTL9 n'est pas sur la TNT. */
+        /** Its number at Free: RTL9 is not on DTT. */
         val RTL9 = Channel(29, "RTL9")
 
-        /** Numérotation nationale de la TNT, en vigueur depuis juin 2025, puis RTL9. */
+        /** National DTT numbering, in force since June 2025, then RTL9. */
         val DEFAULT_CHANNELS = listOf(
             "TF1", "France 2", "France 3", "France 4", "France 5", "M6", "Arte", "LCP", "W9", "TMC",
             "TFX", "Gulli", "BFM TV", "CNews", "LCI", "franceinfo", "CStar", "T18", "NOVO19", "TF1 Séries Films",

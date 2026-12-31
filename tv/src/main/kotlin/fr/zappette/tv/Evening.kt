@@ -4,15 +4,15 @@ import fr.zappette.core.House
 import fr.zappette.core.TvException
 
 /**
- * « Soirée film » : les lumières baissent au lancement, remontent pendant une pause et reviennent comme avant à la fin.
- * Aucun code Android ici : [PlaybackListener] dit ce que jouent les autres applis, [Player] ce que joue Zappette.
+ * "Soirée film": the lights dim at the start, come back up during a pause and return to how they were at the end.
+ * No Android code here: [PlaybackListener] says what other apps are playing, [Player] what Zappette is playing.
  */
 class Evening(private val lights: Lights, private val now: () -> Long) {
     interface Lights { val ready: Boolean; val on: Boolean; fun cinema(on: Boolean, room: String); fun pause(paused: Boolean) }
 
     constructor(house: House, now: () -> Long) : this(object : Lights {
         override val ready get() = house.ready
-        // L'ambiance peut survivre à un redémarrage de l'appli : c'est la maison qui la retient.
+        // The mood may outlive a restart of the app: the home is what remembers it.
         override val on get() = house.filmOn && house.filmByTv
         override fun cinema(on: Boolean, room: String) { if (on && house.filmOn) house.cinema(false); house.cinema(on, room, byTv = true) }
         override fun pause(paused: Boolean) = house.pause(paused)
@@ -34,24 +34,24 @@ class Evening(private val lights: Lights, private val now: () -> Long) {
     @Synchronized
     fun stop() { if (on) lights.cinema(false, ""); played = false; goneAt = 0 }
 
-    /** [paused] : vrai en pause, faux en lecture, nul si rien ne se lit. Renvoie vrai tant que la soirée continue. */
+    /** [paused]: true when paused, false when playing, null if nothing is playing. Returns true as long as the evening continues. */
     @Synchronized
     fun see(paused: Boolean?): Boolean {
         if (!on) return false
         if (paused != null) {
             goneAt = 0
             if (!paused) played = true
-            // Avant la première image, une appli se dit souvent « en pause » : la pièce ne doit pas se rallumer.
+            // Before the first picture, an app often calls itself "paused": the room must not light up again.
             if (played) lights.pause(paused)
             return true
         }
         if (goneAt == 0L) goneAt = now()
-        // Entre deux épisodes la lecture disparaît un instant. Avant de commencer, on laisse le temps de choisir.
+        // Between two episodes playback disappears for a moment. Before starting, we leave time to choose.
         if (now() - goneAt >= if (played) GONE else CHOICE) { stop(); return false }
         return true
     }
 
-    /** Zappette revient à l'écran : le film est fini, ou abandonné. Un simple aller-retour juste après le lancement ne compte pas. */
+    /** Zappette is back on screen: the film is over, or abandoned. A mere round trip just after the start does not count. */
     @Synchronized
     fun back() { if (on && played && now() - startedAt > GONE) stop() }
 

@@ -5,25 +5,25 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Interfaces composées par l'IA, à la norme A2UI 1.0 de Google (https://a2ui.org). L'IA les écrit dans un bloc à la fin
- * de sa réponse, le téléphone les dessine avec ses propres composants : aucun code de l'IA n'est exécuté.
+ * Interfaces composed by the AI, following Google's A2UI 1.0 standard (https://a2ui.org). The AI writes them in a block at the end
+ * of its answer, the phone draws them with its own components: no code from the AI is run.
  */
 object Ui {
     const val VERSION = "1.0"
     const val BASIC = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
-    /** Composants de Zappette, en plus de ceux de Google. Décrits dans a2ui/catalog.json. */
+    /** Zappette's components, on top of Google's. Described in a2ui/catalog.json. */
     const val CATALOG = "urn:zappette:a2ui:v1"
     private const val MAX_BLOCK = 60_000
     private const val MAX_MESSAGES = 40
 
-    /** Ajouté à une question quand le téléphone sait dessiner une interface : un Mac plus ancien ignore cette note. */
+    /** Added to a question when the phone can draw an interface: an older Mac ignores this note. */
     const val READY = "\n\n[Galeries possibles] [Interface A2UI $VERSION possible]"
 
     class Answer(val text: String, val messages: JSONArray, val error: String)
 
     private val FENCE = Regex("```[ \\t]*(a2ui|jsonl?)?[^\\n`]*\\n(.*?)(?:```|\\z)", RegexOption.DOT_MATCHES_ALL)
 
-    /** Sépare le texte à lire des messages A2UI : un tableau JSON, ou un message par ligne. */
+    /** Separates the text to read from the A2UI messages: a JSON array, or one message per line. */
     fun split(answer: String): Answer {
         val messages = JSONArray()
         var error = ""
@@ -46,14 +46,14 @@ object Ui {
     private fun parse(body: String): JSONArray = when {
         body.startsWith("[") -> JSONArray(body)
         else -> try {
-            // Un message par ligne, ou un seul message sur plusieurs lignes.
+            // One message per line, or a single message over several lines.
             JSONArray().also { all -> body.lines().filter { it.isNotBlank() }.forEach { all.put(JSONObject(it)) } }
         } catch (e: JSONException) {
             JSONArray().put(JSONObject(body))
         }
     }
 
-    /** Ce que l'IA doit savoir pour composer. Commun au Mac et à la clé API. */
+    /** What the AI must know to compose. Shared by the Mac and the API key. */
     const val RULES =
         "INTERFACES. Quand le message de la personne finit par « [Interface A2UI 1.0 possible] », tu peux ajouter à ta réponse une interface que son téléphone dessine. " +
             "Fais-le quand elle aide vraiment : images, personnes, choix, comparaison, réglages, étapes, formulaire, ou si on te le demande. Pas pour une réponse simple ni un ordre exécuté. Sans cette note, n'en écris jamais. " +

@@ -1,6 +1,6 @@
 package fr.zappette.core
 
-/** Un élément affiché par la TV, tel que l'accessibilité d'Android le décrit. */
+/** An item shown by the TV, as Android's accessibility describes it. */
 class Node(
     val parent: Node?, val text: String, val description: String, val id: String, val flags: Set<String>,
     val left: Int, val top: Int, val right: Int, val bottom: Int,
@@ -14,20 +14,20 @@ class Node(
 
     fun all(): List<Node> = listOf(this) + children.flatMap { it.all() }
 
-    /** Un bouton porte souvent son nom sur un enfant. */
+    /** A button often carries its name on a child. */
     val name: String get() = all().firstOrNull { it.label.isNotEmpty() }?.label.orEmpty()
 
-    /** Ce qui réagit vraiment quand on touche cet élément. */
+    /** What really reacts when this item is tapped. */
     val button: Node get() = generateSequence(this) { it.parent }.firstOrNull { "clickable" in it.flags && "disabled" !in it.flags && it.visible } ?: this
 }
 
-/** Une lecture de l'écran : la fenêtre au premier plan et ses éléments. */
+/** A reading of the screen: the foreground window and its items. */
 class Screen(val window: String, val nodes: List<Node>) {
     val labels: List<Node> = nodes.filter { it.label.isNotEmpty() && it.visible }
     val focus: Node? = nodes.lastOrNull { it.focused && it.visible }
     val focusName: String get() = focus?.name.orEmpty()
 
-    /** Pour comparer deux lectures : tout ce qui compte, sélection comprise. */
+    /** To compare two readings: everything that matters, selection included. */
     val content: String by lazy { window + labels.joinToString("\n", "\n") { it.label + it.flags.filter { f -> f == "checked" || f == "selected" } } }
 
     fun has(label: String) = labels.any { it.matches(label) }
@@ -82,7 +82,7 @@ class Screen(val window: String, val nodes: List<Node>) {
         private val ATTRIBUTE = Regex("([\\w-]+)=\"([^\"]*)\"")
         private val BOUNDS = Regex("\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]")
 
-        // Deux fois : OQEE donne des textes déjà échappés.
+        // Twice: OQEE gives texts that are already escaped.
         private fun clean(text: String?) = unescape(unescape(text.orEmpty())).replace(Regex("<br ?/?>"), " ").trim()
 
         private fun unescape(text: String) = Regex("&(#x?[0-9A-Fa-f]+|amp|lt|gt|quot|apos|nbsp);").replace(text) { m ->
@@ -95,12 +95,12 @@ class Screen(val window: String, val nodes: List<Node>) {
     }
 }
 
-/** Les yeux et les mains : lire l'écran, appuyer, vérifier. Une action au résultat inconnu n'est jamais répétée. */
+/** Eyes and hands: read the screen, press, check. An action with an unknown outcome is never repeated. */
 class Hands(private val shell: (String) -> String, val sleep: (Long) -> Unit) {
     fun look(): Screen {
         repeat(3) { attempt ->
             val screen = Screen.parse(shell(READ))
-            // Pendant une animation, la TV ne rend parfois rien : relire ne coûte rien, contrairement à agir deux fois.
+            // During an animation, the TV sometimes returns nothing: reading again costs nothing, unlike acting twice.
             if (screen.nodes.isNotEmpty() || attempt == 2 || "PlayerActivity" in screen.window) return screen
             sleep(400)
         }
@@ -115,7 +115,7 @@ class Hands(private val shell: (String) -> String, val sleep: (Long) -> Unit) {
 
     fun tap(node: Node) = node.button.let { shell("input tap ${it.x} ${it.y}") }
 
-    /** Attend que l'écran convienne. Rend la dernière lecture, convenable ou non. */
+    /** Waits for the screen to suit. Returns the last reading, suitable or not. */
     fun await(tries: Int, pause: Long, wanted: (Screen) -> Boolean): Screen {
         var screen = look()
         repeat(tries - 1) {
@@ -126,7 +126,7 @@ class Hands(private val shell: (String) -> String, val sleep: (Long) -> Unit) {
         return screen
     }
 
-    /** Active un élément au toucher. Certaines applis ne font d'abord que le surligner : OK termine alors le geste. */
+    /** Activates an item by touch. Some apps only highlight it at first: OK then completes the gesture. */
     fun activate(before: Screen, node: Node): Screen {
         tap(node)
         sleep(1200)
@@ -137,7 +137,7 @@ class Hands(private val shell: (String) -> String, val sleep: (Long) -> Unit) {
         return look()
     }
 
-    /** Amène la sélection sur un élément avec les flèches, en vérifiant chaque pas. */
+    /** Brings the selection onto an item with the arrows, checking each step. */
     fun focus(label: String, occurrence: Int = 1): Screen {
         var screen = look()
         val seen = HashSet<String>()
@@ -159,7 +159,7 @@ class Hands(private val shell: (String) -> String, val sleep: (Long) -> Unit) {
         throw TvException("« $label » est trop loin pour les flèches. Sélection actuelle : « ${screen.focusName} ».")
     }
 
-    /** Son de cette appli sur la TV : true s'il est en cours, false s'il est en pause, null si la TV n'en dit rien. */
+    /** This app's sound on the TV: true if playing, false if paused, null if the TV says nothing about it. */
     fun sounding(pkg: String): Boolean? {
         val out = shell("cmd package list packages -U $pkg; dumpsys audio | grep '^ *AudioPlaybackConfiguration '")
         val uid = Regex("package:${Regex.escape(pkg)} uid:(\\d+)").find(out)?.groupValues?.get(1) ?: return null
@@ -172,7 +172,7 @@ class Hands(private val shell: (String) -> String, val sleep: (Long) -> Unit) {
         private const val MOVES = 12
         private const val FILE = "/data/local/tmp/zappette.xml"
 
-        /** Une seule appli à la fois peut lire l'écran : si l'aide du projet AndroidTv tient la place, elle la rend et revient à la demande. */
+        /** Only one app at a time can read the screen: if the AndroidTv project's helper holds the place, it gives it up and comes back on demand. */
         const val READ = "dumpsys window | grep -m1 mCurrentFocus; rm -f $FILE; uiautomator dump $FILE >/dev/null 2>&1; " +
             "[ -s $FILE ] || { pkill -f 'Fast[D]ump' && sleep 1 && uiautomator dump $FILE >/dev/null 2>&1; }; cat $FILE 2>/dev/null; rm -f $FILE"
     }

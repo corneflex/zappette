@@ -1,12 +1,12 @@
-/* Écrans dédiés : chaque menu de Zappette TV a le sien sur le téléphone, avec de quoi choisir et une télécommande faite pour lui.
-   Le contenu vient de la TV quand Zappette y est à l'écran, sinon du téléphone lui-même (alone.js). */
+/* Dedicated screens: each Zappette TV menu has its own on the phone, with choices and a remote made for it.
+   Content comes from the TV when Zappette is on its screen, otherwise from the phone itself (alone.js). */
 const ROOM_COLOUR = Object.fromEntries([...QUICK, ...MORE].map(([page, , , colour]) => [page, colour]));
 const ROOM_NAME = Object.fromEntries([...QUICK, ...MORE].map(([page, name]) => [page, name]));
 const ROOM_SIGN = Object.fromEntries([...QUICK, ...MORE].map(([page, , sign]) => [page, sign]));
 let room = '', roomSub = null, roomPile = [], roomPad = false, roomDrag = false, roomTurn = 0;
-const roomData = {}; // réponses gardées le temps de la visite : revenir sur un écran l'affiche aussitôt
+const roomData = {}; // answers kept for the visit: returning to a screen shows it at once
 
-// ---- Aller et venir
+// ---- Coming and going
 
 function openRoom(page) {
   if (!ROOM_NAME[page]) return;
@@ -14,35 +14,35 @@ function openRoom(page) {
   if (room !== page) { room = page; roomEvent = ''; roomDay = 0; roomSub = null; roomPad = false; if ($('rmBody')) $('rmBody').scrollTop = 0; }
   drawQuick(); loadRoom();
 }
-/** Page de Zappette que montre la TV, sous le nom de son menu. */
+/** Zappette page the TV is showing, under its menu's name. */
 function tvPageNow() { const n = tvNow || {}, now = quickWant || (n.open ? n.player && !n.player.mini ? 'videos' : n.page || '' : ''); return onTvApp() || n.open ? QUICK_OF[now] || now : ''; }
-/** Un menu touché ouvre son écran ici. La TV ne suit que si le bouton TV est allumé. */
+/** A tapped menu opens its screen here. The TV only follows if the TV button is lit. */
 function enterMenu(page) {
   const view = VIEW_OF[page];
   if (view) { room = ''; roomSub = null; return show(view); }
   openRoom(page);
 }
-/** Sur la carte de ce qui joue : ouvre sa télécommande complète, sans rien changer sur la TV. */
+/** On the now-playing card: opens its full remote, without changing anything on the TV. */
 const roomDoor = page => h('button', { class: 'qkDoor', 'aria-label': 'Ouvrir la télécommande ' + ROOM_NAME[page], onclick: () => openRoom(page) }, icon('right'));
 function leaveRoom() { room = ''; roomSub = null; roomDrag = false; drawQuick(); }
-/** Un pas en arrière : de la playlist à la musique, puis de la musique aux menus. */
+/** One step back: from the playlist to music, then from music to the menus. */
 function roomBack() {
   if (!quickOpen() || !room) return false;
   if (roomSub) { const last = roomPile.pop() || { sub: null, top: 0 }; roomSub = last.sub; drawRoom(); $('rmBody').scrollTop = last.top; } else leaveRoom();
   return true;
 }
-/** D'une recherche à l'album choisi, chaque écran attend dessous avec sa place. Une nouvelle recherche remplace la précédente. */
+/** From a search to the chosen album, each screen waits underneath with its position. A new search replaces the previous one. */
 function openSub(sub) { if (!roomSub) roomPile = []; if (!(roomSub && roomSub.query && sub.query)) roomPile.push({ sub: roomSub, top: $('rmBody').scrollTop }); roomSub = sub; drawRoom(); $('rmBody').scrollTop = 0; }
 
-// ---- Lire le contenu, sur la TV ou sur ce téléphone
+// ---- Reading content, on the TV or on this phone
 
-const roomAsked = {}; // ce qui a rempli chaque playlist, recherche ou suite ouverte, pour savoir la relire
+const roomAsked = {}; // what filled each open playlist, search or queue, to know how to reload it
 
-/** Demande [what] et redessine. Une réponse déjà là reste à l'écran pendant qu'elle se renouvelle. */
+/** Requests [what] and redraws. An answer already there stays on screen while it is renewed. */
 async function roomRead(key, what, args = {}, fresh = 60000) {
   roomAsked[key] = [what, args, fresh];
   const old = roomData[key];
-  // La TV et le téléphone n'ont pas forcément le même contenu : changer de l'un à l'autre le relit.
+  // TV and phone do not necessarily have the same content: switching between them reloads it.
   if (old && (old.busy || old.data && Date.now() - old.at < fresh) && old.live === tvLive()) return;
   const mine = roomData[key] = { data: old && old.data, busy: true, at: Date.now(), live: tvLive() };
   drawRoom();
@@ -63,7 +63,7 @@ function loadRoom() {
   if (room === 'meteo') roomRead('weather', 'weather', {}, 600000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state && !setup) { tvAsking = 0; readTv(); loadRoom(); } });
-/** Commande dont on attend une réponse claire : la phrase de la TV s'affiche ici. */
+/** Command expecting a clear answer: the TV's sentence shows here. */
 async function roomDo(what, args = {}, quiet) {
   tvHold(3000);
   try {
@@ -77,7 +77,7 @@ async function roomDo(what, args = {}, quiet) {
   } catch (e) { toast(e.message, true); return null; }
 }
 
-// ---- Cadre commun
+// ---- Shared frame
 
 function buildRoom(box) {
   const round = (id, label, sign, onclick) => h('button', { id, class: 'round', 'aria-label': label, onclick }, icon(sign));
@@ -99,21 +99,21 @@ function buildRoom(box) {
   $('qkBack').onclick = () => (menuView ? __back() : roomBack());
 }
 
-// ---- L'en-tête s'efface quand on descend et revient dès qu'on remonte
+// ---- The header hides when scrolling down and returns as soon as we scroll up
 
-/** Son mouvement est attaché au défilement lui-même : le navigateur l'avance en même temps que la liste, sans attendre ce script.
-    Ici, on ne fait que décider où il commence, à chaque changement de sens. Il glisse par-dessus la liste sans la redimensionner. */
+/** Its movement is tied to the scrolling itself: the browser advances it along with the list, without waiting for this script.
+    Here we only decide where it starts, at each change of direction. It slides over the list without resizing it. */
 function foldHead() {
   const top = $('rmTop'), room = $('room'), grid = $('grid'), linked = 'ScrollTimeline' in window;
   let list = $('rmBody'), start = 0, was = 0, max = 0, moves = [], settling = false, held = false;
   const part = (p, from, to) => Math.max(0, Math.min(1, (p - from) / (to - from)));
-  // Ce que chaque morceau devient quand l'en-tête est replié de p, entre 0 et 1.
+  // What each piece becomes when the header is folded by p, between 0 and 1.
   const PARTS = [[top, p => ({ transform: `translateY(${-p * max}px)` })], [$('rmFace'), p => ({ opacity: 1 - part(p, .45, .9) })], [$('qkName'), p => ({ opacity: 1 - part(p, .3, .6) })], [$('qkRoom'), p => ({ opacity: part(p, .6, .95) })]];
   const steps = [0, .3, .45, .6, .9, .95, 1];
   const at = () => (held || !max ? 0 : Math.max(0, Math.min(1, (list.scrollTop - start) / max)));
   const mark = p => { const on = p > .9; if (top.inert !== on) { top.inert = on; $('quick').classList.toggle('folded', on); } };
   const drop = () => { for (const m of moves) m.cancel(); moves = []; settling = false; };
-  /** Attache l'en-tête à la liste, replié à partir de [start]. */
+  /** Attaches the header to the list, folded from [start]. */
   function bind() {
     drop();
     if (held || !max || list === grid) return;
@@ -121,7 +121,7 @@ function foldHead() {
     const timeline = new ScrollTimeline({ source: list, axis: 'block' });
     moves = PARTS.map(([el, f]) => el.animate(steps.map(p => ({ offset: p, ...f(p) })), { timeline, rangeStart: start + 'px', rangeEnd: start + max + 'px', fill: 'both' }));
   }
-  /** Finit doucement un mouvement laissé au milieu, une fois le doigt levé et la liste arrêtée. */
+  /** Gently finishes a movement left halfway, once the finger is lifted and the list has stopped. */
   function settle(from, to) {
     drop(); settling = true;
     const all = moves = PARTS.map(([el, f]) => el.animate([f(from), f(to)], { duration: still() ? 0 : 200, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'both' }));
@@ -130,7 +130,7 @@ function foldHead() {
   }
   new ResizeObserver(() => {
     if (!top.offsetHeight) return;
-    // Replié, il en reste toute la hauteur de l'arrondi : ses coins gardent leur courbe.
+    // Folded, the full height of the rounding remains: its corners keep their curve.
     const lip = parseFloat(getComputedStyle(top).borderBottomLeftRadius) || 0, folded = list === grid ? top.inert : at();
     max = Math.max(0, top.offsetHeight - lip);
     room.style.setProperty('--head', top.offsetHeight + 'px'); room.style.setProperty('--gone', max + 'px');
@@ -138,15 +138,15 @@ function foldHead() {
   }).observe(top);
   function moved() {
     const now = list.scrollTop, by = now - was;
-    if (!by || held) return; // la grille des programmes défile aussi en largeur
+    if (!by || held) return; // the programme grid also scrolls sideways
     was = now;
     if (settling) { const p = top.inert ? 1 : 0; start = now - by - p * max; bind(); }
-    // Le sens a changé : la course repart d'ici, sans que l'en-tête bouge.
+    // The direction changed: the travel starts again from here, without the header moving.
     if (by < 0 && now - by > start + max) { start = now - by - max; bind(); } else if (by > 0 && now - by < start) { start = now - by; bind(); } else if (!linked) bind();
     if (now <= 0 && start) { start = 0; bind(); }
     mark(at());
   }
-  /** La grille des programmes a son propre cadre : elle et l'en-tête montent ensemble, d'un seul mouvement. */
+  /** The programme grid has its own frame: it and the header rise together, in a single movement. */
   function gridMoved() {
     const now = grid.scrollTop, by = now - was;
     if (Math.abs(by) < (now < 8 || !top.inert ? 14 : 40)) return;
@@ -160,7 +160,7 @@ function foldHead() {
     body.addEventListener('scrollend', () => { if (body !== list || held || settling) return; moved(); const p = at(); if (p > 0 && p < 1) settle(p, p > .5 && list.scrollTop >= max ? 1 : 0); });
   }
   grid.addEventListener('scroll', () => { if (list === grid) gridMoved(); }, { passive: true });
-  // Pendant qu'on écrit dans l'en-tête, il reste là.
+  // While typing in the header, it stays there.
   top.addEventListener('focusin', e => { if (e.target.matches('input')) { held = true; bind(); mark(0); } });
   top.addEventListener('focusout', () => { if (held) { held = false; start = was = list.scrollTop; bind(); } });
   foldHead.open = () => {
@@ -170,7 +170,7 @@ function foldHead() {
   };
 }
 
-/** Champ de recherche d'un écran. Il garde ce qui est écrit tant qu'on ne change pas d'écran. */
+/** A screen's search field. It keeps what is typed until the screen changes. */
 function roomSearch(words, find) {
   const input = h('input', { autocomplete: 'off', autocapitalize: 'off', enterKeyHint: 'search', placeholder: words, 'aria-label': words });
   const go = () => { const text = input.value.trim(); if (text) { input.blur(); find(text); } };
@@ -181,10 +181,10 @@ const roomTitle = (big, small, ...more) => h('div', { class: 'rmTitle' }, h('div
 const roomRow = (title, ...items) => items.length > 0 && h('section', { class: 'rmRow' }, h('h2', {}, title), h('div', { class: 'rmLine' }, ...items));
 const roomWait = (kind, count) => Array.from({ length: count }, () => h('i', { class: 'wait ' + kind }));
 
-/** Ce qui remplace le contenu quand il manque. Rend null s'il y a de quoi afficher. */
+/** What replaces the content when it is missing. Returns null if there is something to show. */
 function roomTrouble(d, empty) {
   if (d && d.data) return null;
-  if (!d) setTimeout(loadRoom); // rien n'est demandé : on le demande, au lieu d'attendre pour toujours
+  if (!d) setTimeout(loadRoom); // nothing has been requested: request it, instead of waiting forever
   if (!d || d.busy) return empty;
   const say = (big, small, label, onclick) => [h('div', { class: 'rmSay' }, quickIcon(ROOM_SIGN[room]), h('b', {}, big), h('p', {}, small), label && h('button', { onclick }, label))];
   if (d.need) return needCard(d.need);
@@ -194,10 +194,10 @@ function roomTrouble(d, empty) {
 function drawRoom() {
   if (!$('room') || $('rmBody').querySelector('.held')) return;
   const box = $('quick'), list = !menuView && !!(roomSub && roomSub.queue);
-  // La suite a besoin de hauteur : les commandes se font petites, le temps d'y être.
+  // The queue needs height: the controls shrink while we are there.
   if (list !== !!drawRoom.list) { drawRoom.list = list; if (list && !dockSmall) { drawRoom.lent = true; return dockSize(true, true); } if (!list && drawRoom.lent) { drawRoom.lent = false; return dockSize(false, true); } }
   $('rmDock').classList.toggle('ending', list && !!queueDraft);
-  // Deux sortes d'écrans, un seul cadre : ceux que la TV remplit (rmBody) et ceux que l'appli avait déjà (main).
+  // Two kinds of screens, one frame: those the TV fills (rmBody) and those the app already had (main).
   const own = menuView, at = own ? MENU_OF[own] || '' : room, sub = own ? null : roomSub, key = own || room + (sub ? sub.key : '');
   box.classList.toggle('inRoom', !!(own || room));
   box.classList.toggle('lone', !!own && !at);
@@ -218,12 +218,12 @@ function drawRoom() {
   refresh($('rmBody'), [room, roomSub && [roomSub.key, roomSub.at], r.key(), offerKey()], () => (roomSub && r.sub ? r.sub(roomSub) : [tvOffer(), ...r.body()].filter(Boolean)));
   roomBar(); beamSync();
 }
-/** Le bas du cadre : ce qui joue, puis les touches communes à tous les écrans. */
+/** Bottom of the frame: what is playing, then the keys shared by every screen. */
 function drawDockKeys(r) {
   const open = onTvApp() || tvNow && tvNow.open;
   refresh($('rmNow'), [menuView || room, !!open, tvReady(), dockSmall, r.nowKey ? r.nowKey() : 0], () => ((open || r.solo && r.solo()) && r.now ? dockSmall && r.mini ? r.mini() : r.now() : []));
   $('rmDock').classList.toggle('bare', !$('rmNow').children.length);
-  $('rmDock').classList.toggle('noTv', !tvReady() && !open); // sans TV, ses touches n'ont rien à commander
+  $('rmDock').classList.toggle('noTv', !tvReady() && !open); // without a TV, its keys have nothing to control
   $('rmDock').classList.toggle('open', (roomPad || !!r.pad) && (tvReady() || !!open));
   $('rmDock').classList.toggle('tall', !!r.pad);
   $('rmPadKey').hidden = !!r.pad;
@@ -231,14 +231,14 @@ function drawDockKeys(r) {
   $('rmVol').textContent = volumeWord(state.tv);
 }
 
-// ---- Curseur de lecture, pour la vidéo et la musique
+// ---- Playback slider, for video and music
 
 const musicAt = () => { const m = tvNow.music; return Math.min(m.duration, m.progress + (m.playing ? Date.now() - tvSeen : 0)) / 1000; };
 function roomSeek(length, send) {
   return h('div', { class: 'rmSeek' }, h('small', { id: 'rmAt' }), h('input', { type: 'range', id: 'rmBar', min: 0, max: Math.max(1, Math.round(length)), step: 1, 'aria-label': 'Position de lecture',
     oninput: e => { roomDrag = true; roomBar(+e.target.value); }, onchange: e => { roomDrag = false; send(+e.target.value); } }), h('small', {}, tvClock(length)));
 }
-/** Version petite : le titre, deux touches et une ligne qui avance. Toucher le titre rouvre tout. */
+/** Small version: the title, two keys and a moving line. Tapping the title reopens everything. */
 const miniTitle = (image, big, small, ...more) => h('div', { class: 'rmPlaying' }, h('button', { class: 'rmOpen', 'aria-label': 'Agrandir les commandes', onclick: () => dockSize(false) }, h('i', {}, photo(image), quickIcon(ROOM_SIGN[room])), h('span', {}, h('b', {}, big), h('small', {}, small))), ...more);
 const miniBar = length => length > 0 && h('div', { class: 'rmThin', 'data-length': Math.round(length) }, h('i'));
 function roomBar(at) {
@@ -256,7 +256,7 @@ const nowTitle = (image, big, small, ...more) => h('div', { class: 'rmPlaying' }
 
 // ---- YouTube
 
-/** Sur la TV si Zappette y est ; ici si la TV est éteinte ; sinon la personne choisit. */
+/** On the TV if Zappette is there; here if the TV is off; otherwise the person chooses. */
 const videoOnTv = (v, more = {}) => pilot({ do: 'video', video: v, ...more });
 const playVideo = v => (tvLive() || beaming ? videoOnTv(v) : tvReady() ? videoSheet(v) : videoHere(v));
 function playList(s) {
@@ -318,7 +318,7 @@ const roomVideos = {
 };
 function findRoomVideos(query) { const key = 'find:' + query; openSub({ key, query, title: query }); roomRead(key, 'videosSearch', { query }, 600000); }
 
-// ---- Musique
+// ---- Music
 
 async function playSound(what, name) {
   const r = await roomDo('musicPlay', { ...what, name }, true);
@@ -330,7 +330,7 @@ function openSound(c) {
   if (c.kind === 'artist') return playSound({ context: c.uri }, c.title);
   openSub({ key: 'sound:' + c.uri, card: c, title: c.title }); roomRead('sound:' + c.uri, 'musicTracks', { uri: c.uri }, 600000);
 }
-/** La TV sait gérer la suite depuis sa version 1.9, le téléphone aussi. */
+/** The TV can handle the queue since its version 1.9, and so can the phone. */
 const hasQueue = () => !!(tvNow && (tvNow.glow || tvNow.here) && tvNow.music && tvNow.music.source === 'spotify');
 async function addSound(t, e) {
   pop(e.currentTarget);
@@ -343,22 +343,22 @@ async function soundPlaces() {
   const r = await roomDo('musicDevices'); if (!r) return;
   sheet(h('h2', {}, 'Où écouter ?'), !r.data.length && h('p', { class: 'hint' }, 'Aucun appareil Spotify n’est allumé.'), ...r.data.map(d => h('button', { class: 'rmChoice' + (d.active ? ' on' : ''), onclick: () => { closeSheet(); roomDo('musicMove', { id: d.id, name: d.name }).then(x => x && toast('La musique passe sur ' + d.name + '.')); } }, icon(d.type === 'TV' ? 'tv' : 'radio'), d.name)));
 }
-// ---- À suivre
+// ---- Up next
 
-/* Deux temps : voir la suite, où toucher un titre y va, et la modifier. Les changements se font sur un brouillon que rien ne vient toucher, et partent en une fois. */
+/* Two stages: see the queue, where tapping a track jumps to it, and edit it. Changes are made on a draft nothing else touches, and are sent all at once. */
 let queueDraft = null, queueBusy = false, queueUndo = null, queueAsk = 0;
-const queueRows = new Map(); // une ligne garde son élément : la liste bouge sans se redessiner
+const queueRows = new Map(); // a row keeps its element: the list moves without being redrawn
 const openQueue = () => { if (!(roomSub && roomSub.queue)) openSub({ key: 'queue', queue: true, title: 'À suivre' }); if (!queueDraft) roomRead('queue', 'musicQueue', {}, 4000); };
-/** Numérote les répétitions : deux fois le même titre sont deux lignes. */
+/** Numbers repeats: the same track twice is two rows. */
 const queueNamed = items => { const n = {}; return items.map(t => ({ ...t, k: t.uri + '#' + (n[t.uri] = (n[t.uri] || 0) + 1) })); };
-/** La suite à montrer. La musique avance entre deux lectures : les titres passés s'en vont d'eux-mêmes. */
+/** The queue to show. Music moves on between two readings: past tracks leave by themselves. */
 function queueNow() {
   const d = roomData.queue, m = tvNow && tvNow.music, q = d && d.data; if (!q) return null;
   if (!q.named) { q.items = queueNamed(q.items); q.named = true; }
   if (m && q.track && m.title !== q.track.title) {
     const at = q.items.slice(0, 5).findIndex(t => t.title === m.title);
     if (at >= 0) { q.track = q.items[at]; q.items = q.items.slice(at + 1); }
-    // Un titre inconnu : tout autre chose joue peut-être. On relit, sans insister.
+    // An unknown track: perhaps something else entirely is playing. Read again, without insisting.
     if (!queueDraft && !queueBusy && Date.now() - queueAsk > 5000 && Date.now() - d.at > 2500) { queueAsk = Date.now(); setTimeout(() => roomSub && roomSub.queue && roomRead('queue', 'musicQueue', {}, 0), 300); }
   }
   if (queueDraft && !roomDrag && q.track && queueDraft.current !== q.track.uri) {
@@ -370,7 +370,7 @@ function queueNow() {
 const queueKeys = () => { const d = roomData.queue, q = queueNow(); return [!!queueDraft, queueBusy, queueUndo && queueUndo.t.k, q ? [q.track && q.track.uri, q.more, q.shuffle, (queueDraft || q).items.map(t => t.k).join()] : [d && d.busy, d && d.error, d && d.need]]; };
 function queueEdit() { const q = queueNow(); if (!q || !q.items.length) return; queueDraft = { id: q.id, current: q.track && q.track.uri, items: [...q.items], was: q.items.map(t => t.k).join() }; queueUndo = null; drawRoom(); }
 function queueCancel() { queueDraft = queueUndo = null; drawRoom(); roomRead('queue', 'musicQueue', {}, 4000); }
-/** Un seul envoi, à la fin : la musique ne se coupe qu'une fois, un court instant. */
+/** A single send, at the end: music is only cut once, briefly. */
 async function queueDone() {
   const f = queueDraft; if (!f || queueBusy) return;
   if (f.items.map(t => t.k).join() === f.was) return queueCancel();
@@ -381,7 +381,7 @@ async function queueDone() {
   if (ok) { queueDraft = null; queueKeep(f.items); toast('La suite est à jour.'); }
   drawRoom();
 }
-/** Garde ce qui vient d'être décidé : Spotify met quelques secondes à le dire à son tour. */
+/** Keeps what was just decided: Spotify takes a few seconds to say it in turn. */
 function queueKeep(items, track) { const q = roomData.queue.data; roomData.queue = { ...roomData.queue, busy: false, at: Date.now() + 4000, data: { ...q, track: track || q.track, items } }; queueAsk = Date.now() + 4000; }
 function queueDrop(t, line) {
   const at = queueDraft.items.findIndex(x => x.k === t.k); if (at < 0) return;
@@ -400,7 +400,7 @@ async function queueJump(t) {
   queueBusy = false; if (ok) toast('« ' + t.title + ' » démarre.'); else roomData.queue = before;
   drawRoom();
 }
-/** Attrape une ligne par sa poignée : elle suit le doigt, les autres s'écartent. [edges] rend le haut et le bas où [body] défile seul ; [done] reçoit le départ et l'arrivée. */
+/** Grabs a row by its handle: it follows the finger, the others move aside. [edges] returns the top and bottom where [body] scrolls by itself; [done] receives start and end. */
 function grabLine(e, body, edges, done) {
   const grip = e.currentTarget, line = grip.closest('.rmTune'), list = [...line.parentNode.querySelectorAll('.rmTune.next')], from = list.indexOf(line);
   if (from < 0 || e.button) return;
@@ -414,12 +414,12 @@ function grabLine(e, body, edges, done) {
     const at = Math.max(0, Math.min(list.length - 1, from + Math.round(by / tall)));
     if (at !== to) { to = at; buzz('key'); list.forEach((x, i) => { if (x !== line) x.style.transform = i > from && i <= to ? `translateY(${-tall}px)` : i < from && i >= to ? `translateY(${tall}px)` : ''; }); }
   };
-  // Près d'un bord, la liste défile toute seule.
+  // Near an edge, the list scrolls by itself.
   const roll = () => { const [high, low] = edges(), v = y < high + 26 ? -5 : y > low - 26 ? 5 : 0; if (v) { body.scrollTop += v; lay(); } turn = requestAnimationFrame(roll); };
   const move = x => { y = x.clientY; lay(); };
   const end = x => {
     cancelAnimationFrame(turn); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
-    // Les lignes ont déjà la bonne place à l'écran : l'ordre change dessous sans que rien ne saute, puis la ligne lâchée se pose.
+    // Rows are already in the right place on screen: the order changes underneath without a jump, then the dropped row settles.
     const seen = line.getBoundingClientRect().top;
     roomDrag = false; list.forEach(l => { l.style.transition = 'none'; l.style.transform = ''; }); line.classList.remove('held');
     if (x.type !== 'pointercancel' && to !== from) done(from, to);
@@ -457,16 +457,16 @@ function queueList() {
     h('div', { class: 'rmQueue' + (edit ? ' edit' : '') }, ...items.map(queueRow)),
     q.more > 0 && h('p', { class: 'rmWord' }, 'Et ' + q.more + (q.more > 1 ? ' autres titres ensuite' : ' autre titre ensuite') + (q.shuffle && !edit ? ', au hasard.' : '.'))];
 }
-/** En bas pendant qu'on modifie, à la place des touches de lecture : toujours sous le pouce, même quand la liste défile. */
+/** At the bottom while editing, in place of the playback keys: always under the thumb, even when the list scrolls. */
 const queueEditing = () => !!(queueDraft && roomSub && roomSub.queue);
 const queueBar = () => [queueUndo && h('div', { class: 'rmUndo', role: 'status' }, h('span', {}, '« ' + queueUndo.t.title + ' » retiré'), h('button', { onclick: queueBack }, 'Rétablir')),
   h('div', { class: 'rmEnd' }, h('button', { disabled: queueBusy || undefined, onclick: queueCancel }, 'Annuler'), h('button', { class: 'full', disabled: queueBusy || !queueDraft.items.length || undefined, onclick: queueDone }, queueBusy ? 'J’envoie…' : 'Terminé'))].filter(Boolean);
 const queueHead = () => { const q = queueNow(), some = q && q.items.length > 0; return [h('div', { class: 'rmTitle' }, h('div', {}, h('h1', {}, queueDraft ? 'Modifier' : 'À suivre'), h('p', {}, queueDraft ? 'Glisse une poignée, ou retire un titre' : 'Touche un titre pour y aller')),
   !queueDraft && some && h('button', { class: 'rmWordKey full', onclick: queueEdit }, 'Modifier'))]; };
 
-/** Ce que la TV montre derrière la musique. Le choix est gardé par la TV. */
+/** What the TV shows behind the music. The TV remembers the choice. */
 const FONDS = [['disc', 'Platine', 'Le disque tourne'], ['clip', 'Clip vidéo', 'Muet, calé sur le titre']];
-/** Les animations que la TV sait dessiner, dans le même ordre qu'elle. Une TV plus ancienne ne connaît que les cinq de FIRST. */
+/** The animations the TV can draw, in the same order as there. An older TV only knows the five in FIRST. */
 const DRAWN = [['spectre', 'Spectre', 'Rétro'], ['onde', 'Onde', 'Rétro'], ['miroir', 'Miroir', 'Rétro'], ['sillons', 'Sillons', 'Rétro'], ['aiguilles', 'Vumètres', 'Rétro'], ['route', 'Route', 'Rétro'], ['pixels', 'Pixels', 'Rétro'], ['arcade', 'Néons', 'Rétro'], ['soleil', 'Soleil', 'Ciel'], ['etoiles', 'Hyperespace', 'Ciel'], ['galaxie', 'Galaxie', 'Ciel'], ['trounoir', 'Trou noir', 'Ciel'], ['aurore', 'Aurore', 'Ciel'], ['planete', 'Planète', 'Ciel'], ['lanternes', 'Lanternes', 'Ciel'], ['feuartifice', 'Feux d’artifice', 'Ciel'], ['ocean', 'Océan', 'Nature'], ['feu', 'Feu', 'Nature'], ['pluie', 'Gouttes', 'Nature'], ['lucioles', 'Lucioles', 'Nature'], ['montagnes', 'Montagnes', 'Nature'], ['fleur', 'Fleur', 'Nature'], ['tunnel', 'Tunnel', 'Formes'], ['kaleido', 'Kaléidoscope', 'Formes'], ['mosaique', 'Ruche', 'Formes'], ['spirale', 'Spirale', 'Formes'], ['rubans', 'Rubans', 'Formes'], ['ville', 'Ville', 'Formes'], ['nebuleuse', 'Nébuleuse', 'Calme'], ['bulles', 'Lave', 'Calme'], ['encre', 'Encre', 'Calme'], ['soie', 'Soie', 'Calme']];
 const FIRST = ['spectre', 'onde', 'tunnel', 'soleil', 'nebuleuse'];
 let fondTab = '';
@@ -490,7 +490,7 @@ function sceneSheet() {
     ...(more || []), h('div', { class: 'fonds' }, ...FONDS.map(([id, name, small]) => h('button', { 'aria-pressed': String(tvNow.scene === id), onclick: () => pick(id, name) }, id === 'clip' ? h('i', {}, photo(tvNow.music && tvNow.music.image), icon('film')) : h('i', {}, h('img', { alt: '', src: 'fonds/' + id + '.jpg' })), h('b', {}, name), h('small', {}, small)))),
     ...(after || []), h('h3', { class: 'fondsTitle' }, 'Animations'), fondShelf(pick));
 }
-/** La bibliothèque : une famille à la fois, et un cœur pour garder. « Automatique » fait tourner les favorites dès qu'il y en a deux. */
+/** The library: one family at a time, and a heart to keep. "Automatic" rotates the favourites as soon as there are two. */
 function fondShelf(pick) {
   const box = h('div', { class: 'fondShelf' }), kept = () => tvNow.kept || [];
   const keep = async (id, name) => {
@@ -510,7 +510,7 @@ function fondShelf(pick) {
     tvNow.kept && h('button', { class: 'fondKeep', 'aria-pressed': String(kept().includes(id)), 'aria-label': (kept().includes(id) ? 'Retirer des favorites : ' : 'Garder en favorite : ') + name, onclick: () => keep(id, name) }, icon('heart')));
   draw(); return box;
 }
-/** Autant de lampes que l'on veut. Une TV plus ancienne n'en suit qu'une. */
+/** As many lamps as you like. An older TV only follows one. */
 async function glowSheet() {
   const r = await roomDo('glowLamps', {}, true); if (!r) return;
   const many = !!tvNow.glow.ids, rooms = [...new Set(r.data.map(l => l.room))], box = h('div', { class: 'glowPick' });
@@ -526,7 +526,7 @@ async function glowSheet() {
   const timed = tvNow.glow.pace !== undefined && r.data.length > 0; if (timed) showPace();
   sheet(h('h2', {}, many ? 'Quelles lampes suivent la musique ?' : 'Quelle lampe suit la musique ?'), h('p', { class: 'hint' }, r.data.length ? many ? timed ? 'Au rythme, elles changent à tour de rôle sur le temps. À la fin, chacune redevient comme avant.' : 'Chacune prend une couleur de l’animation, change doucement, puis redevient comme avant à la fin.' : 'Mets Zappette à jour sur la TV pour en choisir plusieurs.' : 'Aucune lampe réglable n’est reliée à la TV.'), timed && beats, box);
 }
-/** Quand le téléphone commande seul, il dit d'où sort le son. */
+/** When the phone is in charge alone, it says where the sound comes from. */
 const musicLine = m => [m.detail || 'Musique', tvNow.here ? m.device : m.elsewhere && 'joue sur ' + m.device].filter(Boolean).join(', ');
 const roomMusic = {
   solo: () => !!(tvNow && tvNow.here && tvNow.music),
@@ -575,24 +575,24 @@ const roomMusic = {
   },
 };
 
-// ---- Agenda
+// ---- Calendar
 
 const DAY = 864e5, midnight = i => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); return d; };
-const DAY_COLOURS = ['mandarine', 'jaune', 'rose', 'vert', 'bleu', 'mauve', 'rouge']; // le même ordre que sur la TV
+const DAY_COLOURS = ['mandarine', 'jaune', 'rose', 'vert', 'bleu', 'mauve', 'rouge']; // the same order as on the TV
 let roomDay = 0, roomEvent = '';
 function goDay(i, move = true, both = beaming) {
   roomDay = Math.max(0, Math.min(room === 'meteo' ? 6 : 13, i));
   roomEvent = '';
-  if (both && tvPageNow() === room) pilot({ do: 'day', page: room, day: roomDay }, true); // sinon, on parcourt ici sans déranger la TV
+  if (both && tvPageNow() === room) pilot({ do: 'day', page: room, day: roomDay }, true); // otherwise we browse here without disturbing the TV
   drawRoom(); markEvent();
   const to = move && $('rmBody').querySelector(`[data-day="${roomDay}"]`);
   if (to) $('rmBody').scrollTo({ top: $('rmBody').scrollTop + to.getBoundingClientRect().top - $('rmTop').parentNode.getBoundingClientRect().top - $('rmTop').offsetHeight - 10, behavior: still() ? 'auto' : 'smooth' });
 }
 const dayKeys = word => [h('div', { class: 'rmRowKeys' }, nowKey('Jour précédent', 'left', () => goDay(roomDay - 1)), h('button', { class: 'rmToday', onclick: () => goDay(0) }, word), nowKey('Jour suivant', 'right', () => goDay(roomDay + 1)))];
 const dayLong = i => (i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : midnight(i).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()));
-const eventsOn = i => ((roomData.agenda && roomData.agenda.data || {}).events || []).filter(e => e.start < +midnight(i + 1) && (e.start >= +midnight(i) || e.end > +midnight(i) + (e.allDay ? 0 : 6 * 36e5))); // une soirée qui finit après minuit reste sur son jour
+const eventsOn = i => ((roomData.agenda && roomData.agenda.data || {}).events || []).filter(e => e.start < +midnight(i + 1) && (e.start >= +midnight(i) || e.end > +midnight(i) + (e.allDay ? 0 : 6 * 36e5))); // an evening that ends after midnight stays on its day
 const eventId = e => e.start + e.title;
-/** Montre le détail d'un rendez-vous ici et sur la TV ; un second appui le referme des deux côtés. */
+/** Shows an event's details here and on the TV; a second tap closes them on both sides. */
 function showEvent(e, i) {
   if (roomEvent === eventId(e)) return goDay(i, false, true);
   roomEvent = eventId(e); roomDay = i; drawRoom(); markEvent();
@@ -621,7 +621,7 @@ const shotUrl = (p, size) => p.url + '=' + size;
 function showShot(i) {
   const list = roomData.album.data.photos, at = (i + list.length) % list.length;
   if (roomSub) { roomSub.at = at; drawRoom(); } else openSub({ key: 'shot', at, title: roomData.album.data.title });
-  clearTimeout(showShot.later); // en balayant vite, la TV n'affiche que la dernière
+  clearTimeout(showShot.later); // when swiping fast, the TV only shows the last one
   if (tvLive()) showShot.later = setTimeout(() => pilot({ do: 'photo', url: list[at].url }, true), 180);
 }
 const showKey = at => ((roomData.album || {}).data || { photos: [] }).photos.length > 0 && h('button', { class: 'rmPlay', 'aria-label': 'Lancer le diaporama', onclick: () => openShow(at) }, icon('go'));
@@ -649,7 +649,7 @@ const roomPhotos = {
   },
 };
 
-// ---- Météo
+// ---- Weather
 
 const roomWeather = {
   solo: () => !!(roomData.weather && roomData.weather.data),
@@ -669,7 +669,7 @@ const roomWeather = {
   nowKey: () => [roomDay, !!(roomData.weather && roomData.weather.data)], now: () => dayKeys(dayLong(Math.min(6, roomDay))),
 };
 
-// ---- Menus qui ont déjà leur écran dans l'appli : un grand pavé et les raccourcis utiles
+// ---- Menus that already have their screen in the app: a large pad and the useful shortcuts
 
 const jumpKey = (sign, label, small, onclick, on) => h('button', { class: 'rmJump', 'aria-pressed': on === undefined ? undefined : String(!!on), onclick }, icon(sign), h('div', {}, h('b', {}, label), h('span', {}, small)));
 const roomPlain = (small, jumps, search, key) => ({ get pad() { return tvLive() || beaming; }, head: () => [roomTitle(ROOM_NAME[room], small()), search && search()], key: () => (key ? key() : 0), body: () => [h('div', { class: 'rmJumps' }, ...jumps().filter(Boolean))] });

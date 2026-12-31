@@ -35,7 +35,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
 
-/** Affiche l'interface (assets/index.html) et la relie au contrôleur et au téléphone. */
+/** Shows the interface (assets/index.html) and connects it to the controller and the phone. */
 class MainActivity : Activity() {
     private val app get() = application as ZappetteApp
     private lateinit var web: WebView
@@ -56,16 +56,16 @@ class MainActivity : Activity() {
         web = WebView(this).apply {
             setBackgroundColor(getColor(R.color.corps))
             settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true // garde le choix du pavé tactile
+            settings.domStorageEnabled = true // keeps the touchpad choice
             settings.textZoom = 100
             isVerticalScrollBarEnabled = false
             overScrollMode = WebView.OVER_SCROLL_NEVER
-            // La page est locale et doit le rester : aucun lien ne peut amener un site distant devant le pont natif.
+            // The page is local and must stay so: no link can bring a remote site in front of the native bridge.
             setWebViewClient(object : WebViewClient() {
                 @Deprecated("Remplacé dans les API récentes, mais appelé partout")
                 override fun shouldOverrideUrlLoading(view: WebView, url: String) = true
 
-                // Sans cette réponse, Android ferme toute l'appli quand le moteur d'affichage s'arrête.
+                // Without this answer, Android closes the whole app when the rendering engine stops.
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                     CrashReport.save(this@MainActivity, "Le moteur d'affichage s'est arrêté (${if (detail.didCrash()) "erreur" else "mémoire insuffisante"}).")
                     recreate()
@@ -78,11 +78,11 @@ class MainActivity : Activity() {
         setContentView(web)
     }
 
-    /** Un paquet vient d'arriver : la page ouvre l'écran des mises à jour quand elle est prête. */
+    /** A package has just arrived: the page opens the updates screen when it is ready. */
     private var opened = false
     private var wanted = ""
 
-    /** Diaporama : la photo prend tout l'écran, tourne avec le téléphone et le garde allumé. */
+    /** Slideshow: the photo fills the screen, turns with the phone and keeps it awake. */
     @Suppress("DEPRECATION")
     private fun immerse(on: Boolean) {
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -110,7 +110,7 @@ class MainActivity : Activity() {
         if (voiced) { voice.stop(); emit("voice", JSONObject().put("what", "left")) }
         discovery.stop()
         DayWidget.refresh(this, true)
-        RemoteWidget.refresh(this) // les chaînes ou leurs logos ont pu changer
+        RemoteWidget.refresh(this) // channels or their logos may have changed
         super.onStop()
     }
 
@@ -120,7 +120,7 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    /** Les boutons de volume du téléphone règlent le son de la TV. */
+    /** The phone's volume buttons set the TV's sound. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val key = when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> TvKey.VOLUME_UP
@@ -147,7 +147,7 @@ class MainActivity : Activity() {
     private fun script(code: String) = runOnUiThread { if (!isDestroyed) web.evaluateJavascript(code, null) }
 
     private inner class Bridge {
-        /** Appelé par app.js, sur un thread de la WebView. */
+        /** Called by app.js, on a WebView thread. */
         @JavascriptInterface
         fun call(id: String, method: String, args: String) {
             val a = JSONObject(args)
@@ -161,7 +161,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Télécharge la mise à jour depuis le Mac, puis laisse Android demander confirmation. */
+    /** Downloads the update from the Mac, then lets Android ask for confirmation. */
     private fun install(id: String) {
         try {
             val file = Updater.file(this)
@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Confie au Mac le paquet choisi ou reçu, s'il y en a un. Renvoie sa version, ou rien. */
+    /** Hands the Mac the chosen or received package, if any. Returns its version, or nothing. */
     private fun sendPackage(id: String) {
         val file = PackageActivity.file(this)
         if (!file.isFile) return reply(id, true, "")
@@ -184,7 +184,7 @@ class MainActivity : Activity() {
             file.delete()
             reply(id, true, version)
         } catch (e: TvException) {
-            // Refusé ou déjà installé : le reproposer n'y changerait rien. Une coupure de Wi-Fi, si.
+            // Refused or already installed: offering it again would change nothing. A Wi-Fi drop would.
             if (e.cause == null) file.delete()
             reply(id, false, e.message!!)
         }
@@ -221,7 +221,7 @@ class MainActivity : Activity() {
                 .setPrimaryClip(ClipData.newPlainText("Zappette", a.getString("text")))
             "video" -> startActivity(Intent(this, VideoActivity::class.java).putExtra(VideoActivity.ABOUT, a.getJSONObject("video").toString())
                 .putExtra(VideoActivity.START, a.optInt("at")).putExtra(VideoActivity.NEXT, (a.optJSONArray("next") ?: org.json.JSONArray()).toString()))
-            // Écran demandé par une notification ou un widget pendant que la page se chargeait.
+            // Screen requested by a notification or a widget while the page was loading.
             "opened" -> return reply(id, true, wanted.also { wanted = "" })
             "shareText" -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a.getString("text")), "Partager le rapport"))
             "immerse" -> immerse(a.optBoolean("on"))
@@ -233,7 +233,7 @@ class MainActivity : Activity() {
             }
             "trailer" -> startActivity(Intent(this, TrailerActivity::class.java).putExtra(TrailerActivity.VIDEO, a.getString("id")))
             "browse" -> try {
-                // « url » vient d'un bouton touché dans une interface de l'IA : le web seulement, jamais une autre appli.
+                // "url" comes from a button tapped in an AI interface: the web only, never another app.
                 val page = PAGES[a.optString("page")] ?: a.optString("url").takeIf { it.startsWith("https://") } ?: return reply(id, false, "Page inconnue.")
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE))
             } catch (_: ActivityNotFoundException) {
@@ -272,7 +272,7 @@ class MainActivity : Activity() {
         reply(id, true, JSONObject.NULL)
     }
 
-    /** Télécharge une image de galerie, puis la partage ou en fait un fond d'écran. */
+    /** Downloads a gallery image, then shares it or makes it a wallpaper. */
     private fun picture(id: String, a: JSONObject) {
         try {
             val bytes = app.controller.fetchImage(a.getString("url"))
@@ -293,7 +293,7 @@ class MainActivity : Activity() {
             options.inSampleSize = 1
             while (minOf(size.outWidth, size.outHeight) / (options.inSampleSize * 2) >= 1600) options.inSampleSize *= 2
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return reply(id, false, "Cette image n'a pas pu être lue.")
-            // La partie centrale, au format de l'écran : sans cela, Android agrandit depuis le bord gauche.
+            // The central part, in the screen's format: otherwise Android enlarges from the left edge.
             val screen = resources.displayMetrics
             val ratio = minOf(screen.widthPixels, screen.heightPixels).toFloat() / maxOf(screen.widthPixels, screen.heightPixels)
             val wide = minOf(bitmap.width, (bitmap.height * ratio).toInt()).coerceAtLeast(1)
@@ -332,7 +332,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Ouvre le sélecteur d'images du téléphone. L'appli ne voit que l'image choisie, sans permission. */
+    /** Opens the phone's image picker. The app only sees the chosen image, without a permission. */
     private fun pickImage(id: String) {
         imageCall?.let { reply(it, true, "") }
         try {
@@ -344,7 +344,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Ouvre l'appareil photo du téléphone, qui rend une photo sans que l'appli ait accès à la caméra. */
+    /** Opens the phone's camera, which returns a photo without the app having camera access. */
     private fun takePhoto(id: String) {
         cameraCall?.let { reply(it, true, "") }
         PhotoProvider.file(this).delete()
@@ -361,7 +361,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Redresse et réduit la photo, puis l'efface du téléphone : elle ne sert qu'à la question. */
+    /** Straightens and shrinks the photo, then deletes it from the phone: it only serves the question. */
     private fun readPhoto(id: String) = thread {
         val file = PhotoProvider.file(this)
         try {
@@ -389,7 +389,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Réduit l'image avant de la confier à la page : une photo entière peut épuiser la mémoire du moteur d'affichage. */
+    /** Shrinks the image before handing it to the page: a full photo can exhaust the rendering engine's memory. */
     private fun readImage(id: String, uri: Uri) = thread {
         try {
             val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -433,7 +433,7 @@ class MainActivity : Activity() {
     }
 
     private companion object {
-        /** Seules pages que l'interface peut ouvrir dans le navigateur. */
+        /** The only pages the interface can open in the browser. */
         val PAGES = mapOf("tuya" to "https://platform.tuya.com/cloud", "tmdb" to "https://www.themoviedb.org/settings/api", "tmdbHome" to "https://www.themoviedb.org/", "justwatch" to "https://www.justwatch.com/fr")
         const val SPEECH = 1
         const val VOICE = 5
@@ -442,7 +442,7 @@ class MainActivity : Activity() {
         const val CAMERA = 4
         const val PACKAGE = 6
 
-        /** Assez pour lire les titres d'une TV photographiée du canapé. */
+        /** Enough to read the titles of a TV photographed from the sofa. */
         const val PHOTO_SIDE = 1568
         const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
     }

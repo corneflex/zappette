@@ -11,15 +11,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Ce que la télécommande Android TV ne sait pas faire, et qu'adb permet : lire l'écran, y choisir un élément, chercher,
- * ouvrir n'importe quelle appli. Chaque outil n'envoie que sa propre commande : l'IA ne peut pas en écrire une elle-même.
+ * What the Android TV remote cannot do and adb allows: read the screen, choose an item on it, search,
+ * open any app. Each tool only sends its own command: the AI cannot write one itself.
  */
 class AdbTools(
     private val shell: (String) -> String, private val sleep: (Long) -> Unit = Thread::sleep,
     private val later: Later? = null, private val lookup: Lookup = Lookup(),
-    /** Ouvre un lien sur la TV par la télécommande, sans adb. */
+    /** Opens a link on the TV through the remote, without adb. */
     private val openLink: (String) -> String = { throw TvException("Lien non pris en charge.") },
-    /** Image de l'écran, réduite et en JPEG. */
+    /** Screen image, reduced and as JPEG. */
     private val capture: (() -> ByteArray)? = null,
 ) {
     private val hands = Hands(shell, sleep)
@@ -125,7 +125,7 @@ class AdbTools(
             schema("page" to choice("Page", *PAGES.keys.toTypedArray()), required = listOf("page")),
         ) { a ->
             val page = PAGES[a.word("page")] ?: bad("page")
-            shell("am force-stop com.android.tv.settings") // sinon la page rouvre là où on l'avait laissée, parfois sur un interrupteur
+            shell("am force-stop com.android.tv.settings") // otherwise the page reopens where it was left, sometimes on a switch
             start("-a $page")
             sleep(1500)
             "Réglages ouverts sur la TV : ${describe(hands.look())}"
@@ -176,7 +176,7 @@ class AdbTools(
         if (SPENDING.containsMatchIn(label)) throw TvException("Je ne valide pas « ${label.trim()} » : cela peut engager une dépense ou effacer des données. Fais-le avec la télécommande.")
     }
 
-    /** Commandes du lecteur d'OQEE, aussi pour les boutons du téléphone. Une à la fois : elles enchaînent plusieurs gestes. */
+    /** OQEE player commands, also for the phone's buttons. One at a time: they chain several gestures. */
     @Synchronized
     fun player(action: String, seconds: Int): String = if (action == "seek") seek(seconds) else oqee.act(action, seconds)
 
@@ -193,7 +193,7 @@ class AdbTools(
         val pkg = window.substringBefore('/')
         if (seconds == 0 || kotlin.math.abs(seconds) > 21_600) bad("seconds")
         val before = position(pkg) ?: throw TvException("Cette appli n'annonce pas sa position : utilise les touches de la télécommande.")
-        // Dans Netflix et les lecteurs courants, une flèche vaut dix secondes et OK valide.
+        // In Netflix and common players, an arrow is worth ten seconds and OK confirms.
         val times = Math.round(kotlin.math.abs(seconds) / 10.0).toInt().coerceIn(1, 300)
         hands.press(if (seconds > 0) TvKey.RIGHT else TvKey.LEFT, times)
         sleep(600)
@@ -228,7 +228,7 @@ class AdbTools(
             "save" -> {
                 val pkg = hands.window().substringBefore('/')
                 val title = a.optString("title").trim().ifEmpty {
-                    // Une session peut refléter un autre appareil : il faut aussi du son sur la TV.
+                    // A session may mirror another device: there must also be sound on the TV.
                     nowPlaying(pkg)?.optString("title")?.takeIf { it.isNotEmpty() && hands.sounding(pkg) != null }
                         ?: throw TvException("Rien n'est gardé : l'appli à l'écran n'annonce pas de titre sûr. Lis-le avec tv_screen ou tv_screenshot, ou demande-le.")
                 }
@@ -251,13 +251,13 @@ class AdbTools(
 
     fun open(pkg: String) = "Events injected: 1" in shell("monkey -p ${quote(pkg)} -c $LAUNCHER 1 2>&1")
 
-    /** Ferme une appli pour de bon, ce que la touche Accueil ne fait pas. Réservé à celles que la personne peut rouvrir. */
+    /** Really closes an app, which the Home key does not do. Limited to those the person can reopen. */
     fun close(pkg: String) {
         if (pkg !in installed()) throw TvException("Cette appli ne peut pas être fermée d'ici.")
         shell("am force-stop ${quote(pkg)}")
     }
 
-    /** Titre et état annoncés par cette appli, ou null si elle n'annonce rien. */
+    /** Title and state announced by this app, or null if it announces nothing. */
     fun nowPlaying(pkg: String): JSONObject? {
         val sessions = playing(shell("dumpsys media_session"))
         return (0 until sessions.length()).map { sessions.getJSONObject(it) }.firstOrNull { it.optString("app") == pkg }
@@ -302,7 +302,7 @@ class AdbTools(
         const val GOOGLE_SEARCH = "com.google.android.katniss/com.google.android.apps.tvsearch.app.launch.trampoline.SearchActivityTrampoline"
         private const val MAX_LABELS = 120
 
-        /** Rien qui dépense, abonne ou efface sans la télécommande en main. */
+        /** Nothing that spends, subscribes or erases without the remote in hand. */
         val SPENDING = Regex(
             "achet|lou(er|ez)|location|\\bpa(yer|yez|iement)|s['’]abonner|abonnez|souscri|command(er|ez)|\\bbuy\\b|\\brent\\b|subscribe|purchase|\\d\\s?€|€\\s?\\d|" +
                 "réinitialis|supprimer|désinstaller|effacer|factory|reset|uninstall|delete",
@@ -316,12 +316,12 @@ class AdbTools(
             "language" to "android.settings.LOCALE_SETTINGS", "captions" to "android.settings.CAPTIONING_SETTINGS", "about" to "android.settings.DEVICE_INFO_SETTINGS",
         )
 
-        /** Entre apostrophes, le shell de la TV n'interprète rien. */
+        /** Between apostrophes, the TV's shell interprets nothing. */
         fun quote(text: String) = "'" + text.filter { !it.isISOControl() }.replace("'", "'\\''") + "'"
 
         private fun sessions(dump: String) = dump.split(Regex("(?m)^(?=\\s+package=)")).drop(1)
 
-        /** Numéro de prise, puis identifiant de l'entrée et présence d'un câble. */
+        /** Socket number, then input identifier and cable presence. */
         fun hdmiPorts(dump: String): java.util.SortedMap<Int, Pair<String, Boolean>> {
             val ports = java.util.TreeMap<Int, Pair<String, Boolean>>()
             for (m in Regex("TvInputHardwareInfo \\{id=(\\d+), .*?hdmi_port=(\\d+), cable_connection_status=(\\d+)").findAll(dump)) {
@@ -332,7 +332,7 @@ class AdbTools(
             return ports
         }
 
-        /** Une session par appli qui lit ou a mis en pause quelque chose. */
+        /** One session per app that is playing or has paused something. */
         fun playing(dump: String): JSONArray {
             val result = JSONArray()
             for (block in sessions(dump)) {

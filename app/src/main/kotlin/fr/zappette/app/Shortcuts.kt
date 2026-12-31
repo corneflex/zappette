@@ -21,7 +21,7 @@ import fr.zappette.core.AppController
 import fr.zappette.core.TvKey
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Tout ce qui agit sans ouvrir l'application : ordres programmés, tuile des réglages rapides et partage. */
+/** Everything that acts without opening the app: scheduled orders, quick settings tile and sharing. */
 object Shortcuts {
     private const val REMINDERS = "rappels"
     private const val DUE = "fr.zappette.DUE"
@@ -31,7 +31,7 @@ object Shortcuts {
 
     const val PAGE = "page"
 
-    /** Ouvre l'appli sur un de ses écrans. Le lien distingue les écrans : Android confondrait sinon leurs PendingIntent. */
+    /** Opens the app on one of its screens. The link tells screens apart: Android would otherwise mix up their PendingIntents. */
     fun open(context: Context, page: String): PendingIntent = PendingIntent.getActivity(
         context, 0, Intent(context, MainActivity::class.java).also { if (page.isNotEmpty()) it.setData(Uri.fromParts("zappette", "ecran", page)).putExtra(PAGE, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }, FLAGS)
 
@@ -42,15 +42,15 @@ object Shortcuts {
         try {
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
         } catch (_: SecurityException) {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent) // alarmes exactes refusées : quelques minutes d'écart possibles
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent) // exact alarms refused: a few minutes' drift possible
         }
     }
 
-    /** Le lien distingue les boutons : Android confondrait sinon leurs PendingIntent. */
+    /** The link tells buttons apart: Android would otherwise mix up their PendingIntents. */
     fun button(context: Context, action: String, value: String): PendingIntent =
         PendingIntent.getBroadcast(context, 1, Intent(context, ShortcutReceiver::class.java).setAction(ACTION).setData(Uri.fromParts("zappette", action, value)).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), FLAGS)
 
-    /** Rappel, film du soir ou mise à jour. Sans l'autorisation des notifications, Android ne montre rien. */
+    /** Reminder, evening film or update. Without notification permission, Android shows nothing. */
     fun notify(context: Context, notice: AppController.Notice) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(NotificationChannel(REMINDERS, "Rendez-vous, rappels, films du soir et mises à jour", NotificationManager.IMPORTANCE_HIGH))
@@ -73,7 +73,7 @@ object Shortcuts {
         }
     }
 
-    /** Une touche du widget, de l'écran verrouillé ou d'une notification se sent comme celles de l'appli, avant même que l'ordre parte. */
+    /** A key on the widget, lock screen or a notification feels like the app's own, even before the order leaves. */
     fun buzz(context: Context, intent: Intent) {
         if (intent.action == ACTION) Haptics.play(context, if (intent.data?.fragment == TvKey.OK.name) "ok" else "key", (context.applicationContext as ZappetteApp).controller.haptic, outside = true)
     }
@@ -85,7 +85,7 @@ object Shortcuts {
             intent.action == DAY -> DayWidget.refresh(context, true, done)
             intent.action == ACTION && data != null -> { val music = data.schemeSpecificPart == "music"; run(context, data.schemeSpecificPart, data.fragment.orEmpty()) { if (music) DayWidget.refresh(context, true, done) else done() } }
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED -> { (context.applicationContext as ZappetteApp).controller.updated(); done() }
-            // Démarrage du téléphone : ZappetteApp vient de replacer le prochain réveil, il n'y a rien d'autre à faire.
+            // Phone start-up: ZappetteApp has just set the next alarm again, nothing else to do.
             else -> done()
         }
     }
@@ -94,8 +94,8 @@ object Shortcuts {
 class ShortcutReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Shortcuts.buzz(context, intent)
-        // Android coupe un récepteur au bout de 10 s, or zapper depuis Netflix peut en prendre autant :
-        // on rend la main à temps et le verrou garde le téléphone éveillé jusqu'à la fin de l'ordre.
+        // Android cuts a receiver off after 10 s, and changing channel from Netflix can take as long:
+        // we hand back in time and the lock keeps the phone awake until the order ends.
         val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "zappette:ordre").apply { setReferenceCounted(false); acquire(60_000L) }
         val pending = goAsync()
@@ -119,7 +119,7 @@ class ShareActivity : Activity() {
     }
 }
 
-/** Reçoit un paquet de mise à jour, le copie à l'abri, puis ouvre l'appli qui le proposera. Rien n'est installé ici. */
+/** Receives an update package, copies it to a safe place, then opens the app, which will offer it. Nothing is installed here. */
 class PackageActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -161,7 +161,7 @@ class PackageActivity : Activity() {
     }
 }
 
-/** Raccourci « Zappette TV » : appui long sur l'icône de l'appli, ou icône posée sur l'écran d'accueil. */
+/** "Zappette TV" shortcut: long press on the app icon, or an icon placed on the home screen. */
 class LaunchTvActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

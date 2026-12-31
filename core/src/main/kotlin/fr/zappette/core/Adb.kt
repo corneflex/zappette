@@ -16,8 +16,8 @@ import java.security.interfaces.RSAPrivateCrtKey
 import java.security.spec.PKCS8EncodedKeySpec
 
 /**
- * Le strict nécessaire du protocole adb, pour lire ce que la télécommande Android TV ne dit pas.
- * La TV n'obéit qu'après un accord donné à l'écran (« Autoriser le débogage ? »), puis reconnaît cette clé.
+ * The bare minimum of the adb protocol, to read what the Android TV remote does not say.
+ * The TV only obeys after consent given on screen ("Allow debugging?"), then recognises this key.
  */
 class Adb(private val store: Store, private val port: Int = 5555) : Closeable {
     private var socket: Socket? = null
@@ -25,12 +25,12 @@ class Adb(private val store: Store, private val port: Int = 5555) : Closeable {
     private var host = ""
     private var nextId = 0
 
-    /** La TV n'a pas (ou plus) autorisé cet appareil. */
+    /** The TV has not (or no longer) authorised this device. */
     class NotAllowed : IOException("La TV n'a pas autorisé la lecture de l'écran.")
 
     /**
-     * Exécute une commande sur la TV et renvoie sa sortie. Sans [ask], une TV qui ne connaît pas cet appareil est laissée
-     * tranquille ; avec, elle affiche sa demande et on attend la réponse.
+     * Runs a command on the TV and returns its output. Without [ask], a TV that does not know this device is left
+     * alone; with it, the TV shows its request and we wait for the answer.
      */
     @Synchronized
     fun shell(target: String, command: String, ask: Boolean = false, timeoutMs: Int = 8000, max: Int = MAX_OUTPUT): String {
@@ -44,17 +44,17 @@ class Adb(private val store: Store, private val port: Int = 5555) : Closeable {
         }
     }
 
-    /** Installe une appli déjà présente sur la TV dans une version plus récente. Android vérifie qu'elle porte la même signature. */
+    /** Installs a newer version of an app already on the TV. Android checks that it carries the same signature. */
     @Synchronized
     fun install(target: String, file: java.io.File): String {
         if (socket == null || host != target) open(target, false)
-        socket?.soTimeout = 90_000 // la TV compile l'appli avant de répondre
+        socket?.soTimeout = 90_000 // the TV compiles the app before answering
         try {
             val local = ++nextId
             send(OPEN, local, 0, "exec:cmd package install -r -S ${file.length()}\u0000".toByteArray())
             val out = ByteArrayOutputStream()
             var remote = 0
-            /** Attend l'accord de la TV pour la suite. False si elle a déjà conclu. */
+            /** Waits for the TV's go-ahead to continue. False if it has already concluded. */
             fun next(): Boolean {
                 while (true) {
                     val m = receive()
@@ -90,7 +90,7 @@ class Adb(private val store: Store, private val port: Int = 5555) : Closeable {
         val out = ByteArrayOutputStream()
         while (true) {
             val m = receive()
-            if (m.arg1 != local) continue // fin d'une commande précédente
+            if (m.arg1 != local) continue // end of a previous command
             when (m.command) {
                 OKAY -> Unit
                 WRTE -> {
@@ -124,7 +124,7 @@ class Adb(private val store: Store, private val port: Int = 5555) : Closeable {
                     !signed -> { signed = true; send(AUTH, SIGNATURE, 0, sign(m.data)) }
                     !ask -> throw NotAllowed()
                     else -> {
-                        s.soTimeout = 60_000 // le temps de prendre la télécommande
+                        s.soTimeout = 60_000 // time to pick up the remote
                         send(AUTH, PUBLIC_KEY, 0, publicKey())
                         val answer = try { receive() } catch (_: IOException) { throw NotAllowed() }
                         if (answer.command != CNXN) throw NotAllowed()
@@ -170,14 +170,14 @@ class Adb(private val store: Store, private val port: Int = 5555) : Closeable {
         KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(saved)) as RSAPrivateCrtKey
     }
 
-    /** adb signe le jeton comme s'il était déjà une empreinte SHA-1. */
+    /** adb signs the token as if it were already a SHA-1 digest. */
     private fun sign(token: ByteArray): ByteArray = Signature.getInstance("NONEwithRSA").run {
         initSign(key)
         update(hex("3021300906052B0E03021A05000414") + token)
         sign()
     }
 
-    /** Format propre à Android : module, inverse de Montgomery et R² mod n, en mots petit-boutistes. */
+    /** Android's own format: modulus, Montgomery inverse and R² mod n, in little-endian words. */
     private fun publicKey(): ByteArray {
         val n = key.modulus
         val word = BigInteger.ONE.shiftLeft(32)
@@ -197,7 +197,7 @@ class Adb(private val store: Store, private val port: Int = 5555) : Closeable {
         const val VERSION = 0x01000000
         const val MAX_DATA = 256 * 1024
         const val MAX_OUTPUT = 1024 * 1024
-        /** Accepté par toutes les versions d'adb. */
+        /** Accepted by every adb version. */
         const val CHUNK = 64 * 1024
         const val TOKEN = 1
         const val SIGNATURE = 2

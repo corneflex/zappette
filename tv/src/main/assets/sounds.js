@@ -1,5 +1,5 @@
 'use strict';
-// Sons de l'interface, fabriqués par la page : aucun fichier, aucun délai. Très courts et graves, pour rester agréables toute une soirée.
+// Interface sounds, made by the page: no file, no delay. Very short and low, to stay pleasant a whole evening.
 
 const sounds = (() => {
   let ctx = null, out = null, volume = .5, last = 0;
@@ -13,7 +13,7 @@ const sounds = (() => {
       return true;
     } catch (e) { return false; }
   }
-  /** Une note qui s'éteint : [f] sa hauteur, [at] son départ, [long] sa durée. */
+  /** A note that fades: [f] its pitch, [at] its start, [long] its length. */
   function note(f, at, long, level, type = 'sine', slide = 0) {
     const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t);
@@ -31,15 +31,15 @@ const sounds = (() => {
     done: () => { bell(659, 0, .3, .1); bell(988, .09, .45, .1); },
     error: () => { note(220, 0, .12, .12, 'triangle'); note(175, .11, .2, .12, 'triangle'); },
     remind: () => { bell(784, 0, .7, .16); bell(988, .16, .7, .14); bell(1319, .32, 1.1, .14); },
-    /** Une note par touche de couleur du logo, puis l'accord. */
+    /** One note per coloured key of the logo, then the chord. */
     intro: () => { note(98, 0, 1.1, .16, 'sine', 1.5); [392, 494, 587, 784].forEach((f, i) => bell(f, .72 + i * .11, .6, .13)); [196, 392, 587, 988].forEach(f => bell(f, 1.24, 1.9, .1)); },
   };
   return {
-    /** [level] : off, soft ou loud. */
+    /** [level]: off, soft or loud. */
     level(level) { volume = { off: 0, soft: .5, loud: 1 }[level] ?? .5; if (out) out.gain.value = volume; },
     play(name) {
       const t = performance.now();
-      // En gardant une flèche enfoncée, un son sur deux suffit.
+      // While holding an arrow down, one sound out of two is enough.
       if (!volume || document.hidden || (name === 'move' && t - last < 70)) return;
       last = t;
       if (open()) play[name]();

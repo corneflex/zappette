@@ -19,10 +19,10 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 /**
- * Lecteur de vidéos : le lecteur officiel de YouTube, habillé et commandé par player.js, dans une fenêtre posée sur l'interface.
- * En grand, il couvre tout. En petit, il reste dans un coin et la vidéo continue pendant qu'on parcourt Zappette : YouTube veut une image toujours visible, et rien ne passe devant.
- * Sa page contient du code de YouTube : elle n'a aucun pont natif. C'est l'appli qui l'interroge, et n'exécute que des actions connues.
- * À utiliser depuis le fil principal. [changed] prévient l'interface.
+ * Video player: YouTube's official player, dressed and controlled by player.js, in a window placed over the interface.
+ * Large, it covers everything. Small, it stays in a corner and the video continues while browsing Zappette: YouTube wants an always visible picture, and nothing passes in front.
+ * Its page contains YouTube code: it has no native bridge. The app queries it, and only runs known actions.
+ * To be used from the main thread. [changed] notifies the interface.
  */
 class Player(private val activity: Activity, private val room: ViewGroup, private val hub: TvHub, private val changed: () -> Unit) : TvHub.Player {
     private val main = Handler(Looper.getMainLooper())
@@ -50,7 +50,7 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
         view.setBackgroundColor(0xFF000000.toInt())
         view.isFocusable = false; view.isVerticalScrollBarEnabled = false; view.isHorizontalScrollBarEnabled = false
         view.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; textZoom = 100
-            useWideViewPort = true; setSupportZoom(false) // l'échelle de la page reste à 1, en grand comme dans le coin
+            useWideViewPort = true; setSupportZoom(false) // the page scale stays at 1, large or in the corner
         }
         view.setWebChromeClient(WebChromeClient())
         view.setWebViewClient(object : LocalPages(activity) {
@@ -68,7 +68,7 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
         hub.playing(this)
     }
 
-    /** En grand, ou dans le coin en bas à droite, au tiers de l'écran. */
+    /** Large, or in the bottom right corner, at a third of the screen. */
     fun size(big: Boolean) {
         val view = web ?: return
         full = big
@@ -76,20 +76,20 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
         val edge = room.width * 20 / 960
         view.layoutParams = if (big || room.width == 0) FrameLayout.LayoutParams(-1, -1) else FrameLayout.LayoutParams(room.width / 3, room.width * 3 / 16, (if (high) Gravity.TOP else Gravity.BOTTOM) or Gravity.END).apply { setMargins(0, edge, edge, edge) }
         view.bringToFront()
-        // La page n'est prévenue qu'une fois la fenêtre à sa nouvelle taille.
+        // The page is only told once the window has its new size.
         if (big) view.post { if (web === view && full) run("__mini(false)") } else run("__mini(true)")
         changed()
     }
 
     private var high = false
-    /** En haut ou en bas, à droite : l'interface choisit le coin qui ne cache rien d'utile. */
+    /** Top or bottom, on the right: the interface chooses the corner that hides nothing useful. */
     fun corner(top: Boolean) { val view = web ?: return; if (full || high == top) return; high = top; (view.layoutParams as? FrameLayout.LayoutParams)?.let { it.gravity = (if (top) Gravity.TOP else Gravity.BOTTOM) or Gravity.END; view.layoutParams = it } }
 
     private val pulse = object : Runnable { override fun run() { ask("__state()"); main.postDelayed(this, 1000) } }
 
     private fun run(code: String) { web?.evaluateJavascript("window.__state && $code", null) }
 
-    /** Exécute [code], qui rend l'état du lecteur et les actions demandées depuis la dernière fois. */
+    /** Runs [code], which returns the player's state and the actions requested since last time. */
     private fun ask(code: String) {
         val view = web ?: return
         view.evaluateJavascript("window.__state && $code") { text ->
@@ -106,7 +106,7 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
         }
     }
 
-    /** « Soirée film » : les lumières suivent aussi ce lecteur. Seuls les changements partent vers les lampes. */
+    /** "Soirée film": the lights also follow this player. Only changes go to the lamps. */
     private fun follow(paused: Boolean) {
         if (paused == told || !hub.evening.on) return
         told = paused
@@ -125,7 +125,7 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
         }
     }
 
-    /** Demande d'un appareil autorisé, déjà vérifiée par le cœur. */
+    /** Request from an authorised device, already checked by the core. */
     override fun order(o: JSONObject) = activity.runOnUiThread {
         if (web == null) return@runOnUiThread
         when (o.optString("do")) {
@@ -143,7 +143,7 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
 
     private fun say(code: String) = activity.runOnUiThread { run(code) }
 
-    /** Retient où en est la vidéo. Une bande-annonce ne se retient pas. */
+    /** Remembers where the video is. A trailer is not remembered. */
     private fun note() {
         savedAt = System.currentTimeMillis()
         val video = last.optJSONObject("video") ?: return
@@ -158,7 +158,7 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
         } catch (_: ActivityNotFoundException) { run("__say(\"L'appli YouTube n'est pas installée sur cette TV.\")") }
     }
 
-    /** Vrai si la touche est pour la vidéo : toutes quand elle est en grand, celles de lecture quand elle est dans son coin. */
+    /** True if the key is for the video: all of them when it is large, the playback ones when it is in its corner. */
     fun key(event: KeyEvent): Boolean {
         if (web == null) return false
         val media = when (event.keyCode) {
@@ -184,7 +184,7 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
         return true
     }
 
-    /** Retour, en grand : ferme d'abord ce que montre le lecteur, puis la vidéo passe dans son coin. */
+    /** Back, when large: first closes what the player is showing, then the video goes to its corner. */
     fun back() { web?.evaluateJavascript("window.__back ? __back() : false") { if (it != "true") size(false) } }
 
     fun close() {
@@ -198,7 +198,7 @@ class Player(private val activity: Activity, private val room: ViewGroup, privat
     }
 
     companion object {
-        /** Une vidéo est ouverte dans Zappette. */
+        /** A video is open in Zappette. */
         @Volatile var open = false
             private set
         private val REPEATED = setOf("left", "right", "up", "down", "back", "forward")

@@ -11,7 +11,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.net.InetSocketAddress
 
-/** TV en mémoire : note les touches reçues et réagit au volume, comme une vraie. */
+/** In-memory TV: notes the keys received and reacts to the volume, like a real one. */
 private class FakeRemote(app: String = "com.tcl.tv") : TvRemote {
     override var state = TvState(Link.CONNECTED, on = true, app = app, volume = 10, volumeMax = 50)
     val sent = ArrayList<String>()
@@ -54,7 +54,7 @@ class CoreTest {
         override fun play(station: Station) { radios += station.name }
         override fun stop() = radios.isNotEmpty()
     }, sleep = {})
-    private var time = Guide.time("20261228193000") // 28 décembre 2026, 20 h 30 à Paris
+    private var time = Guide.time("20261228193000") // 28 December 2026, 8:30 pm in Paris
     private val guide = Guide(store, base = "http://127.0.0.1:${xmltv.address.port}/", now = { time })
     private val alarms = ArrayList<Long?>()
     private val timers = Timers(store, { time }, { alarms += it })
@@ -71,7 +71,7 @@ class CoreTest {
         for (other in listOf("affiche la météo", "mets arte sur la tv", "ouvre youtube sur la tv", "quel temps fait-il")) assertNull(other, Handover.asked(LocalCommands.plain(other)))
         remote.state = remote.state.copy(app = "com.netflix.ninja") ; remote.installed = false
         try { actions.showPage("meteo"); fail() } catch (_: TvException) {}
-        // TV en veille : un menu l'allume directement sur sa page.
+        // TV on standby: a menu turns it on directly at its page.
         remote.installed = true; remote.state = remote.state.copy(on = false); remote.sent.clear()
         actions.launchZappette("agenda"); assertEquals(listOf("POWER", "zappette://tv/agenda"), remote.sent)
     }
@@ -226,7 +226,7 @@ class CoreTest {
         assertEquals(150, free.find("35")!!.link)
         assertNull(free.find("Netflix"))
         server.stop(0)
-        assertEquals(2, FreePlan(store, url).list().size) // copie gardée, sans réseau
+        assertEquals(2, FreePlan(store, url).list().size) // copy kept, without a network
     }
 
     private fun live(title: String, from: String, to: String, category: String, rating: Int = 0) =
@@ -253,12 +253,12 @@ class CoreTest {
         assertEquals("sport", wide.at("RTL9", time)!!.category)
         assertEquals("Destination finale", wide.evening("RTL9")!!.title)
         val rtl9 = Channel(29, "RTL9")
-        val (_, pick) = wide.picks(listOf(rtl9, Channel(1, "TF1"))).single() // le film de TF1 n'a pas de genre ici
+        val (_, pick) = wide.picks(listOf(rtl9, Channel(1, "TF1"))).single() // the TF1 film has no genre here
         assertEquals("https://img2.oqee.net/pictures/164857/wide_generic/h540", pick.toJson().getString("cover"))
         assertEquals(listOf("Destination finale"), wide.search(listOf(rtl9), "DESTINATION").map { it.second.title })
-        assertTrue(wide.search(listOf(rtl9), "nuit").isEmpty()) // réservé aux adultes
+        assertTrue(wide.search(listOf(rtl9), "nuit").isEmpty()) // adults only
         assertEquals("Demain", wide.search(listOf(Channel(1, "TF1")), "demain").single().second.title)
-        assertEquals(asked.size, asked.toSet().size) // rien n'est demandé deux fois
+        assertEquals(asked.size, asked.toSet().size) // nothing is requested twice
         server.stop(0)
         assertTrue(FreeGuide("http://127.0.0.1:${server.address.port}/", { time }).shows(279, time).isEmpty())
     }
@@ -278,7 +278,7 @@ class CoreTest {
         }
         server.start()
         try {
-            val midnight = Guide.time("20261228230100") // 0 h 01 à Paris
+            val midnight = Guide.time("20261228230100") // 12:01 am in Paris
             val night = Guide(FileStore(null), "http://127.0.0.1:${server.address.port}/", { midnight })
             assertEquals("Film", night.at("TF1", midnight)!!.title)
             assertEquals("Nuit", night.after("TF1", midnight)!!.title)
@@ -337,7 +337,7 @@ class CoreTest {
         assertEquals("BFM TV", catalog.findChannel("bfm")!!.name)
         assertEquals("Disney+", catalog.findApp("disney plus")!!.name)
         assertEquals("NRJ", catalog.findStation("nrj")!!.name)
-        assertNull(catalog.findChannel("rmc")) // ambigu : Story, Découverte ou Life
+        assertNull(catalog.findChannel("rmc")) // ambiguous: Story, Découverte or Life
     }
 
     @Test fun duplicateChannelNumberIsRefused() {
@@ -351,9 +351,9 @@ class CoreTest {
         catalog.attachLogos("channels", JSONArray("""[{"name":"Arte","data":"$PIXEL"},{"name":"W9","data":"$PIXEL"},{"name":"Locale","data":""}]"""))
         val (arte, lcp, w9, local) = catalog.channels
         assertEquals(PIXEL, catalog.image(arte.image))
-        assertEquals("", lcp.image) // pas encore cherché : le sera au prochain démarrage
-        assertEquals("none", w9.image) // choix de la personne, respecté
-        assertEquals("none", local.image) // introuvable, inutile d'insister
+        assertEquals("", lcp.image) // not looked for yet: will be at the next start
+        assertEquals("none", w9.image) // the person's choice, respected
+        assertEquals("none", local.image) // not found, no point insisting
     }
 
     @Test fun unusedImagesAreDeleted() {
@@ -382,7 +382,7 @@ class CoreTest {
         assertEquals(listOf("STOP"), sent("arrête l'enregistrement"))
         assertEquals(listOf("POWER"), sent("Éteins la télé"))
         assertNull(sent("mets Arte et fais un café"))
-        assertTrue(remote.sent.isEmpty()) // rien n'est exécuté si une partie est incomprise
+        assertTrue(remote.sent.isEmpty()) // nothing is run if a part is not understood
         local.run("écoute france culture")
         assertEquals("France Culture", radios.last())
     }
@@ -391,11 +391,11 @@ class CoreTest {
 
     @Test fun guideKnowsNowAndTonight() {
         assertEquals("Le journal", guide.at("TF1", time)!!.title)
-        assertEquals("Le grand film", guide.evening("TF1")!!.title) // pas la météo de 21 h
+        assertEquals("Le grand film", guide.evening("TF1")!!.title) // not the 9 pm weather forecast
         assertEquals("21h10", Guide.hour(guide.evening("TF1")!!.start))
-        assertEquals("Questions au gouvernement", guide.at("LCP", time)!!.title) // nommée autrement dans le guide
+        assertEquals("Questions au gouvernement", guide.at("LCP", time)!!.title) // named differently in the guide
         assertNull(guide.at("Chaîne locale", time))
-        assertEquals("Tard", guide.after("TF1", Guide.time("20261228230000"))!!.title) // fichier du lendemain
+        assertEquals("Tard", guide.after("TF1", Guide.time("20261228230000"))!!.title) // next day's file
         assertEquals(Guide.time("20261228193000"), Guide.time("20261228203000 +0100"))
     }
 
@@ -415,15 +415,15 @@ class CoreTest {
         local.run("mets TF1 à 21h05")
         local.run("coupe le son dans une heure et demie")
         assertEquals(listOf("21h00", "21h05", "22h00"), timers.all.map { Guide.hour(it.at) })
-        assertEquals(3, Timers(store, { time }, {}).all.size) // retrouvés après un redémarrage
+        assertEquals(3, Timers(store, { time }, {}).all.size) // found again after a restart
         time += half
         assertEquals(listOf("eteins la tele"), timers.due().map { it.command })
         time += 6 * half
-        assertTrue(timers.due().isEmpty()) // trop en retard : mieux vaut ne rien faire
+        assertTrue(timers.due().isEmpty()) // too late: better do nothing
         assertNull(alarms.last())
         assertNull(local.run("fais un café dans 10 minutes"))
         local.run("mets M6 à 8h")
-        assertTrue(timers.all.single().at > time) // l'heure passée vise le lendemain
+        assertTrue(timers.all.single().at > time) // a time already past means the next day
         assertEquals(listOf("Les ordres programmés sont annulés."), local.run("annule la minuterie"))
     }
 
@@ -448,9 +448,9 @@ class CoreTest {
         smart.run("cherche Lupin sur Netflix")
         assertEquals(listOf("youtube:tom et jerry", "google:lupin"), asked)
         remote.state = remote.state.copy(app = "com.netflix.ninja")
-        smart.run("lance Netflix, volume à 25") // les ordres habituels ne changent pas
+        smart.run("lance Netflix, volume à 25") // the usual orders do not change
         smart.run("mets les films netflix") ?: smart.run("films netflix")
-        assertEquals(Catalog.NETFLIX_MOVIES, remote.sent.last()) // même si Netflix est déjà à l'écran
+        assertEquals(Catalog.NETFLIX_MOVIES, remote.sent.last()) // even if Netflix is already on screen
         assertEquals(2, asked.size)
         assertNull(local.run("mets Lupin sur Netflix"))
     }
@@ -462,7 +462,7 @@ class CoreTest {
         assertEquals(listOf("YouTube", "Netflix", "Films Netflix", "Spotify"), first.apps.map { it.name })
         assertEquals("none", first.apps[2].image)
         first.saveApps(JSONArray("""[{"name":"Netflix","pkg":"com.netflix.ninja"}]"""))
-        assertEquals(1, Catalog(saved).apps.size) // retiré, il ne revient pas
+        assertEquals(1, Catalog(saved).apps.size) // removed, it does not come back
         assertEquals("Netflix", catalog.parentOf("Séries Netflix")!!.name)
         assertNull(catalog.parentOf("Arte"))
     }
@@ -494,7 +494,7 @@ class CoreTest {
     @Test fun launchesZappetteTvEvenFromStandby() {
         assertEquals("Zappette s'ouvre sur la TV.", actions.launchZappette()); assertEquals(listOf("zappette://tv/ici"), remote.sent)
         assertEquals("Zappette est déjà à l'écran de la TV.", actions.launchZappette()); assertEquals(1, remote.sent.size)
-        // En veille : la TV s'allume d'abord, puis reçoit le lien.
+        // On standby: the TV turns on first, then receives the link.
         remote.sent.clear(); remote.state = remote.state.copy(on = false, app = "com.tcl.tv")
         assertEquals("Zappette s'ouvre sur la TV.", actions.launchZappette()); assertEquals(listOf("POWER", "zappette://tv/ici"), remote.sent)
         remote.installed = false; remote.state = remote.state.copy(app = "com.tcl.tv")
@@ -511,7 +511,7 @@ class CoreTest {
             "montre-moi la fiche de Dune sur la TV" to "film|dune", "arrête la soirée film" to "evening|false", "lance une soirée film sur la TV" to "evening|true",
         )
         for ((said, order) in cases) { sent.clear(); assertEquals(said, listOf("ok"), smart.run(said)); assertEquals(said, listOf(order), sent) }
-        // Ce qui ne parle pas de Zappette garde son sens.
+        // What is not about Zappette keeps its meaning.
         for (other in listOf("affiche la météo sur la TV", "mets Arte", "monte le son", "cherche des chats sur YouTube")) { sent.clear(); assertNull(other, Pilot.asked(LocalCommands.plain(other))) }
         val tool = tools.all.first { it.name == "tv_zappette" }
         try { tool.run(JSONObject().put("action", "search").put("text", "x")); fail("refus attendu") } catch (_: TvException) {}
@@ -544,7 +544,7 @@ class CoreTest {
         val headers = mapOf("MCP-Protocol-Version" to "2026-07-28", "Mcp-Method" to "tools/call", "Mcp-Name" to "tv_channel")
         assertFalse(mcp.handle(body) { headers[it] }.body!!.getJSONObject("result").getBoolean("isError"))
         assertEquals(listOf("N6"), remote.sent)
-        assertFalse(mcp.handle(body).body!!.has("error")) // en stdio, pas d'en-têtes à recouper
+        assertFalse(mcp.handle(body).body!!.has("error")) // over stdio, no headers to cross-check
         assertEquals(400, mcp.handle(body) { (headers + ("Mcp-Name" to "tv_power"))[it] }.status)
     }
 
@@ -559,8 +559,8 @@ class CoreTest {
 
     @Test fun gridShowsWhatOverlapsWithoutDoubles() {
         fun titles(from: String, to: String) = guide.between("TF1", Guide.time(from), Guide.time(to)).map { it.title }
-        assertEquals(listOf("Le journal", "Météo", "Le grand film", "Tard"), titles("20261228193000", "20261229010000")) // à cheval sur deux fichiers
-        assertEquals(listOf("Le grand film"), titles("20261228210000", "20261228220000")) // commencé avant
+        assertEquals(listOf("Le journal", "Météo", "Le grand film", "Tard"), titles("20261228193000", "20261229010000")) // across two files
+        assertEquals(listOf("Le grand film"), titles("20261228210000", "20261228220000")) // started before
         assertEquals(emptyList<String>(), titles("20261229020000", "20261229060000"))
         val credits = Guide.parse("""<tv><channel id="C"><display-name>Arte</display-name></channel><programme start="20261228200000" stop="20261228220000" channel="C"><title>E.T.</title><credits><director>Steven Spielberg</director><actor>Henry Thomas</actor></credits><date>1982</date></programme></tv>""".byteInputStream())["arte"]!!.single().credits
         for (part in listOf("1982", "Steven Spielberg", "Henry Thomas")) assertTrue(credits, part in credits)
@@ -584,7 +584,7 @@ class CoreTest {
         remote.state = remote.state.copy(on = false)
         assertTrue(local.run("Matin")!!.single().startsWith("Bonjour"))
         assertEquals(listOf("POWER", "zappette://tv/matin"), remote.sent); assertTrue(remote.state.on)
-        // Des lumières qui ne répondent pas n'empêchent pas la TV de s'éteindre.
+        // Lights that do not answer do not prevent the TV from turning off.
         val home = LocalCommands(actions, catalog, guide, timers, home = { t -> if ("lumieres" in t && "," !in t) ({ throw TvException("Salon ne répond pas.") }) else null })
         assertEquals(listOf("Salon ne répond pas.", "TV éteinte."), home.run("bonne nuit"))
         assertFalse(remote.state.on)
@@ -596,7 +596,7 @@ class CoreTest {
             val c = Catalog(s); c.saveScenarios(JSONArray(c.scenariosJson().toString()))
             assertEquals("éteins toutes les lumières, éteins la TV", c.findScenario("bonne nuit")!!.steps)
             c.saveScenarios(JSONArray("""[{"name":"Foot","steps":"mets TF1"}]"""))
-            assertEquals(1, Catalog(s).scenarios.size) // supprimées, elles ne reviennent pas
+            assertEquals(1, Catalog(s).scenarios.size) // deleted, they do not come back
             s.put("scenarios.scenes", null); s.put("scenarios", """[{"name":"Foot","steps":"mets TF1"},{"name":"Bonne nuit","steps":"$steps"}]""")
             return Catalog(s).scenarios.map { it.name }
         }
@@ -636,8 +636,8 @@ class CoreTest {
         time = planned.at
         assertEquals("Bonne nuit", timers.due().single().command)
         local.run("Bonne nuit")
-        assertEquals(10 * 50 / 100, remote.state.volume) // tout de suite
-        assertEquals(listOf(time + 30 * 60_000L), timers.all.map { it.at }) // l'extinction, une demi-heure après
+        assertEquals(10 * 50 / 100, remote.state.volume) // at once
+        assertEquals(listOf(time + 30 * 60_000L), timers.all.map { it.at }) // the switch-off, half an hour later
     }
 
     @Test fun appsAreClosedOnlyWhenTheyCanBeReopened() {
@@ -663,7 +663,7 @@ class CoreTest {
         assertFalse(isNewer("1.9", "1.10"))
     }
 
-    /** Le réveil du soir revient chaque jour à 20 h 30, une seule fois, et cède la place à un ordre plus proche. */
+    /** The evening wake-up comes back every day at 8:30 pm, only once, and gives way to an earlier order. */
     @Test fun eveningAlarmComesOnceADay() {
         val store = FileStore(null)
         val at = ArrayList<Long?>()
@@ -671,7 +671,7 @@ class CoreTest {
         val app = AppController(store, "test", alarm = { at += it }, now = { now })
         app.start()
         assertEquals("premier soir", Guide.time("20261228193000"), at.last())
-        now = Guide.time("20261228204500") // 21 h 45 : trop tard pour ce soir
+        now = Guide.time("20261228204500") // 9:45 pm: too late for tonight
         app.start()
         assertEquals(Guide.time("20261229193000"), at.last())
         store.put("ui.films", "0")
@@ -696,7 +696,7 @@ class CoreTest {
         assertEquals(1, JSONArray(ask("later").second.toString()).length())
         ask("laterRemove", JSONObject().put("id", kept.getJSONObject(0).getInt("id")))
         assertEquals(0, JSONArray(ask("later").second.toString()).length())
-        // Une recherche vide n'interroge pas YouTube.
+        // An empty search does not query YouTube.
         assertFalse(ask("videos", JSONObject().put("query", "  ")).first)
     }
 
@@ -710,7 +710,7 @@ class CoreTest {
     }
 
     companion object {
-        /** Guide TV minimal, servi en local. */
+        /** Minimal TV guide, served locally. */
         private val xmltv: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             fun show(channel: String, start: String, stop: String, title: String, text: String = "") =
                 """<programme start="$start" stop="$stop" channel="$channel"><title>$title</title><desc lang="fr">$text</desc></programme>"""

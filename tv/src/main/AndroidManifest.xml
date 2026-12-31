@@ -4,20 +4,20 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- Entendre les lampes et interrupteurs s'annoncer sur le Wi-Fi. -->
+    <!-- Hear lamps and switches announce themselves on the Wi-Fi. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Se mettre à jour depuis le Mac. Android demande toujours confirmation. -->
+    <!-- Update itself from the Mac. Android always asks for confirmation. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Rappels par-dessus les autres applis, à l'heure juste, y compris après un redémarrage de la TV. -->
+    <!-- Reminders over other apps, exactly on time, including after a TV restart. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Animations de la musique : lire le son que la TV joue, jamais son micro. Android le demande à la personne. -->
+    <!-- Music animations: read the sound the TV plays, never its microphone. Android asks the person for it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <!-- Proposer « Ce soir » et « À reprendre » sur l'accueil de la TV. -->
+    <!-- Offer "Ce soir" and "À reprendre" on the TV's home screen. -->
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
 
@@ -53,7 +53,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- Une page précise, demandée par Zappette sur le téléphone ou par une IA. Le lien ne fait qu'ouvrir une page connue. -->
+            <!-- A specific page, requested by Zappette on the phone or by an AI. The link only opens a known page. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -62,7 +62,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Écran de veille, à choisir dans les réglages de la TV. -->
+        <!-- Screensaver, to be chosen in the TV's settings. -->
         <service
             android:name="fr.zappette.tv.ScreensaverService"
             android:exported="true"
@@ -75,7 +75,7 @@
             </intent-filter>
         </service>
 
-        <!-- Savoir si le film est en pause, seulement pendant une « Soirée film » et avec l'accord donné dans les réglages. -->
+        <!-- Know whether the film is paused, only during a "Soirée film" and with the consent given in the settings. -->
         <service
             android:name="fr.zappette.tv.PlaybackListenerService"
             android:exported="true"

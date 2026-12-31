@@ -9,8 +9,8 @@ import java.net.SocketTimeoutException
 import javax.net.ssl.SSLSocket
 
 /**
- * Lecture d'un flux audio par le Chromecast intégré à la TV (port 8009). La radio démarre ainsi
- * sans installer d'application sur la TV, et continue quand le téléphone se déconnecte.
+ * Plays an audio stream through the TV's built-in Chromecast (port 8009). The radio thus starts
+ * without installing an app on the TV, and continues when the phone disconnects.
  */
 class Cast(private val identity: Identity, private val port: Int = 8009) {
 
@@ -30,7 +30,7 @@ class Cast(private val identity: Identity, private val port: Int = 8009) {
         }
     }
 
-    /** Montre une image en grand sur la TV. Le téléphone n'envoie que son adresse. */
+    /** Shows a large image on the TV. The phone only sends its address. */
     fun show(host: String, url: String, title: String) = session(host) {
         val app = launchReceiver()
         send(app.transport, NS_CONNECTION, JSONObject().put("type", "CONNECT"))
@@ -40,7 +40,7 @@ class Cast(private val identity: Identity, private val port: Int = 8009) {
         if (reply.optString("type") != "MEDIA_STATUS") throw TvException("La TV n'a pas réussi à afficher cette image.")
     }
 
-    /** Arrête la radio lancée par l'application. Renvoie false si rien n'était en cours. */
+    /** Stops the radio started by the app. Returns false if nothing was playing. */
     fun stop(host: String): Boolean = session(host) {
         val app = receiverApp(request(RECEIVER, NS_RECEIVER, JSONObject().put("type", "GET_STATUS"))) ?: return@session false
         request(RECEIVER, NS_RECEIVER, JSONObject().put("type", "STOP").put("sessionId", app.session))
@@ -92,7 +92,7 @@ class Cast(private val identity: Identity, private val port: Int = 8009) {
             socket.outputStream.flush()
         }
 
-        /** Envoie une requête et attend la réponse qui porte son numéro et satisfait [done]. */
+        /** Sends a request and waits for the answer that carries its number and satisfies [done]. */
         fun request(
             destination: String,
             namespace: String,
@@ -110,7 +110,7 @@ class Cast(private val identity: Identity, private val port: Int = 8009) {
                     message.string(4) == NS_HEARTBEAT ->
                         if (json.optString("type") == "PING") send(message.string(2), NS_HEARTBEAT, JSONObject().put("type", "PONG"))
                     message.string(4) != namespace -> Unit
-                    // Le lancement du lecteur est parfois annoncé par une diffusion sans numéro de requête.
+                    // The player's launch is sometimes announced by a broadcast without a request number.
                     (json.optInt("requestId") == id || acceptBroadcast && json.optInt("requestId") == 0) && done(json) -> return json
                 }
             }

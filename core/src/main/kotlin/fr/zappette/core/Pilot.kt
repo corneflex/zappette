@@ -16,23 +16,23 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Télécommande de Zappette TV : une demande et sa réponse par connexion, chiffrées avec une clé propre à chaque appareil.
- * La TV commence par un nombre tiré au hasard, lié à la demande : une demande recopiée sur le Wi-Fi ne peut pas être rejouée.
+ * Zappette TV's remote: one request and its answer per connection, encrypted with a key of each device's own.
+ * The TV starts with a random number, tied to the request: a request copied from the Wi-Fi cannot be replayed.
  */
 object Pilot {
     const val PORT = 8771
-    /** Page du lien par lequel un appareil demande à piloter. */
+    /** Page of the link by which a device asks to take control. */
     const val ASK = "piloter"
     const val CHALLENGE = 16
     private const val MAX = 64 * 1024
-    /** Un album ou des propositions de vidéos pèsent plus qu'une demande : seule la réponse a droit à cette taille. */
+    /** An album or video suggestions weigh more than a request: only the answer is entitled to this size. */
     private const val MAX_ANSWER = 4 * 1024 * 1024
     const val OK = 1
     const val UNKNOWN = 0
     const val REFUSED = 2
     private val random = SecureRandom()
 
-    /** Touches du lecteur, telles que player.js les nomme. */
+    /** Player keys, as player.js names them. */
     val KEYS = setOf("toggle", "play", "pause", "next", "previous", "back", "forward")
     val MUSIC = setOf("toggle", "next", "previous", "shuffle")
     val SPEEDS = listOf(0.75, 1.0, 1.25, 1.5, 2.0)
@@ -42,9 +42,9 @@ object Pilot {
     fun decode(text: String): ByteArray? = try { Base64.getUrlDecoder().decode(text).takeIf { it.size == 32 } } catch (_: IllegalArgumentException) { null }
 
     private fun digest(use: String, key: ByteArray) = MessageDigest.getInstance("SHA-256").digest(use.toByteArray() + key)
-    /** Désigne une clé sans la révéler. */
+    /** Designates a key without revealing it. */
     fun id(key: ByteArray): ByteArray = digest("id", key).copyOf(8)
-    /** Quatre chiffres, les mêmes sur la TV et sur l'appareil : la personne voit que la demande vient bien de lui. */
+    /** Four digits, the same on the TV and on the device: the person sees that the request really comes from it. */
     fun check(key: ByteArray): String = digest("verif", key).let { d -> "%04d".format(((d[0].toInt() and 255 shl 8) + (d[1].toInt() and 255)) % 10_000) }
 
     fun seal(key: ByteArray, bound: ByteArray, content: JSONObject): ByteArray {
@@ -72,10 +72,10 @@ object Pilot {
         return ByteArray(size).also(::readFully)
     }
 
-    /** Réponse d'une TV qui ne connaît pas, ou ne veut pas, cet appareil. */
+    /** Answer of a TV that does not know, or does not want, this device. */
     class Stranger(val refused: Boolean) : Exception()
 
-    /** [IOException] si Zappette n'est pas à l'écran, [Stranger] si la TV ne connaît pas la clé. */
+    /** [IOException] if Zappette is not on screen, [Stranger] if the TV does not know the key. */
     fun exchange(host: String, port: Int, key: ByteArray, order: JSONObject, connect: Int = 2500, wait: Int = 25_000): JSONObject = Socket().use { s ->
         s.connect(InetSocketAddress(host, port), connect)
         s.soTimeout = wait
@@ -106,21 +106,21 @@ object Pilot {
 
     fun order(what: String): JSONObject = JSONObject().put("do", what)
 
-    /** « cherche Miyazaki dans Zappette », « demande à Claude un film court sur la TV », « lance la soirée film ». */
+    /** "cherche Miyazaki dans Zappette", "demande à Claude un film court sur la TV", "lance la soirée film". */
     fun asked(plain: String): JSONObject? = PHRASES.firstNotNullOfOrNull { (shape, make) -> shape.matchEntire(plain.replace(Regex("\\s+"), " ").replace("demande a claude de ", "demande a claude "))?.let { make(it.groupValues[1].trim()) } }
 }
 
-/** Côté téléphone et Mac : envoie les demandes, ouvre Zappette sur la TV si besoin et s'y fait connaître la première fois. */
+/** Phone and Mac side: sends requests, opens Zappette on the TV if needed and introduces itself there the first time. */
 class PilotClient(
     private val store: Store,
     private val host: () -> String,
-    /** Appli à l'écran de la TV, vide si inconnue. */
+    /** App on the TV screen, empty if unknown. */
     private val screen: () -> String,
-    /** Ouvre un lien sur la TV, par la télécommande déjà associée. */
+    /** Opens a link on the TV, through the remote already paired. */
     private val link: (String) -> Unit,
     private val device: String,
     private val port: Int = Pilot.PORT,
-    /** La TV pose la question : à dire à la personne, avec le nombre qu'elle doit y lire. */
+    /** The TV is asking the question: to be told to the person, with the number they must read there. */
     private val onAsk: (String) -> Unit = {},
     private val sleep: (Long) -> Unit = Thread::sleep,
     private val now: () -> Long = System::currentTimeMillis,
@@ -130,17 +130,17 @@ class PilotClient(
     }
     val check: String get() = Pilot.check(key)
 
-    /** La TV a déjà accepté cet appareil : l'interface peut proposer ses raccourcis. */
+    /** The TV has already accepted this device: the interface can offer its shortcuts. */
     val known: Boolean get() = store.get(KNOWN) == "1"
 
     private fun exchange(order: JSONObject, connect: Int = 2500, wait: Int = 25_000): JSONObject = try {
         Pilot.exchange(host(), port, key, order, connect, wait).also { if (!known) store.put(KNOWN, "1") }
     } catch (e: Pilot.Stranger) { store.put(KNOWN, null); throw e }
 
-    /** Joint à l'envoi des réglages, que le code affiché par la TV protège : la TV n'aura rien à demander. */
+    /** Attached to the sending of settings, which the code shown by the TV protects: the TV will have nothing to ask. */
     fun introduce(): JSONObject = JSONObject().put("key", Pilot.encode(key)).put("name", device)
 
-    /** Ce que montre la TV, sans jamais rien y ouvrir. */
+    /** What the TV shows, without ever opening anything there. */
     fun state(): JSONObject {
         val app = screen()
         val closed = JSONObject().put("open", false)
@@ -150,13 +150,13 @@ class PilotClient(
         } catch (e: Pilot.Stranger) { closed.put("ask", true) } catch (_: IOException) { closed.put("silent", app == Handover.PACKAGE) }
     }
 
-    /** Demande faite sans rien attendre ni ouvrir : null si la TV ne répond pas tout de suite, à l'appelant de passer par un lien. */
+    /** Request made without waiting for or opening anything: null if the TV does not answer at once, up to the caller to go through a link. */
     fun quick(order: JSONObject): String? {
         if (!known || screen() != Handover.PACKAGE) return null
         return try { exchange(order, 700, 2500).takeIf { it.optBoolean("ok") }?.optString("text") } catch (_: Pilot.Stranger) { null } catch (_: IOException) { null }
     }
 
-    /** Ce que joue Zappette sur la TV, pour l'écran verrouillé : null si elle n'y est pas. Ne demande et n'ouvre jamais rien. */
+    /** What Zappette is playing on the TV, for the lock screen: null if it is not there. Never asks for or opens anything. */
     fun playing(): JSONObject? {
         if (!known || screen() != Handover.PACKAGE) return null
         val s = try { exchange(Pilot.order("state"), 1500, 4000).optJSONObject("state") } catch (_: Pilot.Stranger) { null } catch (_: IOException) { null } ?: return null
@@ -170,7 +170,7 @@ class PilotClient(
         }
     }
 
-    /** Touche de l'écran verrouillé. Si Zappette n'est plus à l'écran de la TV, on le dit au lieu de la rouvrir. */
+    /** Lock screen key. If Zappette is no longer on the TV screen, we say so instead of reopening it. */
     fun touch(key: String) {
         val order = when {
             key.startsWith("seek:") -> key.removePrefix("seek:").toLong().let { ms -> if (playing()?.optString("kind") == "video") Pilot.order("seek").put("at", ms / 1000) else Pilot.order("read").put("what", "musicDo").put("action", "seek:$ms") }
@@ -181,7 +181,7 @@ class PilotClient(
         if (!answer.optBoolean("ok")) throw TvException(answer.optString("text").ifEmpty { "La TV n'a pas pu le faire." })
     }
 
-    /** Contenu gardé par la TV (vidéos, musique, agenda, photos, météo), pour l'écran dédié du téléphone. N'ouvre rien : « closed » ou « ask » disent pourquoi il manque. */
+    /** Content kept by the TV (videos, music, calendar, photos, weather), for the phone's dedicated screen. Opens nothing: "closed" or "ask" say why it is missing. */
     fun read(what: JSONObject): JSONObject {
         val app = screen()
         if (app.isNotEmpty() && app != Handover.PACKAGE) return JSONObject().put("closed", true)
@@ -190,10 +190,10 @@ class PilotClient(
         return JSONObject().put("data", answer.opt("data") ?: JSONObject.NULL)
     }
 
-    /** Envoie [order] et rend la phrase de la TV. Ouvre Zappette s'il le faut. */
+    /** Sends [order] and returns the TV's sentence. Opens Zappette if needed. */
     fun send(order: JSONObject): String = demand(order).optString("text")
 
-    /** Comme [send], avec la réponse entière. */
+    /** Like [send], with the whole answer. */
     fun demand(order: JSONObject): JSONObject {
         val answer = try { exchange(order) } catch (e: Pilot.Stranger) { pair(); retry(order) } catch (_: IOException) { wake(order) }
         if (!answer.optBoolean("ok")) throw TvException(answer.optString("text").ifEmpty { "La TV n'a pas pu le faire." })
@@ -202,7 +202,7 @@ class PilotClient(
 
     private fun retry(order: JSONObject) = try { exchange(order) } catch (_: Pilot.Stranger) { throw TvException(DENIED) } catch (e: IOException) { throw TvException(SILENT, e) }
 
-    /** Rien n'écoute : Zappette n'est pas à l'écran. On l'ouvre sans changer sa page, puis on réessaie. */
+    /** Nothing is listening: Zappette is not on screen. We open it without changing its page, then try again. */
     private fun wake(order: JSONObject): JSONObject {
         link(Handover.link("ici"))
         val end = now() + OPENING
@@ -213,7 +213,7 @@ class PilotClient(
         }
     }
 
-    /** La TV demande à la personne si cet appareil peut la piloter ; on attend sa réponse. */
+    /** The TV asks the person whether this device may control it; we wait for their answer. */
     fun pair(): String {
         link(Handover.link(Pilot.ASK) + "?cle=" + Pilot.encode(key) + "&nom=" + java.net.URLEncoder.encode(device.take(40), "UTF-8"))
         onAsk(check)

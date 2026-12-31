@@ -14,8 +14,8 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Le téléphone confie ses chaînes, ses lumières et ses films à Zappette TV. Le message traverse le Wi-Fi chiffré par le code
- * de dix caractères que la TV affiche : qui n'a pas vu l'écran ne peut ni le lire ni en fabriquer un.
+ * The phone hands its channels, lights and films to Zappette TV. The message crosses the Wi-Fi encrypted with the
+ * ten-character code the TV shows: whoever has not seen the screen can neither read it nor make one.
  */
 object Handover {
     const val PACKAGE = "fr.zappette.tv"
@@ -23,7 +23,7 @@ object Handover {
     const val PATH = "/confier"
     private const val ROUNDS = 200_000
 
-    /** Pages que Zappette TV sait ouvrir par un lien, avec les mots qui les désignent. */
+    /** Pages Zappette TV can open by a link, with the words that designate them. */
     val PAGES = linkedMapOf(
         "accueil" to "accueil de zappette|zappette(?: tv)?", "recherche" to "recherche", "claude" to "claude", "maintenant" to "programmes?(?: tv)?|en ce moment|guide", "soir" to "(?:programmes? de |programmes? du )?ce soir|programmes? (?:de la soiree|du soir)",
         "demain" to "(?:programmes? de )?demain(?: soir)?", "grille" to "grille(?: des programmes)?", "musique" to "musiques?|playlists?", "platine" to "platine|disque",
@@ -32,7 +32,7 @@ object Handover {
 
     private val ORDER = Regex("^(?:affiche|montre|ouvre|mets?|lance|va (?:sur|a|dans))(?:[- ]moi)? (?:(?:la|le|les|mes|mon|ma|une?) |l')?(.+?)(?: sur (?:la |ma )?(?:tele|tv)(?:vision)?)?$")
 
-    /** « affiche la météo sur la TV », « ouvre Zappette TV ». Sans « sur la TV », la phrase peut viser autre chose. */
+    /** "affiche la météo sur la TV", "ouvre Zappette TV". Without "sur la TV", the sentence may aim at something else. */
     fun asked(plain: String): String? {
         val words = ORDER.find(plain)?.groupValues?.get(1)?.trim() ?: return null
         if (!Regex(" sur (?:la |ma )?(?:tele|tv)(?:vision)?$").containsMatchIn(plain) && words != "zappette tv") return null
@@ -51,7 +51,7 @@ object Handover {
         return random + cipher.doFinal(content.toString().toByteArray(Charsets.UTF_8))
     }
 
-    /** Null si le code n'est pas le bon ou si le message a été modifié. */
+    /** Null if the code is not the right one or the message was modified. */
     fun open(code: String, sealed: ByteArray): JSONObject? {
         if (sealed.size < 45) return null
         return try {
@@ -67,7 +67,7 @@ object Handover {
         val answer = try {
             Socket().use { s ->
                 s.connect(InetSocketAddress(host, port), 5000)
-                s.soTimeout = 45_000 // la TV va aussi voir le Mac, avant de répondre
+                s.soTimeout = 45_000 // the TV also goes to see the Mac, before answering
                 s.getOutputStream().apply {
                     write("POST $PATH HTTP/1.1\r\nHost: $host\r\nContent-Type: application/octet-stream\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
                     write(body)

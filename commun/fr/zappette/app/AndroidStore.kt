@@ -13,7 +13,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Préférences privées. Les secrets (clé API, jeton MCP, clé TLS) sont chiffrés par une clé gardée dans l'Android Keystore. */
+/** Private preferences. Secrets (API key, MCP token, TLS key) are encrypted with a key kept in the Android Keystore. */
 class AndroidStore(context: Context) : Store {
     private val blobs = File(context.filesDir, "blobs")
     private val prefs = context.getSharedPreferences("zappette", Context.MODE_PRIVATE)
@@ -21,7 +21,7 @@ class AndroidStore(context: Context) : Store {
     override fun get(key: String): String? = prefs.getString(key, null)
     override fun put(key: String, value: String?) = prefs.edit().putString(key, value).apply()
 
-    /** Secrets déjà déchiffrés. L'état est relu à chaque nouvelle de la TV, et l'Android Keystore échoue parfois quand on le sollicite trop. */
+    /** Secrets already decrypted. The state is read again at each news from the TV, and the Android Keystore sometimes fails when asked too often. */
     private val opened = ConcurrentHashMap<String, Pair<String, String>>()
 
     override fun getSecret(key: String): String? {
@@ -37,13 +37,13 @@ class AndroidStore(context: Context) : Store {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, IV_SIZE))
             String(cipher.doFinal(data, IV_SIZE, data.size - IV_SIZE), Charsets.UTF_8)
         } catch (_: Exception) {
-            null // Clé du Keystore perdue : le secret est à ressaisir.
+            null // Keystore key lost: the secret must be entered again.
         }
     }
 
     override fun putSecret(key: String, value: String?) {
         if (value == null) return prefs.edit().remove("secret.$key").apply()
-        val data = try { encrypt(value) } catch (_: Exception) { encrypt(value) } // le Keystore réussit souvent au second essai
+        val data = try { encrypt(value) } catch (_: Exception) { encrypt(value) } // the Keystore often succeeds on the second try
         prefs.edit().putString("secret.$key", Base64.encodeToString(data, Base64.NO_WRAP)).apply()
     }
 

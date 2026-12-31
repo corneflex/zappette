@@ -1,7 +1,7 @@
-/* Onglet Zappette : tous les menus sous le pouce, chaque fonction n'est qu'ici. Il s'ouvre aussi dès que Zappette est sur la TV.
-   Les menus ne bougent jamais ; seule la carte du haut suit ce que montre la TV. */
+/* Zappette tab: every menu under the thumb, each function is only here. It also opens as soon as Zappette is on the TV.
+   The menus never move; only the top card follows what the TV shows. */
 const QUICK = [['maintenant', 'Programmes', 'programmes', 'jaune'], ['videos', 'YouTube', 'videos', 'rouge'], ['musique', 'Musique', 'musique', 'vert'], ['meteo', 'Météo', 'meteo', 'bleu'], ['agenda', 'Agenda', 'agenda', 'mandarine'], ['photos', 'Photos', 'photos', 'rose'], ['pourtoi', 'Films', 'pourtoi', 'mauve'], ['maison', 'Maison', 'maison', 'tilleul'], ['claude', 'Claude', 'claude', 'ivoire']];
-/** Menus propres au téléphone, puis l'écran qu'ouvre chaque menu déjà complet dans l'appli. Les autres ont leur écran dans rooms.js. */
+/** The phone's own menus, then the screen opened by each menu already complete in the app. The others have their screen in rooms.js. */
 const MORE = [['applis', 'Applis', 'applis', 'bleu'], ['radio', 'Radio', 'radio', 'rouge'], ['scenarios', 'Scénarios', 'scenarios', 'jaune']];
 const VIEW_OF = { maintenant: 'channels', pourtoi: 'films', maison: 'home', applis: 'apps', radio: 'radio', scenarios: 'scenarios' };
 const MENU_OF = Object.fromEntries(Object.entries(VIEW_OF).map(([menu, view]) => [view, menu]));
@@ -14,20 +14,20 @@ function quickAuto(on) {
   try { if (on !== undefined) localStorage.setItem('quick', on ? '' : 'non'); return localStorage.getItem('quick') !== 'non'; } catch { return true; }
 }
 
-/** Appelée à chaque changement d'état : l'écran arrive avec Zappette TV et repart quand la TV passe à autre chose. */
+/** Called on every state change: the screen arrives with Zappette TV and leaves when the TV moves on to something else. */
 function quickState() {
   const here = onTvApp(), came = here && quickWas !== true;
   if (state.tv.link === 'CONNECTED') quickWas = here;
-  if (quickState.live !== tvLive()) { quickState.live = tvLive(); if (quickOpen() && room) loadRoom(); } // le contenu change de source
+  if (quickState.live !== tvLive()) { quickState.live = tvLive(); if (quickOpen() && room) loadRoom(); } // the content changes source
   if (setup) return;
   if (came && quickAuto() && tab === 'remote' && !swipe.on && $('sheetBack').hidden && $('poster').hidden && !document.activeElement.matches('input, textarea')) { openMenus(); quickOwn = true; }
   if (quickOpen()) {
     if (here) quickSeen = true;
-    else if (quickOwn && !room && quickSeen && state.tv.on && state.tv.app && !quickWant && !swipe.on) return show('remote'); // ouvert à la main, il ne se ferme qu'à la main
+    else if (quickOwn && !room && quickSeen && state.tv.on && state.tv.app && !quickWant && !swipe.on) return show('remote'); // opened by hand, it only closes by hand
   }
   drawQuick();
 }
-/** Va sur une page de la TV. Le menu s'allume sous le doigt, sans attendre sa réponse. */
+/** Goes to a TV page. The menu lights up under the finger, without waiting for its answer. */
 async function quickGo(page) {
   quickWant = page; clearTimeout(quickWantEnd); drawQuick();
   const r = await act('tvGo', { page }, true);
@@ -47,7 +47,7 @@ function buildQuick(box) {
 }
 function quickIcon(name) {
   const box = document.createElement('span');
-  box.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#q-${name}"/></svg>`; // nom fixé dans QUICK
+  box.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#q-${name}"/></svg>`; // name set in QUICK
   return box.firstChild;
 }
 const quickSky = (code, day = true) => {
@@ -58,7 +58,7 @@ const quickSky = (code, day = true) => {
 };
 const quickWords = code => code === 0 ? 'Ciel dégagé' : code === 1 ? 'Plutôt dégagé' : code === 2 ? 'Quelques nuages' : code === 3 ? 'Couvert' : code < 50 ? 'Brouillard' : code < 60 ? 'Bruine' : code < 68 ? 'Pluie' : code < 80 ? 'Neige' : code < 83 ? 'Averses' : code < 90 ? 'Averses de neige' : 'Orage';
 
-/** Parler sans quitter son écran : la question et la réponse passent par-dessus, et restent dans la conversation. */
+/** Speak without leaving the screen: question and answer pass over it, and stay in the conversation. */
 async function talkOver() {
   let text = '';
   try { text = (await platform('speech') || '').trim(); } catch (e) { return toast(e.message, true); }
@@ -143,19 +143,19 @@ function quickBar() {
 }
 setInterval(() => { if (quickOpen() && !document.hidden) quickBar(); }, 1000);
 
-// ---- Le téléphone suit la TV
+// ---- The phone follows the TV
 
 let followed = false, followOwn = '';
 function followOn(on) { try { if (on !== undefined) localStorage.setItem('follow', on ? '' : 'non'); return localStorage.getItem('follow') !== 'non'; } catch { return true; } }
-/** De quoi regarder la TV même hors de ses écrans : elle montre Zappette et ce téléphone y est déjà autorisé. */
+/** What it takes to watch the TV even outside its screens: it shows Zappette and this phone is already approved there. */
 const followReady = () => !document.hidden && !setup && followOn() && onTvApp() && state.pilot;
-/** Une vidéo qui démarre sur la TV ouvre ses commandes ici, une fois. Jamais par-dessus ce que la personne est en train de faire. */
+/** A video starting on the TV opens its controls here, once. Never over what the person is doing. */
 function followTv() {
   const p = tvNow && tvNow.player;
   if (!p) {
     if (!onTvApp() || tvNow && tvNow.open) {
       followed = false;
-      // Ce qui s'est ouvert seul se referme seul, si la personne n'y a pas touché.
+      // What opened by itself closes by itself, if the person has not touched it.
       const own = followOwn; followOwn = '';
       if (own && quickOpen() && room === 'videos' && !roomSub) { leaveRoom(); if (own === 'keys') show('remote'); }
     }
@@ -170,22 +170,22 @@ function followTv() {
 }
 $('quick').addEventListener('pointerdown', () => { followOwn = ''; }, true);
 
-// ---- L'onglet Zappette
+// ---- The Zappette tab
 
-/** La grille des menus, sans reprendre l'écran d'avant. */
+/** The menu grid, without resuming the previous screen. */
 function openMenus() {
   if (quickOpen()) { if (room) leaveRoom(); return; }
   room = ''; roomSub = null; quickSeen = onTvApp(); quickWant = '';
   show('menus');
 }
-/** L'onglet Zappette retrouve sa page comme on l'a laissée ; touché une deuxième fois, ou après une demi-heure, il montre tous les menus. */
+/** The Zappette tab returns to its page as it was left; tapped again, or after half an hour, it shows all the menus. */
 function tapMenus() {
   if (homeOf(tab) === 'menus' && tab !== 'settings' || Date.now() - menusAt > 18e5) return openMenus();
   show(menuView || 'menus');
 }
-/** Page de la TV qui montre la même chose que cet écran du téléphone. */
+/** TV page showing the same thing as this phone screen. */
 const twinPage = view => (view === 'channels' ? { tonight: 'soir', grid: 'grille' }[state.channelView] || 'maintenant' : view === 'films' ? 'pourtoi' : view === 'home' ? 'maison' : '');
-/** Les écrans déjà complets prennent le cadre des autres : leur titre et leurs filtres montent dans l'en-tête commun. */
+/** Already complete screens take the frame of the others: their title and filters move up into the shared header. */
 const bands = Object.keys(MENU_OF).map(view => {
   const head = document.querySelector('#view-' + view + ' .head'), next = head.nextElementSibling, band = h('div', { class: 'band', 'data-band': view });
   band.append(head);

@@ -6,8 +6,8 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 /**
- * Le son que la TV est en train de jouer, réduit à 32 bandes et 64 points d'onde pour les animations.
- * Il vient du mélange de sortie de la TV, pas de son micro. Rien n'est gardé, rien n'est envoyé.
+ * The sound the TV is playing, reduced to 32 bands and 64 wave points for the animations.
+ * It comes from the TV's output mix, not from its microphone. Nothing is kept, nothing is sent.
  */
 class Sound {
     private var ear: Visualizer? = null
@@ -15,7 +15,7 @@ class Sound {
     private var fft = ByteArray(0)
     private val edges = IntArray(BANDS + 1)
 
-    /** Vrai si la TV laisse écouter sa sortie. Demande l'accord « enregistrer du son » d'Android. */
+    /** True if the TV lets its output be listened to. Requires Android's "record audio" consent. */
     @Synchronized
     fun on(): Boolean {
         if (ear != null) return true
@@ -27,7 +27,7 @@ class Sound {
             v.captureSize = 1024.coerceIn(sizes[0], sizes[1])
             v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
             wave = ByteArray(v.captureSize); fft = ByteArray(v.captureSize)
-            val step = v.samplingRate / 1000.0 / v.captureSize // hertz par case
+            val step = v.samplingRate / 1000.0 / v.captureSize // hertz per cell
             for (i in 0..BANDS) edges[i] = (LOW * (HIGH / LOW).pow(i / BANDS.toDouble()) / step).toInt().coerceIn(1, v.captureSize / 2 - 1)
             v.enabled = true
             ear = v
@@ -38,7 +38,7 @@ class Sound {
     @Synchronized
     fun off() { ear?.let { try { it.enabled = false } catch (_: IllegalStateException) {}; it.release() }; ear = null }
 
-    /** 32 bandes puis 64 points d'onde, un caractère de 1 à 255 par valeur. Vide si rien n'est entendu. */
+    /** 32 bands then 64 wave points, one character from 1 to 255 per value. Empty if nothing is heard. */
     @Synchronized
     fun read(): String {
         val v = ear ?: return ""
@@ -47,7 +47,7 @@ class Sound {
         for (i in 0 until BANDS) {
             var top = 0.0
             for (k in edges[i]..maxOf(edges[i], edges[i + 1] - 1)) top = maxOf(top, hypot(fft[2 * k].toDouble(), fft[2 * k + 1].toDouble()))
-            // Les aigus portent moins d'énergie : sans ce coup de pouce, la droite de l'écran resterait vide.
+            // Treble carries less energy: without this boost, the right of the screen would stay empty.
             val level = log10(1 + top * (1 + 2.6 * i / BANDS)) / FULL
             out[i] = (1 + level.coerceIn(0.0, 1.0) * 254).toInt().toChar()
         }

@@ -1,5 +1,5 @@
 'use strict';
-// Commandes du lecteur de vidéos. Android appelle __key, __back et __state ; cette page ne peut rien appeler, elle dépose ses demandes dans « out ».
+// Video player controls. Android calls __key, __back and __state; this page can call nothing, it drops its requests into "out".
 
 const $ = s => document.querySelector(s), body = document.body, ui = $('#ui');
 let load = { queue: [], index: 0, trailer: false }, video = null, player = null, playing = false, dead = false, out = [];
@@ -17,9 +17,9 @@ let sayEnd;
 window.__say = text => { const s = $('#say'); s.textContent = text; s.className = 'on'; clearTimeout(sayEnd); sayEnd = setTimeout(() => { s.className = ''; }, 3200); };
 function wait(on) { clearTimeout(slowEnd); if (on) slowEnd = setTimeout(() => body.classList.add('slow'), 450); else body.classList.remove('slow'); }
 
-// ---- Ce qui se lit
+// ---- What is playing
 
-let since = 0, made = null; // départ demandé, et vidéo donnée au lecteur : il peut n'être prêt que bien plus tard
+let since = 0, made = null; // start requested, and video given to the player: it may only be ready much later
 function start(v, at) {
   video = v; since = Math.floor(at || 0); dead = false; facts = {}; ideas = []; wanted = null; card = 0; body.classList.add('wait'); cancelSoon();
   $('#cover').style.backgroundImage = v.image ? `url("${encodeURI(v.image)}")` : '';
@@ -29,7 +29,7 @@ function start(v, at) {
   if (player && player.loadVideoById) { made = v; player.loadVideoById({ videoId: v.id, startSeconds: since }); }
   else if (!player && window.YT && YT.Player) make();
   draw(); clearTimeout(start.guard);
-  // Certaines vidéos ne se lisent pas hors de YouTube, sans toujours le dire.
+  // Some videos cannot be played outside YouTube, which does not always say so.
   const guard = again => { if (time() || document.hidden) return; if (again && player && player.getPlayerState && player.getPlayerState() === 3) { start.guard = setTimeout(guard, 12000, false); return; } leave('YouTube ne laisse pas lire cette vidéo ici.'); };
   start.guard = setTimeout(guard, 14000, true);
 }
@@ -75,21 +75,21 @@ function finished() {
 }
 function cancelSoon() { clearTimeout(soonEnd); soonEnd = 0; $('#soon').hidden = true; }
 
-// ---- Commandes
+// ---- Controls
 
 const SPEEDS = [1, 1.25, 1.5, 2, .75];
 function setSpeed(v) { speed = v; if (player && player.setPlaybackRate) player.setPlaybackRate(v); }
 const FRENCH = { languageCode: 'fr' };
 function setCaptions(on) { captions = on; try { on ? (player.loadModule('captions'), player.setOption('captions', 'track', FRENCH)) : dropCaptions(); } catch (e) { __say('Pas de sous-titres pour cette vidéo.'); } }
 function dropCaptions() { player.setOption('captions', 'track', {}); player.unloadModule('captions'); }
-/** YouTube charge parfois ses sous-titres de lui-même, après le départ : ils ne restent que si on les a demandés. */
-let told = null, tuned = null; // vidéos pour lesquelles le choix a été redit, et la langue donnée
+/** YouTube sometimes loads its captions by itself, after the start: they only stay if they were asked for. */
+let told = null, tuned = null; // videos for which the choice was stated again, and the language given
 function keepCaptions() {
   try {
     if (!player || !player.getOptions || !(player.getOptions() || []).includes('captions')) return;
     if (!captions) return dropCaptions();
     if (tuned !== video) { tuned = video; player.setOption('captions', 'track', FRENCH); }
-  } catch (e) { /* le lecteur change de vidéo : le prochain signal repassera ici */ }
+  } catch (e) { /* the player is changing video: the next signal will come back through here */ }
 }
 function buttons() {
   const list = [['previous', '', 'previous', () => go(-1)], ['toggle', '', playing ? 'pause' : 'play', toggle], ['next', '', 'next', () => go(1)], ['close', '', 'stop', () => send('close')]];
@@ -129,7 +129,7 @@ function toggle() { if (!player || !player.playVideo) return; playing ? player.p
 
 let jumpEnd;
 function flash(side, what) { const j = $('#jump'); j.replaceChildren(what); j.className = side + ' on'; clearTimeout(jumpEnd); jumpEnd = setTimeout(() => { j.className = side; }, 650); }
-/** Les appuis s'ajoutent, puis un seul saut part : chaque saut recharge la vidéo. */
+/** Presses add up, then a single jump goes out: each jump reloads the video. */
 function seek(by) {
   if (!length()) return;
   const from = wanted === null ? time() : wanted, step = Math.abs(from - time()) > 60 ? by * 3 : by;
@@ -174,16 +174,16 @@ function key(name) {
   draw(); sounds.play(before === row + place + card ? 'edge' : 'move');
 }
 
-// ---- Ce qu'Android appelle
+// ---- What Android calls
 
 window.__load = l => { load = l; sounds.level(l.sounds); start(l.queue[l.index || 0], l.at || 0); };
 window.__next = (id, r) => { if (!video || video.id !== id) return; facts = { kept: r.kept, followed: r.followed }; ideas = r.items || []; draw(); };
 window.__state = () => { const o = out; out = []; return JSON.stringify({ video, at: time(), duration: length(), playing, trailer: !!load.trailer, speed, captions, next: (follower() || {}).title || '', out: o }); };
-/** Dans son coin, la vidéo est seule : ni commandes, ni annonce. */
+/** In its corner, the video is alone: no controls, no announcement. */
 let small = false;
 window.__mini = on => { small = on; body.classList.toggle('mini', on); if (on) hide(); settle(); };
-function fit() { $('#skin').style.zoom = innerWidth ? innerWidth / 960 : 1; } // l'habillage est dessiné pour 960 points de large
-/** La fenêtre change de taille : une fois en place, le lecteur de YouTube est prié de se remesurer. Il gardait parfois l'ancienne taille, et l'image était coupée. */
+function fit() { $('#skin').style.zoom = innerWidth ? innerWidth / 960 : 1; } // the controls are drawn for a width of 960 pixels
+/** The window changes size: once in place, YouTube's player is asked to measure itself again. It sometimes kept the old size, and the picture was cropped. */
 let settling = 0;
 function settle() {
   fit(); clearTimeout(settling); scrollTo(0, 0);
@@ -191,7 +191,7 @@ function settle() {
 }
 addEventListener('resize', settle); fit();
 window.__key = name => { key(name); return __state(); };
-// Depuis le téléphone, le Mac ou une IA.
+// From the phone, the Mac or an AI.
 window.__seek = at => { if (!length()) return; clearTimeout(seekEnd); wanted = null; player.seekTo(Math.max(0, Math.min(length() - 2, at)), true); show(); };
 window.__speed = v => { setSpeed(v); __say(v === 1 ? 'Vitesse normale.' : 'Vitesse ' + String(v).replace('.', ',') + '.'); draw(); };
 window.__captions = on => { setCaptions(on); draw(); };

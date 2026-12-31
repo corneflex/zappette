@@ -27,7 +27,7 @@ import kotlin.system.exitProcess
 internal const val VERSION = "2.23"
 private const val NAME = "zappette-mac"
 
-/** Quitter aussitôt couperait la connexion avant que la TV ait lu les dernières touches. */
+/** Exiting at once would cut the connection before the TV has read the last keys. */
 private const val LINGER = 500L
 private val userHome = System.getenv("HOME") ?: System.getProperty("user.home")
 private val computer by lazy { try { InetAddress.getLocalHost().hostName.substringBefore('.') } catch (_: IOException) { "Mac" } }
@@ -50,9 +50,9 @@ private const val HELP = """Zappette $VERSION, pour piloter la TV depuis cet ord
   zappette essai [question]     pose une question à travers le relais
   zappette desktop <commande>   ajoute Zappette à la configuration de Claude Desktop"""
 
-/** Image de la TV en JPEG de 1280 points de large, assez pour lire ses textes. */
+/** TV image as a JPEG 1280 pixels wide, enough to read its text. */
 private fun shrink(png: ByteArray): ByteArray {
-    System.setProperty("java.awt.headless", "true") // sinon une icône apparaît dans le Dock du Mac
+    System.setProperty("java.awt.headless", "true") // otherwise an icon appears in the Mac's Dock
     val source = javax.imageio.ImageIO.read(png.inputStream()) ?: throw TvException("L'image de la TV est illisible.")
     val width = minOf(1280, source.width)
     val height = maxOf(1, source.height * width / source.width)
@@ -85,7 +85,7 @@ fun main(args: Array<String>) {
             }
             "jeton" -> out.println((controller.run("state") as JSONObject).getJSONObject("mcp").getString("token"))
             "relais" -> relay(controller, home, args.getOrNull(1) ?: throw TvException("Indique le chemin de la commande claude."))
-            // Lancé par l'ancienne version sur la nouvelle, avant de lui laisser la place.
+            // Run by the old version on the new one, before giving way to it.
             "verifier" -> { AppController(FileStore(null), VERSION); Identity.loadOrCreate(FileStore(null)); out.println("Zappette $VERSION") }
             "associer" -> invite(home)
             "acces" -> open(Access(File(home, "relais.json")), args.getOrNull(1))
@@ -105,7 +105,7 @@ fun main(args: Array<String>) {
     exitProcess(0)
 }
 
-/** Version bloquante de [AppController.call]. */
+/** Blocking version of [AppController.call]. */
 private fun AppController.run(method: String, vararg args: Pair<String, Any>): Any {
     val result = CompletableFuture<Pair<Boolean, Any>>()
     call(method, JSONObject().also { o -> args.forEach { (k, v) -> o.put(k, v) } }) { ok, value -> result.complete(ok to value) }
@@ -114,7 +114,7 @@ private fun AppController.run(method: String, vararg args: Pair<String, Any>): A
     return value
 }
 
-/** Transport stdio : un message JSON par ligne. Rien d'autre ne doit sortir sur la sortie standard. */
+/** stdio transport: one JSON message per line. Nothing else must go to standard output. */
 private fun stdio(controller: AppController) {
     val calls = Executors.newCachedThreadPool()
     fun answer(line: String) {
@@ -124,7 +124,7 @@ private fun stdio(controller: AppController) {
     System.`in`.bufferedReader(Charsets.UTF_8).forEachLine { line ->
         when {
             line.isBlank() -> Unit
-            // Une commande peut durer plusieurs secondes : les autres messages ne doivent pas l'attendre.
+            // A command can last several seconds: the other messages must not wait for it.
             "\"tools/call\"" in line -> calls.execute { answer(line) }
             else -> answer(line)
         }
@@ -134,7 +134,7 @@ private fun stdio(controller: AppController) {
     finishTimers(controller)
 }
 
-/** « Éteins dans 30 minutes » doit aboutir même si la conversation se ferme entre-temps. */
+/** "Éteins dans 30 minutes" must succeed even if the conversation closes meanwhile. */
 private fun finishTimers(controller: AppController) {
     while (controller.hasTimers) Thread.sleep(500)
     Thread.sleep(LINGER)
@@ -157,7 +157,7 @@ private fun pair(controller: AppController, address: String?) {
             break
         } catch (e: TvException) {
             out.println(e.message)
-            // Code mal recopié : la TV l'affiche encore. Sinon, l'appairage est à reprendre depuis le début.
+            // Code copied wrongly: the TV still shows it. Otherwise, pairing must be started over.
             if (listOf("incorrect", "6 caractères").none { it in e.message!! }) controller.run("pairStart", "host" to host, "name" to "TV")
         }
     }
@@ -200,20 +200,20 @@ private fun share(controller: AppController) {
     Thread.currentThread().join()
 }
 
-// ---- Relais vers Claude Code
+// ---- Relay to Claude Code
 
 private val relayPort = System.getenv("ZAPPETTE_RELAIS")?.toIntOrNull() ?: Relay.PORT
 private fun guests(home: File) = Guests(File(home, "relais.json"))
 private fun identity(home: File) = Identity.loadOrCreate(FileStore(File(home, "zappette.json")))
 
-/** Claude Code pilote la TV par un serveur MCP propre au relais, joignable de ce seul Mac, avec un jeton refait à chaque démarrage. */
+/** Claude Code drives the TV through an MCP server of the relay's own, reachable from this Mac only, with a token remade at each start. */
 private fun relay(controller: AppController, home: File, claude: String) {
     val updates = Updates(home, VERSION)
     if (updates.starting()) { System.err.println("La nouvelle version ne tenait pas : retour à l'ancienne."); exitProcess(1) }
     val token = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     val tv = HttpServer(0, { token }, controller.mcp).also { it.start(loopbackOnly = true) }
     val server = JSONObject().put("type", "http").put("url", "http://127.0.0.1:${tv.localPort}/mcp").put("headers", JSONObject().put("Authorization", "Bearer $token"))
-    // Le jeton passe par un fichier privé : en argument, tout programme du Mac le verrait dans la liste des processus.
+    // The token goes through a private file: as an argument, any program on the Mac would see it in the process list.
     val config = File(home, "relais-mcp.json")
     config.delete()
     Files.createFile(config.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
@@ -228,7 +228,7 @@ private fun relay(controller: AppController, home: File, claude: String) {
         override fun version() = controller.tvAppVersion()
         override fun install(file: File, version: String) = controller.installTvApp(file, version)
     }
-    // launchd relance aussitôt le relais, avec la nouvelle version.
+    // launchd restarts the relay at once, with the new version.
     val restart = { kotlin.concurrent.thread { Thread.sleep(700); System.err.println("Mise à jour : le relais redémarre."); Runtime.getRuntime().halt(0) }; Unit }
     RelayServer(identity(home), guests(home), computer, ClaudeCode(claude, File(home, "claude"), config), Access(File(home, "relais.json")), home, updates, tvApp, restart) { controller.run("homeAdopt", "home" to it) }.serve(relayPort)
 }
@@ -267,7 +267,7 @@ private fun dismiss(home: File) {
     out.println("${phone.name} ne peut plus questionner Claude Code.")
 }
 
-/** Ajoute le serveur au fichier de Claude Desktop sans toucher au reste, après en avoir gardé une copie. */
+/** Adds the server to Claude Desktop's file without touching the rest, after keeping a copy. */
 private fun addToDesktop(command: String) {
     val folder = File(userHome, "Library/Application Support/Claude")
     val file = File(folder, "claude_desktop_config.json")

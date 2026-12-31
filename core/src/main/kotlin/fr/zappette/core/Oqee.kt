@@ -1,32 +1,32 @@
 package fr.zappette.core
 
 /**
- * Ce que l'on sait d'OQEE (Free TV) : ses liens directs vers les chaînes, et comment lire celle qui est à l'écran.
- * Les identifiants viennent de https://api.oqee.net/api/v6/service_plan, relevé le 28/12/2026. Aucun n'est le numéro de la chaîne.
+ * What is known of OQEE (Free TV): its direct links to channels, and how to read the one on screen.
+ * Identifiers come from https://api.oqee.net/api/v6/service_plan, read on 28/12/2026. None is the channel's number.
  */
 object Oqee {
     val PACKAGES = setOf("net.oqee.androidtv.store", "net.oqee.androidtv")
 
-    /** [link] sert dans les liens (channel_id), [service] dans le flux Freebox (streams.rash), que certaines chaînes n'ont pas. */
+    /** [link] is used in links (channel_id), [service] in the Freebox stream (streams.rash), which some channels do not have. */
     private data class Ids(val link: Int, val service: Int? = null)
 
-    /** Identifiant dans les liens d'une chaîne connue par son nom. */
+    /** Identifier in links of a channel known by its name. */
     fun id(name: String): Int? = CHANNELS[normalize(name)]?.link
 
     fun link(channel: Channel): String? =
         (if (channel.link > 0) channel.link else id(channel.name))?.let { "https://oq.ee/channel/$it/play" }
 
     /**
-     * Premier plan de la TV, puis journal d'OQEE des 12 dernières secondes : le lecteur y écrit toutes les 10 s le flux qu'il lit.
-     * Mesuré à 0,3 s. Aucune touche n'est envoyée.
+     * The TV's foreground, then OQEE's log for the last 12 seconds: every 10 s the player writes there the stream it is reading.
+     * Measured at 0.3 s. No key is sent.
      */
     const val LOOK = "dumpsys window | grep -m1 mCurrentFocus; logcat -d -v time " +
         "-T \"\$(date -d @\$((\$(date +%s)-12)) '+%m-%d %H:%M:%S.000')\" FbxRtspDataSource:D '*:S'"
 
-    /** Chaîne lue dans la sortie de [LOOK], ou null si le lecteur n'est pas au premier plan ou ne le dit pas. */
+    /** Channel read in the output of [LOOK], or null if the player is not in the foreground or does not say. */
     fun onScreen(output: String, channels: List<Channel>): Channel? {
         val focus = output.lineSequence().firstOrNull { "mCurrentFocus" in it }.orEmpty()
-        // Dans son menu, OQEE garde un aperçu de la dernière chaîne : ce n'est pas elle que l'on regarde.
+        // In its menu, OQEE keeps a preview of the last channel: that is not the one being watched.
         if ("net.oqee." !in focus || "PlayerActivity" !in focus) return null
         val service = SERVICE.findAll(output).lastOrNull()?.groupValues?.get(1)?.toIntOrNull() ?: return null
         return channels.firstOrNull { (if (it.link > 0) it.service else CHANNELS[normalize(it.name)]?.service) == service }
@@ -34,7 +34,7 @@ object Oqee {
 
     private val SERVICE = Regex("fbxtv_pub/stream\\?\\S*?\\bservice=(\\d+)")
 
-    // Par nom et non par numéro : la personne peut renuméroter ses chaînes.
+    // By name and not by number: the person may renumber their channels.
     private val CHANNELS = mapOf(
         "TF1" to Ids(536, 1389), "France 2" to Ids(270, 1390), "France 3" to Ids(271, 1391), "France 4" to Ids(412, 1402),
         "France 5" to Ids(272, 1393), "M6" to Ids(537, 1394), "Arte" to Ids(273, 1395), "LCP" to Ids(294, 1401),

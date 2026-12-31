@@ -11,9 +11,9 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /**
- * Spotify par son API officielle. La personne crée une appli gratuite sur developer.spotify.com (compte Premium exigé)
- * et n'en donne que l'identifiant : la liaison se fait par PKCE, sans mot de passe ni secret dans Zappette.
- * La musique sort de l'appli Spotify de la TV, ou de tout autre appareil Spotify Connect.
+ * Spotify through its official API. The person creates a free app on developer.spotify.com (Premium account required)
+ * and only gives its identifier: the connection uses PKCE, without a password or secret in Zappette.
+ * Music comes out of the TV's Spotify app, or any other Spotify Connect device.
  */
 class Spotify(private val store: Store, private val api: String, private val accounts: String, private val now: () -> Long = System::currentTimeMillis) {
     val linked: Boolean get() = store.getSecret(REFRESH) != null
@@ -33,7 +33,7 @@ class Spotify(private val store: Store, private val api: String, private val acc
         synchronized(this) { token = ""; expires = 0 }
     }
 
-    /** Page où la personne donne son accord. Spotify renvoie ensuite vers [REDIRECT], qui n'existe pas : seule son adresse compte. */
+    /** Page where the person gives consent. Spotify then redirects to [REDIRECT], which does not exist: only its address matters. */
     fun authorize(): String {
         if (client.isEmpty()) throw TvException("Enregistre d'abord l'identifiant client.")
         val verifier = random()
@@ -43,7 +43,7 @@ class Spotify(private val store: Store, private val api: String, private val acc
         return "$accounts/authorize?" + form("response_type" to "code", "client_id" to client, "scope" to SCOPES, "redirect_uri" to REDIRECT, "state" to state, "code_challenge_method" to "S256", "code_challenge" to challenge)
     }
 
-    /** [address] : celle de la page d'erreur où le navigateur a fini, recopiée par la personne. */
+    /** [address]: that of the error page where the browser ended up, copied by the person. */
     fun finish(address: String) {
         val query = try { URI(address.trim()).rawQuery } catch (_: Exception) { null } ?: throw TvException("Copie l'adresse entière, qui commence par http://127.0.0.1.")
         val fields = query.split('&').associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
@@ -89,13 +89,13 @@ class Spotify(private val store: Store, private val api: String, private val acc
             r.status == 403 -> throw TvException("Spotify refuse cette demande.")
             r.status >= 400 -> throw TvException("Spotify ne répond pas (HTTP ${r.status}).")
             r.body.isEmpty() -> null
-            else -> try { JSONObject(r.text) } catch (_: JSONException) { null } // certaines commandes répondent un simple mot
+            else -> try { JSONObject(r.text) } catch (_: JSONException) { null } // some commands answer a single word
         }
     }
 
     class NoDevice : TvException("Aucun appareil Spotify n'est prêt.")
 
-    /** Une rangée absente n'empêche pas les autres de s'afficher. */
+    /** A missing row does not prevent the others from showing. */
     private fun row(path: String, read: (JSONObject) -> JSONObject?): JSONArray = JSONArray(items(call(path)).mapNotNull(read).distinctBy { it.getString("uri") })
 
     private fun items(o: JSONObject?): List<JSONObject> = o?.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty()
@@ -119,7 +119,7 @@ class Spotify(private val store: Store, private val api: String, private val acc
         return JSONObject().put("tracks", list("tracks", ::track)).put("artists", list("artists", ::card)).put("albums", list("albums", ::card)).put("playlists", list("playlists", ::card))
     }
 
-    /** Titres d'une liste ou d'un album. */
+    /** Tracks of a playlist or album. */
     fun tracks(uri: String): JSONArray {
         val (kind, id) = URI_.matchEntire(uri)?.destructured ?: throw TvException("Lien Spotify inconnu.")
         if (uri == LIKED) return JSONArray(items(call("/me/tracks?limit=50")).mapNotNull { it.optJSONObject("track")?.let(::track) })
@@ -143,10 +143,10 @@ class Spotify(private val store: Store, private val api: String, private val acc
         .filter { !it.optBoolean("is_restricted") && it.optString("id").length > 4 }
         .map { JSONObject().put("id", it.getString("id")).put("name", it.optString("name")).put("type", it.optString("type")).put("active", it.optBoolean("is_active")) }
 
-    /** Appareil choisi par la personne, sinon cette TV, sinon celui qui joue déjà. */
+    /** Device chosen by the person, otherwise this TV, otherwise the one already playing. */
     fun device(chosen: String, tv: String, phone: Boolean = false): JSONObject? {
         val all = devices()
-        // Sur le téléphone : ce qui joue déjà, sinon l'appareil choisi, sinon ce téléphone.
+        // On the phone: what is already playing, otherwise the chosen device, otherwise this phone.
         if (phone) return all.firstOrNull { it.getBoolean("active") } ?: all.firstOrNull { chosen.isNotEmpty() && it.getString("name") == chosen } ?: all.firstOrNull { it.getString("name").equals(tv, true) } ?: all.firstOrNull { it.getString("type") == "Smartphone" }
         return all.firstOrNull { chosen.isNotEmpty() && it.getString("name") == chosen }
             ?: all.firstOrNull { it.getString("name").equals(tv, true) && it.getString("type") in setOf("TV", "CAST_VIDEO") }
@@ -154,29 +154,29 @@ class Spotify(private val store: Store, private val api: String, private val acc
     }
 
     fun play(device: String, context: String, uris: List<String>, offset: String, shuffle: Boolean?) {
-        if (shuffle != null) try { call("/me/player/shuffle?state=$shuffle&device_id=" + enc(device), "PUT") } catch (_: NoDevice) {} // refusé tant que rien ne joue
+        if (shuffle != null) try { call("/me/player/shuffle?state=$shuffle&device_id=" + enc(device), "PUT") } catch (_: NoDevice) {} // refused while nothing is playing
         val body = JSONObject()
         if (context.isNotEmpty() && context != LIKED) body.put("context_uri", context) else if (uris.isNotEmpty()) body.put("uris", JSONArray(uris.take(100))).also { plan = uris.take(100) }
         if (offset.isNotEmpty()) body.put("offset", JSONObject().put("uri", offset))
         call("/me/player/play" + if (device.isEmpty()) "" else "?device_id=" + enc(device), "PUT", body)
     }
 
-    // ---- La file d'attente
+    // ---- The queue
 
-    /** Une suite telle qu'on l'a montrée : le titre en cours, les titres affichés, et tous ceux qui viennent derrière. */
+    /** A queue as it was shown: the current track, the tracks shown, and all those coming behind. */
     private class Ahead(val id: Int, val current: String, val shown: List<String>, val tail: List<String>)
     private val aheads = ArrayDeque<Ahead>()
     private var turn = 0
-    /** Dernière liste envoyée titre par titre : Spotify n'en annonce que le début, et ne la garde dans aucune playlist. */
+    /** Last list sent track by track: Spotify only announces its start, and keeps it in no playlist. */
     @Volatile private var plan = emptyList<String>()
-    /** Titres déjà vus, pour nommer ceux que Spotify n'annonce pas encore. */
+    /** Tracks already seen, to name those Spotify does not announce yet. */
     private val faces = object : LinkedHashMap<String, JSONObject>(64, .75f, true) { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, JSONObject>?) = size > 800 }
     private class Whole(val context: String, val uris: List<String>, val complete: Boolean, val at: Long)
     @Volatile private var whole: Whole? = null
 
     private val liked = { context: String -> context == LIKED || context.endsWith(":collection") }
 
-    /** Les titres de la playlist, de l'album ou des titres likés, dans l'ordre, au moins jusqu'à une centaine après [current]. */
+    /** The tracks of the playlist, album or liked songs, in order, at least up to a hundred after [current]. */
     private fun everything(context: String, current: String): List<String> {
         val (kind, id) = URI_.matchEntire(context)?.destructured ?: if (liked(context)) URI_.matchEntire(LIKED)!!.destructured else return emptyList()
         val path = when { liked(context) -> "/me/tracks"; kind == "playlist" -> "/playlists/$id/items"; kind == "album" -> "/albums/$id/tracks"; else -> return emptyList() }
@@ -196,8 +196,8 @@ class Spotify(private val store: Store, private val api: String, private val acc
     private fun face(t: JSONObject) = synchronized(faces) { val old = faces[t.getString("uri")]; if (old == null || old.getString("image").isEmpty()) faces[t.getString("uri")] = t }
 
     /**
-     * Ce qui joue et ce qui suit. Spotify n'annonce qu'une vingtaine de titres : la fin de la playlist, ou de la liste envoyée d'ici, les complète.
-     * « id » désigne cette suite pour [arrange] ; « more » compte les titres qui viennent encore derrière ceux de « items ».
+     * What is playing and what follows. Spotify only announces about twenty tracks: the end of the playlist, or of the list sent from here, completes them.
+     * "id" designates this queue for [arrange]; "more" counts the tracks still coming behind those of "items".
      */
     fun queue(): JSONObject {
         val o = call("/me/player/queue") ?: return JSONObject().put("items", JSONArray())
@@ -205,24 +205,24 @@ class Spotify(private val store: Store, private val api: String, private val acc
         val now = (o.optJSONObject("currently_playing")?.let(::track) ?: s.optJSONObject("track"))?.also(::face)
         val next = o.optJSONArray("queue")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::track) } }.orEmpty()
         val current = now?.optString("uri").orEmpty()
-        // Quand rien ne suit, Spotify répète le titre en cours.
+        // When nothing follows, Spotify repeats the current track.
         val real = (if (next.all { it.getString("uri") == current }) emptyList() else next).onEach(::face)
         val context = s.optString("context"); val shuffled = s.optBoolean("shuffle"); val told = real.map { it.getString("uri") }
         val source = if (context.isEmpty()) plan else try { everything(context, current) } catch (_: TvException) { emptyList() }
         val tail = if (shuffled && context.isNotEmpty()) (source - told.toSet() - current).shuffled() else after(source, current, told)
-        // En lecture aléatoire, seul Spotify connaît l'ordre des suivants : on ne montre que ce qu'il annonce.
+        // In shuffle, only Spotify knows the order of the next ones: we only show what it announces.
         val more = if (shuffled) emptyList() else tail.take(maxOf(0, SHOWN - real.size)).map { u -> synchronized(faces) { faces[u] } }.takeWhile { it != null }.filterNotNull()
         val items = real + more
         val ahead = synchronized(aheads) { Ahead(++turn, current, items.map { it.getString("uri") }, tail.drop(more.size)).also { aheads.addLast(it); while (aheads.size > 6) aheads.removeFirst() } }
         return JSONObject().put("id", ahead.id).put("track", now ?: JSONObject.NULL).put("items", JSONArray(items)).put("more", ahead.tail.size).put("shuffle", shuffled)
     }
 
-    /** Ce qui, dans [source], vient après le titre en cours et ceux déjà annoncés. Un titre ajouté à la main n'est pas à sa place dans [source] : il ne compte pas. */
+    /** What, in [source], comes after the current track and those already announced. A track added by hand is not in its place in [source]: it does not count. */
     private fun after(source: List<String>, current: String, told: List<String>): List<String> {
         var at = source.indexOf(current)
         for (u in told) {
             if (at < 0) { at = source.indexOf(u); continue }
-            for (k in at + 1..minOf(at + 6, source.lastIndex)) if (source[k] == u) { at = k; break } // Spotify saute les titres indisponibles
+            for (k in at + 1..minOf(at + 6, source.lastIndex)) if (source[k] == u) { at = k; break } // Spotify skips unavailable tracks
         }
         return if (at < 0) emptyList() else source.drop(at + 1)
     }
@@ -233,8 +233,8 @@ class Spotify(private val store: Store, private val api: String, private val acc
     }
 
     /**
-     * Spotify sait ajouter à la suite, mais pas la réordonner : on relance la lecture au même endroit avec la nouvelle suite, puis tout ce qui venait derrière.
-     * [id] : la suite que la personne a modifiée. [jump] : le premier titre démarre tout de suite.
+     * Spotify can add to the queue, but not reorder it: we restart playback at the same point with the new queue, then everything that came behind.
+     * [id]: the queue the person edited. [jump]: the first track starts at once.
      */
     fun arrange(uris: List<String>, id: Int, jump: Boolean) {
         var wanted = uris.filter(URI_::matches)
@@ -244,15 +244,15 @@ class Spotify(private val store: Store, private val api: String, private val acc
         var s = state()
         val current = s.optJSONObject("track")?.getString("uri") ?: throw TvException("Aucune musique n'est en cours.")
         if (current != from.current) {
-            // La musique a avancé pendant les réglages. Si elle joue tout autre chose, cette suite n'a plus de sens.
+            // The music moved on during the editing. If it is playing something else entirely, this queue no longer makes sense.
             if (current !in from.shown && current !in wanted) throw TvException("La musique a changé entre-temps. Rouvre la suite.")
             if (!jump) wanted = wanted.drop(wanted.indexOf(current) + 1)
         }
         val context = s.optString("context")
-        // Aller à un titre plus loin dans la playlist, sans rien changer : Spotify sait le faire, et garde la playlist.
+        // Going to a track further on in the playlist, without changing anything: Spotify can do it, and keeps the playlist.
         if (jump && !s.optBoolean("shuffle") && uris == from.shown.takeLast(uris.size) && everythingHas(context, uris[0])) return play("", context, emptyList(), uris[0], null)
         val list = (if (jump) emptyList() else listOf(current)) + wanted + from.tail
-        if (s.optBoolean("shuffle")) call("/me/player/shuffle?state=false", "PUT") // sinon Spotify mélangerait l'ordre choisi
+        if (s.optBoolean("shuffle")) call("/me/player/shuffle?state=false", "PUT") // otherwise Spotify would shuffle the chosen order
         s = state(); val asked = now()
         fun send(l: List<String>) = call("/me/player/play", "PUT", JSONObject().put("uris", JSONArray(l)).put("position_ms", if (jump) 0 else s.optLong("progress") + if (s.optBoolean("playing")) now() - asked else 0))
         val sent = list.take(LONGEST)
@@ -284,7 +284,7 @@ class Spotify(private val store: Store, private val api: String, private val acc
 
     private fun names(a: JSONArray?) = if (a == null) "" else (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name") }.joinToString()
 
-    /** Album, liste ou artiste. */
+    /** Album, playlist or artist. */
     private fun card(o: JSONObject): JSONObject? {
         val uri = o.optString("uri")
         if (!URI_.matches(uri)) return null
@@ -313,10 +313,10 @@ class Spotify(private val store: Store, private val api: String, private val acc
 
     companion object {
         const val REDIRECT = "http://127.0.0.1:8899/zappette"
-        /** Titres montrés dans « À suivre », et titres qu'on veut connaître après celui qui joue. */
+        /** Tracks shown in "Up next", and tracks we want to know after the one playing. */
         private const val SHOWN = 60
         private const val AHEAD = 300
-        /** Plus longue liste envoyée d'un coup à Spotify. */
+        /** Longest list sent to Spotify in one go. */
         private const val LONGEST = 300
         const val LIKED = "spotify:collection:tracks"
         private const val REFRESH = "spotify.refresh"

@@ -8,7 +8,7 @@ import android.media.MediaPlayer
 import org.json.JSONObject
 import java.io.IOException
 
-/** Une radio à la fois, jouée par la TV elle-même. À utiliser depuis le fil principal. */
+/** One radio at a time, played by the TV itself. To be used from the main thread. */
 class RadioPlayer(private val context: Context, private val tell: (JSONObject) -> Unit) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()

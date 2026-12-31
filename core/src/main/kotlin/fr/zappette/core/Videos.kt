@@ -12,20 +12,20 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 
 /**
- * YouTube sans compte ni clé : pages publiques pour chercher et proposer, flux RSS pour les chaînes suivies.
- * Google ne donne à aucune appli l'historique ni les recommandations d'un compte : ce qui est commencé, suivi ou gardé l'est ici.
+ * YouTube without an account or key: public pages to search and suggest, RSS feeds for the channels followed.
+ * Google gives no app the history or recommendations of an account: what is started, followed or kept is stored here.
  */
-class Videos(private val store: Store, private val work: ExecutorService, private val base: String = "https://www.youtube.com", /** Vrai sur le téléphone : ce qu'il change est noté, pour que la TV le fasse aussi à la prochaine rencontre. */
+class Videos(private val store: Store, private val work: ExecutorService, private val base: String = "https://www.youtube.com", /** True on the phone: what it changes is noted, so that the TV does it too at the next meeting. */
     private val journal: Boolean = false, private val now: () -> Long = System::currentTimeMillis) {
 
     private fun note(what: String, fill: JSONObject.() -> Unit) { if (journal) save(TODO, (list(TODO) + JSONObject().put("op", what).put("when", now()).apply(fill)).takeLast(300)) }
-    /** Changements que la TV ne connaît pas encore. */
+    /** Changes the TV does not know yet. */
     fun todo(): JSONArray = JSONArray(list(TODO))
     fun export(): JSONObject = JSONObject().put("history", JSONArray(list(HISTORY))).put("channels", JSONArray(list(CHANNELS))).put("lists", JSONArray(list(LISTS)))
 
     private fun mark(o: JSONObject) = o.optString("op") + o.optLong("when") + (o.optJSONObject("video")?.optString("id") ?: o.optString("id")) + o.optString("list")
 
-    /** Reprend l'état de la TV, qui vient de faire les changements [sent]. Ceux faits entre-temps sont refaits par-dessus. */
+    /** Takes in the state of the TV, which has just made the [sent] changes. Those made meanwhile are redone on top. */
     @Synchronized
     fun adopt(o: JSONObject, sent: JSONArray) {
         val done = sent.items().map(::mark).toSet()
@@ -34,7 +34,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
         repeatAll(JSONArray(rest)); save(TODO, rest)
     }
 
-    /** Refait ici ce qu'un autre appareil a fait de son côté. Chaque changement dit son résultat, pas « l'inverse de maintenant ». */
+    /** Redoes here what another device did on its side. Each change states its result, not "the opposite of now". */
     @Synchronized
     fun repeatAll(ops: JSONArray) = ops.items().take(300).forEach { o ->
         try {
@@ -46,24 +46,24 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
         } catch (_: JSONException) {} catch (_: TvException) {}
     }
 
-    // ---- Ce que la TV retient
+    // ---- What the TV remembers
 
     private fun list(key: String): List<JSONObject> = try { store.get(key)?.let { JSONArray(it).items() } } catch (_: JSONException) { null }.orEmpty()
     private fun save(key: String, items: List<JSONObject>) = store.put(key, if (items.isEmpty()) null else JSONArray(items).toString())
 
-    /** Seuls ces champs sont gardés, quoi que la page envoie. */
+    /** Only these fields are kept, whatever the page sends. */
     private fun clean(v: JSONObject): JSONObject {
         if (!ID.matches(v.optString("id"))) throw TvException("Cette vidéo n'est pas reconnue.")
         return video(v.getString("id"), v.optString("title").take(200), v.optString("channel").take(80), v.optString("channelId").takeIf(CHANNEL::matches).orEmpty(), v.optString("length").take(12), v.optString("info").take(80))
     }
 
-    /** Position dans une vidéo. En dessous de 5 %, elle n'est pas commencée ; au-delà de 94 %, elle est finie. */
+    /** Position in a video. Below 5 %, it is not started; beyond 94 %, it is finished. */
     @Synchronized
     fun watched(v: JSONObject, at: Double, duration: Double) {
         if (duration <= 0) return
         val when_ = now()
         put(v, at, duration, when_)
-        if (journal) save(TODO, list(TODO).filter { it.optString("op") != "seen" || it.optJSONObject("video")?.optString("id") != v.optString("id") }) // seule la dernière position compte
+        if (journal) save(TODO, list(TODO).filter { it.optString("op") != "seen" || it.optJSONObject("video")?.optString("id") != v.optString("id") }) // only the last position counts
         note("seen") { put("video", clean(v)).put("at", at).put("duration", duration) }
     }
 
@@ -78,7 +78,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
 
     private fun started() = list(HISTORY).filter { it.optDouble("part") in .02..(.94) && it.optInt("at") > 10 }
 
-    /** Vrai si la chaîne est maintenant suivie. */
+    /** True if the channel is now followed. */
     @Synchronized
     fun follow(id: String, name: String): Boolean = toggle(id, name).also { on -> note("follow") { put("id", id).put("name", name).put("on", on) } }
 
@@ -93,7 +93,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
 
     private fun lists(): List<JSONObject> = list(LISTS).let { l -> if (l.any { it.getString("id") == LATER }) l else listOf(JSONObject().put("id", LATER).put("name", "À regarder plus tard").put("videos", JSONArray())) + l }
 
-    /** Ajoute la vidéo à une playlist de la TV, ou l'en retire. */
+    /** Adds the video to a TV playlist, or removes it from it. */
     @Synchronized
     fun keep(v: JSONObject, listId: String): String = turn(v, listId).also { said -> note("keep") { put("video", clean(v)).put("list", listId.ifEmpty { LATER }).put("on", said.startsWith("Ajoutée")) } }
 
@@ -124,7 +124,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
     @Synchronized
     fun remove(id: String) = save(LISTS, lists().filter { it.getString("id") != id })
 
-    /** Adresse copiée depuis YouTube : une playlist, une chaîne ou une vidéo. */
+    /** Address copied from YouTube: a playlist, a channel or a video. */
     fun add(text: String): String {
         val link = text.trim()
         Regex("[?&]list=((?:PL|UU|OL|FL)[\\w-]{10,60})").find(link)?.groupValues?.get(1)?.let { id ->
@@ -149,9 +149,9 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
         throw TvException("Colle l'adresse d'une playlist, d'une chaîne ou d'une vidéo YouTube.")
     }
 
-    // ---- Page d'accueil
+    // ---- Home page
 
-    /** Ce que la TV sait sans Internet : affiché tout de suite. */
+    /** What the TV knows without the Internet: shown at once. */
     fun mine(): JSONObject = JSONObject().put("resume", JSONArray(started().take(20))).put("channels", JSONArray(list(CHANNELS)))
         .put("lists", JSONArray(lists().map { l ->
             val v = l.optJSONArray("videos")
@@ -160,7 +160,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
                 .put("own", v != null).put("ids", JSONArray(v?.items().orEmpty().map { it.getString("id") }))
         }))
 
-    /** Propositions : nouveautés des chaînes suivies, suites de ce qui a été regardé, puis quelques thèmes. */
+    /** Suggestions: news from the channels followed, follow-ups to what was watched, then a few themes. */
     fun ideas(): JSONObject {
         val history = list(HISTORY)
         val seen = history.filter { it.optDouble("part") > .5 }.map { it.getString("id") }.toSet()
@@ -184,7 +184,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
         return JSONObject().put("rows", rows)
     }
 
-    /** Contenu d'une playlist, de la TV ou de YouTube. */
+    /** Contents of a playlist, from the TV or YouTube. */
     fun content(id: String): JSONObject {
         val l = lists().firstOrNull { it.getString("id") == id }
         val (name, items) = if (l != null && l.has("videos")) l.getString("name") to l.getJSONArray("videos").items().reversed() else playlist(id).let { (l?.getString("name") ?: it.first) to it.second }
@@ -193,16 +193,16 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
 
     fun channel(id: String): List<JSONObject> = withPart(feed(id))
 
-    /** Barre de progression sur ce qui a déjà été commencé. */
+    /** Progress bar on what has already been started. */
     private fun withPart(items: List<JSONObject>): List<JSONObject> { val h = list(HISTORY).associateBy { it.getString("id") }; return items.onEach { v -> h[v.getString("id")]?.let { v.put("part", it.optDouble("part")).put("at", it.optInt("at")) } } }
 
-    /** Position où reprendre, et si la vidéo est déjà gardée ou sa chaîne suivie. */
+    /** Position to resume from, and whether the video is already kept or its channel followed. */
     fun about(id: String, channelId: String): JSONObject = JSONObject().put("at", list(HISTORY).firstOrNull { it.getString("id") == id }?.optInt("at") ?: 0)
         .put("kept", lists().any { l -> l.getString("id") == LATER && l.getJSONArray("videos").items().any { it.getString("id") == id } }).put("followed", list(CHANNELS).any { it.getString("id") == channelId })
 
-    // ---- Lecture des pages de YouTube
+    // ---- Reading YouTube's pages
 
-    /** Une vidéo reçue d'un autre appareil : seuls les champs connus passent, avec l'endroit où elle s'était arrêtée ici. */
+    /** A video received from another device: only known fields pass, with the point where it had stopped here. */
     fun received(v: JSONObject): JSONObject {
         val id = v.getString("id")
         if (!Regex("[\\w-]{11}").matches(id)) throw TvException("Cette vidéo n'est pas sur YouTube.")
@@ -213,8 +213,8 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
     fun search(query: String): List<JSONObject> = withPart(read(page("$base/results?hl=fr&search_query=" + enc(query))))
 
     /**
-     * Clips probables d'un morceau, le meilleur d'abord. Le titre et l'artiste doivent s'y retrouver ; reprises, karaokés et concerts sont écartés,
-     * sauf si le morceau lui-même en est un. Vide si rien ne convient : mieux vaut une animation que le mauvais clip.
+     * Likely clips of a track, best first. Title and artist must be found in them; covers, karaoke and concerts are left out,
+     * unless the track itself is one. Empty if nothing suits: better an animation than the wrong clip.
      */
     fun clips(title: String, artist: String, seconds: Int): List<JSONObject> = bestClips(title, artist, seconds, ::search)
 
@@ -229,7 +229,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
             if (plain(song) !in name) return -9
             if (plain(singer) !in name && plain(singer).replace(" ", "") !in channel.replace(" ", "")) return -9
             var s = 3
-            if (plain(singer).replace(" ", "") in channel.replace(" ", "")) s += 2 // la chaîne de l'artiste d'abord
+            if (plain(singer).replace(" ", "") in channel.replace(" ", "")) s += 2 // the artist's channel first
             if (Regex(" (clip|music video|official video|video officielle) ").containsMatchIn(name)) s += 3
             if (Regex(" (audio|lyrics?|paroles|visuali[sz]er|pochette) ").containsMatchIn(name)) s -= 2
             for (m in Regex(" (live|concert|cover|reprise|karaoke|instrumental|reaction|tutorial|tuto|remix|8d|slowed|sped up|nightcore|piano|guitar|loop|1 hour|hours|teaser|making of|interview)(?= )").findAll(name)) if (" " + m.groupValues[1] + " " !in whole) s -= 5
@@ -240,13 +240,13 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
         return search("$singer $song clip officiel").map { it to score(it) }.filter { it.second >= 3 }.sortedByDescending { it.second }.take(3).map { it.first }
     }
 
-    /** Suites d'une vidéo. Si YouTube refuse sa page (il réclame parfois une vérification), une recherche sur le même sujet la remplace. */
+    /** Follow-ups to a video. If YouTube refuses its page (it sometimes demands a check), a search on the same subject replaces it. */
     fun related(id: String, title: String, channel: String): List<JSONObject> {
         val found = try { read(page("$base/watch?hl=fr&v=$id")) } catch (_: TvException) { emptyList() }
         return withPart(found.ifEmpty { search(listOf(title.take(80), channel).filter(String::isNotEmpty).joinToString(" ")) }.filter { it.getString("id") != id })
     }
 
-    /** Tout ce qu'il faut sous une vidéo en lecture : ses chapitres, la suite, et si elle est gardée ou sa chaîne suivie. Une page illisible laisse seulement la suite trouvée par recherche. */
+    /** Everything needed below a playing video: its chapters, what follows, and whether it is kept or its channel followed. An unreadable page only leaves the follow-ups found by search. */
     fun around(id: String, title: String, channel: String, channelId: String): JSONObject {
         val html = try { page("$base/watch?hl=fr&v=$id") } catch (_: TvException) { "" }
         val found = try { read(html) } catch (_: TvException) { emptyList() }
@@ -255,7 +255,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
         return about(id, owner).put("channelId", owner).put("chapters", JSONArray(chapters(html))).put("items", JSONArray(withPart(items.take(20))))
     }
 
-    /** Chapitres écrits par l'auteur : un titre et son départ en secondes. */
+    /** Chapters written by the author: a title and its start in seconds. */
     fun chapters(html: String): List<JSONObject> {
         val start = Regex("ytInitialData(?:\"\\])?\\s*=\\s*(?=\\{)").find(html)?.range?.last ?: return emptyList()
         val out = ArrayList<JSONObject>()
@@ -282,7 +282,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
     private fun feed(id: String): List<JSONObject> = Regex("<entry>(.*?)</entry>", RegexOption.DOT_MATCHES_ALL).findAll(page("$base/feeds/videos.xml?channel_id=" + id)).mapNotNull { e ->
         fun tag(name: String) = Regex("<$name>([^<]*)</$name>").find(e.groupValues[1])?.groupValues?.get(1)?.let(::plain).orEmpty()
         val v = tag("yt:videoId").takeIf(ID::matches) ?: return@mapNotNull null
-        if ("/shorts/" in e.groupValues[1]) return@mapNotNull null // vidéos verticales de quelques secondes, faites pour le téléphone
+        if ("/shorts/" in e.groupValues[1]) return@mapNotNull null // vertical videos of a few seconds, made for the phone
         val at = try { OffsetDateTime.parse(tag("published")).toInstant().toEpochMilli() } catch (_: java.time.DateTimeException) { 0L }
         video(v, tag("title"), tag("name"), id, "", ago(at)).put("published", at)
     }.toList()
@@ -327,7 +327,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
         return video(o.getString("contentId"), title, rows.firstOrNull()?.firstOrNull().orEmpty(), first(meta, CHANNEL).orEmpty(), first(image, LENGTH).orEmpty().ifEmpty { "En direct" }, rows.drop(1).flatten().take(2).joinToString(", "))
     }
 
-    /** Premier texte de cette forme, où qu'il soit dans la réponse. */
+    /** First text of this form, wherever it is in the answer. */
     private fun first(value: Any?, shape: Regex): String? = when (value) {
         is String -> value.takeIf(shape::matches)
         is JSONObject -> value.keys().asSequence().firstNotNullOfOrNull { first(value.opt(it), shape) }
@@ -338,7 +338,7 @@ class Videos(private val store: Store, private val work: ExecutorService, privat
     private fun words(o: JSONObject?): String = o?.optString("simpleText")?.ifEmpty { null } ?: o?.optJSONArray("runs")?.items()?.joinToString("") { it.optString("text") }.orEmpty()
 
     private fun page(address: String): String = try {
-        val r = http(address, headers = mapOf("Cookie" to "SOCS=CAI"), max = 8 * 1024 * 1024) // refuse les cookies facultatifs, sans passer par la page de consentement
+        val r = http(address, headers = mapOf("Cookie" to "SOCS=CAI"), max = 8 * 1024 * 1024) // refuses optional cookies, without going through the consent page
         if (r.status != 200) throw TvException(if (r.status == 404) "YouTube ne trouve pas cette page." else "YouTube ne répond pas pour le moment (erreur ${r.status}).")
         r.text
     } catch (e: IOException) { throw TvException("YouTube est inaccessible. Vérifie la connexion Internet.", e) }

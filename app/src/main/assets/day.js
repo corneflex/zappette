@@ -1,15 +1,15 @@
-/* Du téléphone à la TV et retour, rappels, diaporama, signalement, et l'ordre des menus. */
+/* From the phone to the TV and back, reminders, slideshow, reporting, and menu order. */
 
-// ---- Passer d'un écran à l'autre, sans perdre sa place
+// ---- Moving from one screen to the other without losing your place
 
-/** La vidéo de la TV continue ici : elle s'y arrête, et reprend à la même seconde. */
+/** The TV's video continues here: it stops there and resumes at the same second. */
 async function videoToPhone() {
   const p = tvNow && tvNow.player; if (!p) return;
   const v = { id: p.id, title: p.title, channel: p.channel, channelId: p.channelId, image: p.image, at: tvAt(), part: 0 };
   if (!(await pilot({ do: 'stop' }, true)).ok) return;
   videoHere(v);
 }
-/** La musique change d'appareil au même endroit du titre. [button] tourne pendant que Spotify s'ouvre là-bas. */
+/** Music changes device at the same point of the track. [button] spins while Spotify opens over there. */
 async function musicHand(to, button) {
   if (button.disabled) return;
   const linked = (await act('accounts', {}, true)).result; if (!linked) return;
@@ -19,17 +19,17 @@ async function musicHand(to, button) {
   const { ok } = await act('musicHand', { to });
   button.disabled = false; button.classList.remove('busy');
   if (!ok) return readTv();
-  // La musique a quitté la TV : le bouton TV s'éteint, sinon il ferait croire qu'elle y est encore.
+  // Music has left the TV: the TV button goes off, otherwise it would suggest it is still there.
   if (to === 'phone' && beaming) { beaming = false; drawBeam(); }
   freeRoom('musique'); readTv(); setTimeout(readTv, 1800);
 }
 listeners.spotifyOpen = () => platform('spotify', {}).catch(e => toast(e.message, true));
-/** La musique sort d'ailleurs que de la TV : de ce téléphone, d'une enceinte. */
+/** Music comes from somewhere other than the TV: this phone, a speaker. */
 const musicAway = () => !!(tvNow && (tvNow.here || tvNow.music && tvNow.music.elsewhere));
 const canHandMusic = () => !!(tvNow && tvNow.music && tvNow.music.source === 'spotify' && (musicAway() ? tvReady() : tvLive()));
 const musicHandKey = () => canHandMusic() && h('button', { class: 'round', 'aria-label': musicAway() ? 'Continuer sur la TV' : 'Continuer sur ce téléphone', onclick: e => musicHand(musicAway() ? 'tv' : 'phone', e.currentTarget) }, icon(musicAway() ? 'tv' : 'remote'));
 
-// ---- Rappels d'agenda
+// ---- Calendar reminders
 
 const LEADS = [[5, '5 minutes avant'], [10, '10 minutes avant'], [30, '30 minutes avant'], [60, 'Une heure avant'], [0, 'Aucun rappel']];
 async function setLead(minutes) {
@@ -43,18 +43,18 @@ async function leadSheet() {
   sheet(h('h2', {}, 'Rappels de rendez-vous'), h('p', { class: 'hint' }, 'Une notification sur ce téléphone, même TV éteinte. Les journées entières n’en ont pas.'),
     ...LEADS.map(([n, label]) => h('button', { class: 'rmChoice' + (n === a.lead ? ' on' : ''), onclick: async () => { if (await setLead(n)) { closeSheet(); toast(n ? 'Rappel ' + label.toLowerCase() + '.' : 'Plus de rappel de rendez-vous.'); if (drawAccounts.box) drawAccounts(); } } }, icon(n ? 'bell' : 'nope'), label)));
 }
-/** L'agenda du téléphone vient d'apparaître : Android demande une seule fois l'accord pour les rappels. */
+/** The phone's calendar has just appeared: Android asks for reminder consent only once. */
 function askReminders() {
   try { if (localStorage.getItem('rappels')) return; localStorage.setItem('rappels', 'oui'); } catch { return; }
   platform('notifications').catch(() => {});
 }
 
-// ---- Écran demandé par une notification ou par le widget
+// ---- Screen requested by a notification or the widget
 
 function goPage(page) { if (state && !setup && ROOM_NAME[page]) { closeSheet(); closeShow(); openRoom(page); } }
 listeners.openPage = a => goPage(a.page);
 
-// ---- Diaporama
+// ---- Slideshow
 
 let slides = null;
 function openShow(from = 0) {
@@ -63,7 +63,7 @@ function openShow(from = 0) {
   const date = h('p', {}), hold = h('button', { class: 'round', onclick: e => { e.stopPropagation(); play(!me.playing); } }), stage = h('div', { class: 'swStage' });
   const box = h('div', { id: 'show', role: 'dialog', 'aria-label': 'Diaporama' }, stage, h('div', { class: 'swBar' }, date, hold, h('button', { class: 'round', 'aria-label': 'Fermer le diaporama', onclick: e => { e.stopPropagation(); closeShow(); } }, icon('small'))));
   const me = slides = { box, at: from, playing: true, timer: 0, bad: 0, turn: 0, rest: 0 };
-  /** Montre la photo une fois chargée : l'ancienne reste jusque-là, jamais d'écran noir. */
+  /** Shows the photo once loaded: the old one stays until then, never a black screen. */
   function go(i, ahead = 1) {
     clearTimeout(me.timer);
     const at = (i + list.length) % list.length, p = list[at], turn = ++me.turn;
@@ -106,13 +106,13 @@ function closeShow() {
   return true;
 }
 
-// ---- Signaler un problème
+// ---- Report a problem
 
 let reportWords = '';
-/** Retire ce qui pourrait désigner quelqu'un ou quelque chose : titres, adresses, clés. */
+/** Removes anything that could identify someone or something: titles, addresses, keys. */
 const veil = text => String(text).replace(/«[^»]*»|“[^”]*”|"[^"\n]*"/g, '« … »').replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[adresse]').replace(/\b[a-z][a-z+.-]*:\/\/\S+/gi, '[lien]').replace(/\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b/g, '[réseau]').replace(/\b[\w-]{24,}\b/g, x => (/\d/.test(x) ? '[clé]' : x));
 async function reportText() {
-  let r = {}; try { r = await call('report') || {}; } catch { /* le rapport reste utile sans l'état de la TV */ }
+  let r = {}; try { r = await call('report') || {}; } catch { /* the report is still useful without the TV's state */ }
   const yes = v => (v ? 'oui' : 'non'), a = r.accounts || {}, agent = (/Android [\d.]+[^)]*/.exec(navigator.userAgent) || ['Navigateur'])[0].replace(/; wv$/, ''), engine = (/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1];
   return ['Zappette ' + (r.version || state.version) + ', ' + new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
     'Téléphone : ' + agent + (engine ? ', affichage ' + engine : '') + ', écran ' + innerWidth + ' x ' + innerHeight,
@@ -132,12 +132,12 @@ function reportPage() {
     h('p', {}, 'Voici tout ce qu’il contient. Ni nom, ni adresse, ni titre, ni clé.'), preview);
 }
 
-// ---- L'ordre des menus
+// ---- Menu order
 
 function menuChoice(set) {
   try { if (set) localStorage.setItem('menus', JSON.stringify(set)); const o = JSON.parse(localStorage.getItem('menus') || '{}'); return { order: Array.isArray(o.order) ? o.order : [], off: Array.isArray(o.off) ? o.off : [] }; } catch { return { order: [], off: [] }; }
 }
-/** Tous les menus dans l'ordre choisi. Un menu arrivé avec une mise à jour se place à la fin. */
+/** All the menus in the chosen order. A menu that came with an update goes last. */
 function allMenus() {
   const { order } = menuChoice(), rank = m => (order.includes(m[0]) ? order.indexOf(m[0]) : 99);
   return [...QUICK, ...MORE].map((m, i) => [m, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
@@ -151,7 +151,7 @@ function menuTile([page, name, sign, colour]) {
   h('svg-icon', {}, quickIcon(sign)), h('span', {}, name));
 }
 const menuDot = ([page, name, sign]) => h('button', { 'data-room': page, 'aria-label': name, onclick: () => enterMenu(page) }, quickIcon(sign));
-/** Remet la grille et la bande d'accord avec le choix. */
+/** Brings the grid and the strip in line with the choice. */
 function drawMenus() {
   const list = shownMenus(), grid = document.querySelector('.qkMenus'), strip = $('rmStrip'), cols = list.length > 4 ? 3 : 2;
   grid.style.setProperty('--cols', cols); grid.style.setProperty('--rows', Math.max(2, Math.ceil(list.length / cols)));
@@ -175,5 +175,5 @@ function arrangeSheet() {
   }
   draw(); sheetNext = 'menus';
   sheet(h('h2', {}, 'Tes menus'), h('p', { class: 'hint' }, 'Glisse une poignée pour changer l’ordre. Un menu masqué reste ici, prêt à revenir.'), box,
-    h('button', { class: 'wide', onclick: () => { try { localStorage.removeItem('menus'); } catch { /* rien à oublier */ } drawMenus(); draw(); } }, 'Remettre l’ordre d’origine'));
+    h('button', { class: 'wide', onclick: () => { try { localStorage.removeItem('menus'); } catch { /* nothing to forget */ } drawMenus(); draw(); } }, 'Remettre l’ordre d’origine'));
 }

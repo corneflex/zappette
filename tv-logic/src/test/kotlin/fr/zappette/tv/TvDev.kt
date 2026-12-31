@@ -10,12 +10,12 @@ import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
-/** L'interface de la TV sur l'ordinateur, avec le vrai cœur : http://localhost:8090. Arguments : assets, données, port, adresse des services simulés. */
+/** The TV interface on the computer, with the real core: http://localhost:8090. Arguments: assets, data, port, address of the simulated services. */
 fun main(args: Array<String>) {
     val assets = File(args[0])
     val mock = args[3]
     val store = FileStore(File(args[1]))
-    // Avec un faux service Tuya (tools/fake_tuya.py), les lampes d'exemple sont déjà reliées.
+    // With a fake Tuya service (tools/fake_tuya.py), the sample lamps are already connected.
     args.getOrNull(4)?.let { House(store, listOf(it)) {}.connect("accessidfake12345678", "0123456789abcdef0123456789abcdef") }
     val hub = TvHub(
         store, "dev", "Séjour", TvHub.Urls("$mock/forecast", "$mock/cities", "$mock/spotify", "$mock/accounts", setOf("127.0.0.1"), args.getOrNull(5) ?: "http://127.0.0.1:1/3", videos = "$mock/youtube", lyrics = "$mock/lyrics"),
@@ -23,7 +23,7 @@ fun main(args: Array<String>) {
     )
     val events = JSONArray()
     hub.listener = { name, data -> synchronized(events) { events.put(JSONObject().put("name", name).put("data", data)) } }
-    // Un faux lecteur : la page de la TV, sur ordinateur, n'ouvre pas le vrai lecteur.
+    // A fake player: on a computer, the TV page does not open the real player.
     hub.pageReady(true); hub.screen(true)
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", args[2].toInt()), 0)
     server.executor = Executors.newCachedThreadPool()

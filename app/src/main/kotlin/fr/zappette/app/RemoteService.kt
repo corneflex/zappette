@@ -26,8 +26,8 @@ import fr.zappette.core.TvKey
 import kotlin.concurrent.thread
 
 /**
- * Commandes de la TV sur l'écran verrouillé, sous la forme du lecteur que le téléphone sait déjà afficher.
- * Les boutons de volume du téléphone règlent alors la TV. Le service ne vit que tant que la TV est allumée.
+ * TV controls on the lock screen, in the form of the player the phone already knows how to show.
+ * The phone's volume buttons then set the TV's. The service only lives while the TV is on.
  */
 class RemoteService : Service() {
     private lateinit var session: MediaSession
@@ -36,10 +36,10 @@ class RemoteService : Service() {
     private var paused = false
     private val main = Handler(Looper.getMainLooper())
     private val nextShow = Runnable { refresh() }
-    /** Ce que joue Zappette sur la TV : les touches lui parlent alors directement, au lieu de changer de chaîne. */
+    /** What Zappette is playing on the TV: the keys then talk to it directly, instead of changing channel. */
     private val track get() = shown?.track
     private var seenAt = 0L
-    /** Le téléphone se rallume : l'écran verrouillé doit être juste tout de suite. */
+    /** The phone wakes up: the lock screen must be right immediately. */
     private val awake = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) = refresh() }
     private val controller get() = (application as ZappetteApp).controller
 
@@ -67,7 +67,7 @@ class RemoteService : Service() {
         try {
             startForeground(ID, notification())
         } catch (_: IllegalStateException) {
-            stopSelf() // Android refuse parfois un démarrage en arrière-plan : on réessaiera à l'ouverture de l'appli
+            stopSelf() // Android sometimes refuses a background start: we will try again when the app opens
             return START_NOT_STICKY
         }
         refresh()
@@ -84,13 +84,13 @@ class RemoteService : Service() {
 
     private fun send(action: String, value: String) = Shortcuts.run(this, action, value)
 
-    /** Demande à Zappette, puis relit ce qu'elle joue : le titre suivant met un instant à arriver. */
+    /** Asks Zappette, then reads again what it plays: the next track takes a moment to arrive. */
     private fun zap(key: String) {
         Shortcuts.run(this, "zap", key) { main.postDelayed({ if (running === this) refresh() }, 900) }
         main.removeCallbacks(nextShow); main.postDelayed(nextShow, 3_000)
     }
 
-    /** Une chaîne ne dit pas si elle est en pause : on retient ce qui a été demandé ici. Zappette, elle, le dit. */
+    /** A channel does not say whether it is paused: we remember what was asked here. Zappette does say it. */
     private fun playPause(pause: Boolean) {
         paused = pause
         if (track != null) { zap(if (pause) "pause" else "play"); showState(); post(); return }
@@ -99,7 +99,7 @@ class RemoteService : Service() {
         post()
     }
 
-    /** Relit l'émission et le volume. Le guide et la photo peuvent demander le réseau. */
+    /** Reads the programme and volume again. The guide and photo may need the network. */
     fun refresh() {
         thread {
             val air = try { controller.onAir() } catch (e: Exception) { CrashReport.save(this, e); return@thread }
@@ -124,7 +124,7 @@ class RemoteService : Service() {
         showState()
         post()
         main.removeCallbacks(nextShow)
-        // Écran éteint, personne ne regarde : la batterie passe d'abord, et [awake] rattrape le retard.
+        // Screen off, nobody is watching: the battery comes first, and [awake] catches up.
         if (controller.zappetteShown) main.postDelayed(nextShow, if ((getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive) 5_000 else 60_000)
         else if (air.end > System.currentTimeMillis()) main.postDelayed(nextShow, air.end - System.currentTimeMillis() + 5_000)
     }
@@ -169,7 +169,7 @@ class RemoteService : Service() {
     private fun notification(): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Commandes de la TV", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
-        // Android 13 tire ses boutons de la session ; les versions d'avant, de cette liste.
+        // Android 13 takes its buttons from the session; earlier versions, from this list.
         fun action(icon: Int, label: String, kind: String, value: String) =
             Notification.Action.Builder(Icon.createWithResource(this, icon), label, Shortcuts.button(this, kind, value)).build()
         val t = track

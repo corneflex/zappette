@@ -11,13 +11,13 @@ import fr.zappette.core.Guide
 import org.json.JSONObject
 
 /**
- * Rangées sur l'accueil d'Android TV : « Ce soir » et « À reprendre ». L'accueil reste maître de ce qu'il montre ;
- * Google TV demande parfois d'autoriser la rangée, et peut l'ignorer.
+ * Rows on the Android TV home screen: "Ce soir" and "À reprendre". The home screen decides what it shows;
+ * Google TV sometimes asks for the row to be authorised, and may ignore it.
  */
 object HomeRows {
     private const val STORE = "accueil"
 
-    /** À appeler hors du fil principal. Ne réécrit rien si le contenu n'a pas changé. Vrai si la TV a accepté. */
+    /** Call off the main thread. Rewrites nothing if the content has not changed. True if the TV accepted. */
     @Synchronized
     fun publish(context: Context, resume: List<JSONObject>, tonight: List<JSONObject>): Boolean = try {
         val memory = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
@@ -29,7 +29,7 @@ object HomeRows {
             val r = context.contentResolver
             r.delete(TvContract.buildPreviewProgramsUriForChannel(channel), null, null)
             shows.forEachIndexed { i, v -> r.insert(TvContract.PreviewPrograms.CONTENT_URI, v.apply { put(TvContract.PreviewPrograms.COLUMN_CHANNEL_ID, channel); put(TvContract.PreviewPrograms.COLUMN_WEIGHT, 100 - i) }) }
-            // Un fournisseur ne voit que ses propres lignes : rien n'est retiré aux autres applis.
+            // A provider only sees its own rows: nothing is removed from other apps.
             r.delete(TvContract.WatchNextPrograms.CONTENT_URI, null, null)
             videos.forEach { r.insert(TvContract.WatchNextPrograms.CONTENT_URI, it) }
             memory.edit().putString("print", print).apply()
@@ -37,7 +37,7 @@ object HomeRows {
         true
     } catch (_: SecurityException) { false } catch (_: IllegalArgumentException) { false } catch (_: IllegalStateException) { false } catch (_: SQLiteException) { false }
 
-    /** Demande à l'accueil de montrer la rangée. Certaines TV affichent une question. */
+    /** Asks the home screen to show the row. Some TVs display a question. */
     fun ask(context: Context): Intent? = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getLong("channel", 0).takeIf { it > 0 }
         ?.let { Intent(TvContract.ACTION_REQUEST_CHANNEL_BROWSABLE).putExtra(TvContract.EXTRA_CHANNEL_ID, it) }
 

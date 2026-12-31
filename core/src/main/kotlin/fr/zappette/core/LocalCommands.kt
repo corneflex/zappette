@@ -2,22 +2,22 @@ package fr.zappette.core
 
 import java.text.Normalizer
 
-/** Comprend les ordres courants en français, sans réseau ni clé API. Renvoie null dès qu'une partie lui échappe. */
+/** Understands common orders in French, without a network or API key. Returns null as soon as any part escapes it. */
 class LocalCommands(
     private val actions: TvActions, private val catalog: Catalog, private val guide: Guide, private val timers: Timers,
-    /** Ouvre une recherche sur la TV : « youtube » ou « google », puis les mots cherchés. */
+    /** Opens a search on the TV: "youtube" or "google", then the words searched. */
     private val search: ((String, String) -> String)? = null,
-    /** Lance un titre dans une appli. */
+    /** Starts a title in an app. */
     private val watch: ((String, String) -> String)? = null,
-    /** Commande le lecteur d'OQEE : restart, live ou seek, puis les secondes. */
+    /** Controls OQEE's player: restart, live or seek, then the seconds. */
     private val player: ((String, Int) -> String)? = null,
-    /** Reconnaît un ordre pour les lumières de la maison. */
+    /** Recognises an order for the home's lights. */
     private val home: ((String) -> (() -> String)?)? = null,
-    /** Commande l'appli Zappette de la TV. */
+    /** Controls the TV's Zappette app. */
     private val pilot: ((org.json.JSONObject) -> String)? = null,
 ) {
 
-    /** Dans un scénario, un ordre qui échoue n'empêche pas les suivants : une ampoule muette ne laisse pas la TV allumée. */
+    /** In a scenario, an order that fails does not prevent the next ones: a silent bulb does not leave the TV on. */
     fun run(text: String): List<String>? {
         val steps = steps(text, 0) ?: return null
         if (steps.size < 2 || catalog.findScenario(plain(text).replace(LAUNCH, "")) == null) return steps.map { it() }
@@ -27,10 +27,10 @@ class LocalCommands(
         return said
     }
 
-    /** Dit si l'ordre serait compris, sans l'exécuter. */
+    /** Says whether the order would be understood, without running it. */
     fun understands(text: String) = steps(text, 0) != null
 
-    /** Étapes d'une phrase ou d'un scénario, sans leur échéance. */
+    /** Steps of a sentence or scenario, without their due time. */
     private fun parts(text: String): List<String> {
         val t = plain(text)
         val whole = catalog.findScenario(t.replace(LAUNCH, ""))?.steps?.let(::plain) ?: t
@@ -38,29 +38,29 @@ class LocalCommands(
         return whole.split(SPLIT).filter { it.isNotBlank() }.map { later(it.trim())?.second ?: it.trim() }
     }
 
-    /** La phrase est comprise en entier et parle au moins une fois des lumières. */
+    /** The sentence is understood in full and mentions the lights at least once. */
     fun touchesHome(text: String) = parts(text).any { home?.invoke(it) != null } && understands(text)
 
-    /** Rien n'y concerne la TV : elle peut rester éteinte. */
+    /** Nothing in it concerns the TV: it can stay off. */
     fun homeOnly(text: String) = parts(text).let { p -> p.isNotEmpty() && p.all { home?.invoke(it) != null } }
 
     private fun steps(text: String, depth: Int): List<() -> String>? {
         val scenario = catalog.findScenario(plain(text).replace(LAUNCH, ""))
         if (scenario != null && depth == 0) return steps(scenario.steps, 1)
 
-        // « … dans 30 minutes » ou « … à 21h05 » en fin de phrase : tout ce qui précède attend ce moment.
+        // "… dans 30 minutes" or "… à 21h05" at the end of a sentence: everything before it waits for that moment.
         val plain = plain(text)
         if (depth == 0) later(plain)?.let { (at, command) ->
             if (!known(command)) return null
             return listOf({ schedule(at, command) })
         }
-        // Avant de couper aux « et » et aux « puis » : ce qu'on cherche ou demande peut en contenir.
+        // Before splitting on "et" and "puis": what is searched or asked may contain them.
         if (pilot != null) Pilot.asked(plain)?.let { order -> return listOf({ pilot.invoke(order) }) }
-        home?.invoke(plain)?.let { return listOf(it) } // « éteins le salon et la cuisine » est un seul ordre
+        home?.invoke(plain)?.let { return listOf(it) } // "éteins le salon et la cuisine" is a single order
         val parts = plain.split(SPLIT).filter { it.isNotBlank() }
         val steps = parts.map { part ->
             later(part.trim())?.let { (at, command) -> parse(command)?.let { { schedule(at, command) } } } ?: parse(part.trim())
-                ?: return title(plain)?.let(::listOf) // « Tom et Jerry » n'est pas deux ordres
+                ?: return title(plain)?.let(::listOf) // "Tom et Jerry" is not two orders
         }
         return steps.ifEmpty { null }
     }
@@ -71,10 +71,10 @@ class LocalCommands(
         return "C'est noté pour ${Guide.hour(timer.at)} : $command."
     }
 
-    /** Un scénario se programme par son nom : ses étapes différées gardent ainsi leur propre délai. */
+    /** A scenario is scheduled by its name: its delayed steps thus keep their own delay. */
     private fun known(command: String) = catalog.findScenario(command) != null || steps(command, 1) != null
 
-    /** Sépare l'ordre de son échéance. */
+    /** Separates the order from its due time. */
     private fun later(t: String): Pair<Long, String>? {
         DELAY.find(t)?.let { m ->
             val (amount, unit, half) = m.destructured
@@ -91,7 +91,7 @@ class LocalCommands(
         return null
     }
 
-    /** « Qu'est-ce qu'il y a ce soir sur Arte ? » */
+    /** "Qu'est-ce qu'il y a ce soir sur Arte ?" */
     private fun programme(t: String): () -> String {
         val tomorrow = Regex("\\bdemain\\b").containsMatchIn(t)
         val evening = tomorrow || Regex("\\bsoir(?:ee)?\\b").containsMatchIn(t)
@@ -110,7 +110,7 @@ class LocalCommands(
         }
     }
 
-    /** « C'est quoi ce que je regarde ? » */
+    /** "C'est quoi ce que je regarde ?" */
     private fun watching(): String {
         actions.look()
         val channel = actions.lastTuned?.let { last -> catalog.channels.firstOrNull { it.number == last.number } }
@@ -124,7 +124,7 @@ class LocalCommands(
         val number = Regex("\\d+").find(t)?.value?.toInt()
         fun has(pattern: String) = Regex("\\b(?:$pattern)").containsMatchIn(t)
 
-        // « Matin » se lance souvent TV éteinte.
+        // "Matin" is often run with the TV off.
         Handover.asked(t)?.let { page -> return { if (page == "matin") actions.launchZappette(page).let { "Bonjour ! La météo, l'agenda et RTL2 sont sur la TV." } else actions.showPage(page) } }
         title(t)?.let { return it }
         home?.invoke(t)?.let { return it }
@@ -177,7 +177,7 @@ class LocalCommands(
         }
     }
 
-    /** « Mets Tom et Jerry sur YouTube », « cherche Lupin sur Netflix ». */
+    /** "Mets Tom et Jerry sur YouTube", "cherche Lupin sur Netflix". */
     private fun title(t: String): (() -> String)? {
         val look = search ?: return null
         val (verb, words, where) = TITLE.find(t)?.destructured ?: return null
@@ -187,13 +187,13 @@ class LocalCommands(
                 where == "youtube" -> look("youtube", words)
                 where == "oqee" || where == "free" -> look("oqee", words).substringBefore(" : ") + "."
                 open != null && !SEARCHING.matches(verb) -> open(words, where)
-                // Netflix n'accepte pas de recherche par lien : Google TV la fait, et propose de l'ouvrir dans l'appli.
+                // Netflix does not accept a search by link: Google TV does it, and offers to open it in the app.
                 else -> look("google", words) + " Choisis l'appli dans les résultats."
             }
         }
     }
 
-    /** « Reprends du début », « reviens au direct », « recule de 2 minutes ». */
+    /** "Reprends du début", "reviens au direct", "recule de 2 minutes". */
     private fun jump(t: String): (() -> String)? {
         val go = player ?: return null
         if (RESTART.matches(t)) return { go("restart", 0) }
@@ -209,7 +209,7 @@ class LocalCommands(
     internal companion object {
         private val LAUNCH = Regex("^(?:lance|demarre|mets|active)?(?: le scenario)? ")
         private val SPLIT = Regex("\\s*(?:,|;|\\bet puis\\b|\\bpuis\\b|\\bet\\b)\\s*")
-        /** « Éteins le garage » ne doit pas éteindre la TV. */
+        /** "Éteins le garage" must not turn the TV off. */
         private val ALL_OFF = Regex("(?:(?:ma|cette|toute?|tele\\w*|tv|poste|ecran|maintenant|completement) ?)*")
         val TITLE = Regex("^(cherche|recherche|trouve|mets?|lance|ouvre|joue)(?:[- ]moi)? (\\S.*) (?:sur|dans) (netflix|youtube|prime video|disney\\+?|disney plus|oqee|free)$")
         val SEARCHING = Regex("cherche|recherche|trouve")

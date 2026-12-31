@@ -17,20 +17,20 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** « Ma journée » : météo, prochains rendez-vous et musique en cours. Tout vient des comptes du téléphone, la TV peut dormir. */
+/** "My day": weather, next events and current music. Everything comes from the phone's accounts, the TV can sleep. */
 class DayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) { val pending = goAsync(); refresh(context.applicationContext, true) { pending?.finish() } }
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = onUpdate(context, manager, intArrayOf(id))
 
     companion object {
         private val LINES = listOf(listOf(R.id.day_e1, R.id.day_h1, R.id.day_t1, R.id.day_b1), listOf(R.id.day_e2, R.id.day_h2, R.id.day_t2, R.id.day_b2), listOf(R.id.day_e3, R.id.day_h3, R.id.day_t3, R.id.day_b3))
-        /** Aujourd'hui puis demain, comme sur l'écran Agenda. */
+        /** Today then tomorrow, as on the Calendar screen. */
         private const val TODAY = 0xFFFF9F43.toInt()
         private const val TOMORROW = 0xFFFFD23F.toInt()
         private const val DAY = 24 * 3_600_000L
         @Volatile private var last = 0L
 
-        /** Demande le réseau. Sans [now], au plus une fois par minute : la TV change souvent d'état, pas la journée. */
+        /** Needs the network. Without [now], at most once a minute: the TV's state changes often, the day's does not. */
         fun refresh(context: Context, now: Boolean = false, done: () -> Unit = {}) {
             val manager = AppWidgetManager.getInstance(context) ?: return done()
             val ids = manager.getAppWidgetIds(ComponentName(context, DayWidget::class.java))?.toList().orEmpty()
@@ -49,7 +49,7 @@ class DayWidget : AppWidgetProvider() {
             }
         }
 
-        /** Prochaine relecture : la fin du titre en cours ou le début d'un rendez-vous. Elle ne réveille pas le téléphone. */
+        /** Next refresh: the end of the current track or the start of an event. It does not wake the phone. */
         private fun again(context: Context, day: JSONObject) {
             val now = System.currentTimeMillis()
             val song = day.optJSONObject("music")?.takeIf { it.optBoolean("playing") }?.let { now + (it.optLong("duration") - it.optLong("progress")).coerceIn(30_000, 600_000) + 2000 }
@@ -59,7 +59,7 @@ class DayWidget : AppWidgetProvider() {
             (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).set(AlarmManager.RTC, at, intent)
         }
 
-        /** [width] et [height] en dp. */
+        /** [width] and [height] in dp. */
         fun views(context: Context, day: JSONObject, width: Int, height: Int): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_day)
             fun shown(id: Int, yes: Boolean) = views.setViewVisibility(id, if (yes) View.VISIBLE else View.GONE)

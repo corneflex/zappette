@@ -1,8 +1,8 @@
 package fr.zappette.core
 
 /**
- * Lance un film ou une série par sa fiche Google TV, qui sait dans quelle appli il se trouve.
- * Ce chemin a déjà ouvert un titre dans Netflix sur cette TV, alors que Netflix cache son propre écran.
+ * Starts a film or series through its Google TV page, which knows which app it is in.
+ * This route has already opened a title in Netflix on this TV, even though Netflix hides its own screen.
  */
 class TitlePage(private val shell: (String) -> String, private val hands: Hands, private val sleep: (Long) -> Unit, private val start: (String) -> Unit) {
 
@@ -15,7 +15,7 @@ class TitlePage(private val shell: (String) -> String, private val hands: Hands,
             else "Google TV ne propose pas ce titre dans $provider, mais dans : ${offers.joinToString()}.",
         )
         if (offer(screen.focusName) != chosen) screen = hands.focus(screen.labels.first { offer(it.label) == chosen }.label)
-        // OK n'est envoyé que sur « Regarder », jamais sur un bouton de location ou d'achat.
+        // OK is only sent on "Regarder", never on a rental or purchase button.
         if (offer(screen.focusName) != chosen) throw TvException("Le bouton « Regarder » de $chosen n'a pas pu être surligné.")
         val shown = title.ifEmpty { "la fiche affichée" }
         hands.press(TvKey.OK)
@@ -32,7 +32,7 @@ class TitlePage(private val shell: (String) -> String, private val hands: Hands,
 
     fun info(title: String): String = "Fiche Google TV, à comparer au titre demandé : ${list(open(title))}"
 
-    /** Ouvre la fiche et fait apparaître ses boutons. */
+    /** Opens the page and brings up its buttons. */
     private fun open(title: String): Screen {
         if (title.isNotEmpty()) {
             if (title.length > 200) Tools.bad("title")
@@ -59,7 +59,7 @@ class TitlePage(private val shell: (String) -> String, private val hands: Hands,
     companion object {
         private val WATCH = Regex("(.{2,40}?), (?:Regarder|Reprendre|Watch)(?: .{0,30})?", RegexOption.IGNORE_CASE)
 
-        /** Appli d'un bouton « Netflix, Regarder ». Rien pour une location, un achat ou un abonnement. */
+        /** App of a "Netflix, Regarder" button. Nothing for a rental, a purchase or a subscription. */
         fun offer(label: String): String? = Screen.plain(label).takeIf { !AdbTools.SPENDING.containsMatchIn(it) }?.let { WATCH.matchEntire(it) }?.groupValues?.get(1)
 
         fun sameApp(offer: String, wanted: String): Boolean {

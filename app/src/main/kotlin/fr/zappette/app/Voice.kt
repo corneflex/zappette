@@ -15,15 +15,15 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * Oreille et voix de la conversation mains libres. Tout se fait sur le fil principal, avec la reconnaissance et la voix du téléphone.
- * [emit] reçoit « partial », « level », « heard », « silence », « spoken » ou « error ».
+ * Ear and voice of the hands-free conversation. Everything runs on the main thread, with the phone's recognition and voice.
+ * [emit] receives "partial", "level", "heard", "silence", "spoken" or "error".
  */
 class Voice(private val activity: Activity, private val emit: (JSONObject) -> Unit) {
     private var ear: SpeechRecognizer? = null
     private var mouth: TextToSpeech? = null
     private var ready = false
     private var waiting: String? = null
-    /** Change à chaque tour : une réponse tardive d'un tour précédent ne compte plus. */
+    /** Changes every turn: a late answer from a previous turn no longer counts. */
     private var turn = 0
     private var levelAt = 0L
 
@@ -75,7 +75,7 @@ class Voice(private val activity: Activity, private val emit: (JSONObject) -> Un
         ear?.cancel()
         if (mouth == null) {
             waiting = text
-            // Sans moteur vocal, Android répond avant même la fin de la création : on passe toujours par la file d'attente.
+            // Without a speech engine, Android answers even before creation ends: always go through the queue.
             mouth = TextToSpeech(activity) { status -> Handler(Looper.getMainLooper()).post { opened(status == TextToSpeech.SUCCESS) } }
         } else if (ready) speak(text) else waiting = text
     }
@@ -105,7 +105,7 @@ class Voice(private val activity: Activity, private val emit: (JSONObject) -> Un
         if (mouth?.speak(text, TextToSpeech.QUEUE_FLUSH, null, turn.toString()) != TextToSpeech.SUCCESS) send("spoken")
     }
 
-    /** Se tait et n'écoute plus, sans finir la conversation. */
+    /** Falls silent and stops listening, without ending the conversation. */
     fun hush() {
         turn++
         waiting = null

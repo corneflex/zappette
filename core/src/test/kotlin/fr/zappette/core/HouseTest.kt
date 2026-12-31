@@ -9,7 +9,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 
-/** Demande tools/fake_tuya.py et la bibliothèque tinytuya ; sans elle, ces essais sont passés. */
+/** Requires tools/fake_tuya.py and the tinytuya library; without it, these tests are skipped. */
 class HouseTest {
     private val log = File.createTempFile("tuya", ".log")
     private val process: Process? = start()
@@ -39,10 +39,10 @@ class HouseTest {
         try { house.connect("inconnu1234567890", SECRET); fail() } catch (e: TvException) { assertTrue(e.message!!, "Access ID" in e.message!!) }
         assertFalse(house.ready)
         assertEquals("6 appareils trouvés.", house.connect(" $ID ", SECRET))
-        assertEquals(1, house.json().getInt("others")) // le chauffage reste hors de portée
+        assertEquals(1, house.json().getInt("others")) // the heating stays out of reach
         assertFalse("clef01" in house.json().toString())
         assertFalse(device("Prise sapin").getBoolean("light"))
-        assertTrue(House(store).ready) // retrouvé au lancement suivant
+        assertTrue(House(store).ready) // found again at the next launch
         assertFalse(SECRET in house.share().toString())
     }
 
@@ -52,7 +52,7 @@ class HouseTest {
         try {
             assertEquals("8 appareils trouvés.", house.connect(ID, SECRET).also { house.refresh() })
             assertEquals(1, house.json().getInt("buttons")); assertEquals(2, house.json().getInt("others"))
-            // Un élément par bouton, avec son nom de Smart Life s'il en a un.
+            // One item per button, with its Smart Life name if it has one.
             val hall = device("Couloir"); val second = device("Interrupteur entrée 2"); val wall = device("Interrupteur salon")
             assertFalse(hall.getBoolean("on")); assertTrue(second.getBoolean("on")); assertTrue(hall.getBoolean("light") && hall.getBoolean("wall")); assertEquals("wifi", hall.getString("via"))
             say("allume le couloir")
@@ -61,20 +61,20 @@ class HouseTest {
             say("éteins l'entrée"); assertEquals("{\"switch_2\":false}", last("Interrupteur entrée").toString()); assertTrue(device("Couloir").getBoolean("on"))
             assertEquals(listOf("Couloir", "Escalier", "Interrupteur salon"), House(store).json().getJSONArray("devices").map { it }.filter { it.getBoolean("wall") }.map { it.getString("name") })
 
-            // Il alimente le plafonnier : la pièce s'éteint sans lui couper le courant.
+            // It powers the ceiling light: the room turns off without cutting its power.
             val lamp = device("Plafonnier").getString("id")
             house.rename(lamp, "Plafonnier", "Salon", true)
             house.rename(wall.getString("id"), "Interrupteur salon", "Salon", true, listOf(lamp))
             assertFalse(device("Interrupteur salon").getBoolean("light"))
             say("éteins le salon"); assertFalse(device("Plafonnier").getBoolean("on")); assertTrue(device("Interrupteur salon").getBoolean("on")); assertFalse(device("Plafonnier").getBoolean("cut"))
-            // Coupé, il éteint la lampe ; la rallumer lui rend d'abord le courant, puis attend qu'elle démarre.
+            // Off, it turns the lamp off; turning the lamp on first gives it power back, then waits for it to start.
             say("allume le plafonnier"); say("éteins l'interrupteur du salon")
             assertTrue(device("Plafonnier").getBoolean("cut")); assertFalse(device("Plafonnier").getBoolean("on"))
             house.refresh(); assertTrue(device("Plafonnier").getBoolean("cut"))
             say("éteins le plafonnier"); assertTrue(device("Plafonnier").getBoolean("cut"))
             say("mets le salon à 40 %")
             assertTrue(last("Interrupteur salon").getBoolean("switch_1")); assertEquals(40, device("Plafonnier").getInt("bright")); assertFalse(device("Plafonnier").getBoolean("cut")); assertEquals("wifi", device("Plafonnier").getString("via"))
-            // Un appui au mur, que Zappette n'a pas vu.
+            // A press on the wall switch, which Zappette did not see.
             TuyaLink("127.0.0.19", wall.getString("id"), "clef09#\$xxxxxxxxx".take(16), "3.4", 6668).use { it.set(JSONObject().put("1", false)) }
             say("allume le plafonnier"); assertTrue(device("Interrupteur salon").getBoolean("on")); assertTrue(device("Plafonnier").getBoolean("on"))
             assertTrue(house.status().toString(), "\"controls\":[\"Plafonnier\"]" in house.status().toString())
@@ -114,7 +114,7 @@ class HouseTest {
             h.connect(ID, SECRET)
             h.refresh()
             for (n in listOf("Plafonnier", "Lampe de lecture", "Ruban télé", "Vieille ampoule")) assertEquals(n, "wifi", device(n, h).getString("via"))
-            // Côté Mac : mêmes appareils, sans compte Tuya pour prendre le relais.
+            // Mac side: same devices, without a Tuya account to take over.
             val shared = h.share()
             shared.getJSONArray("devices").map { it }.filter { it.getString("name") in listOf("Lampe de lecture", "Ruban télé") }.forEach { it.put("key", "0123456789abcdef") }
             val mac = House(FileStore(null), emptyList(), neighbours = { emptyList() })
@@ -147,16 +147,16 @@ class HouseTest {
 
     @Test fun `ambiances et suites de couleurs`() {
         house.connect(ID, SECRET); rooms(); house.refresh()
-        // Cette lampe annonce « bright_value » pour un réglage qui va jusqu'à 1000.
+        // This lamp announces "bright_value" for a setting that goes up to 1000.
         house.set(device("Lampe de lecture").getString("id"), JSONObject().put("bright", 100))
         assertEquals(1000, last("Lampe de lecture").getInt("bright_value_v2")); assertEquals("white", last("Lampe de lecture").getString("work_mode"))
-        // Une lampe récente joue seule.
+        // A recent lamp plays by itself.
         assertEquals("Lampe de lecture : ambiance boite de nuit.", say("mets l'ambiance boîte de nuit dans la chambre"))
         last("Lampe de lecture").let { assertEquals("scene", it.getString("work_mode")); assertTrue(it.getString("scene_data_v2"), it.getString("scene_data_v2").startsWith("07373701012c03e803e800000000")) }
         house.refresh(); assertEquals("disco", device("Lampe de lecture").getString("effect"))
         assertEquals("Lampe de lecture : ambiance normale.", say("ambiance normale dans la chambre"))
         assertEquals("", device("Lampe de lecture").getString("effect")); assertEquals(100, device("Lampe de lecture").getInt("bright")); assertFalse(device("Lampe de lecture").getBoolean("coloured"))
-        // Une ancienne est menée pas à pas, et s'arrête au réglage suivant.
+        // An old one is led step by step, and stops at the next setting.
         val old = device("Vieille ampoule").getString("id")
         house.set(old, JSONObject().put("mood", "disco").put("speed", 100))
         Thread.sleep(2300)
@@ -168,7 +168,7 @@ class HouseTest {
         assertTrue(say("alterne les couleurs du salon")!!.startsWith("2 lumières : couleurs"))
         assertEquals("cycle", device("Plafonnier").getString("effect"))
         assertTrue(say("ambiance tamisée")!!.startsWith("5 lumières"))
-        // Un curseur envoie beaucoup d'ordres : une seule liaison doit suffire, et le dernier gagne.
+        // A slider sends many orders: a single connection must be enough, and the last one wins.
         val id = device("Ruban télé").getString("id")
         val start = System.nanoTime(); for (n in 1..20) house.set(id, JSONObject().put("bright", n * 5))
         assertTrue("trop lent", System.nanoTime() - start < 3_000_000_000L); assertEquals(100, device("Ruban télé").getInt("bright")); assertEquals(1000, last("Ruban télé").getInt("bright_value_v2"))
@@ -188,10 +188,10 @@ class HouseTest {
         assertEquals(80, device("Plafonnier").getInt("bright")); assertEquals(100, device("Ruban télé").getInt("bright")); assertEquals(225, device("Ruban télé").getInt("hue"))
         house.cinema(true); time += 6 * 3_600_000L
         val before = lines("wifi").size
-        house.onPlayback(TvKey.PAUSE); assertEquals(before, lines("wifi").size) // oubliée, l'ambiance s'arrête seule
+        house.onPlayback(TvKey.PAUSE); assertEquals(before, lines("wifi").size) // forgotten, the mood stops by itself
     }
 
-    /** Comme le fait la surveillance de la TV, toutes les dix secondes. */
+    /** As the TV monitoring does, every ten seconds. */
     private fun Follow.watch(film: String, paused: Boolean?, seconds: Int) { for (n in 0 until seconds step 10) { see(film, paused); time += 10_000 } }
     private fun at(hour: Int) { time = java.util.Calendar.getInstance(Guide.PARIS).apply { set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, 0) }.timeInMillis }
 
@@ -199,28 +199,28 @@ class HouseTest {
         at(21); house.connect(ID, SECRET); rooms(); house.refresh()
         val follow = Follow(store, house) { time }
         fun top() = device("Plafonnier").getInt("bright")
-        follow.watch("netflix", false, 90); assertEquals(80, top()) // rien sans l'accord de la personne
+        follow.watch("netflix", false, 90); assertEquals(80, top()) // nothing without the person's consent
         follow.save(JSONObject().put("on", true).put("room", "Salon").put("level", 12))
-        follow.watch("netflix", false, 30); follow.watch("", null, 10); follow.watch("netflix", false, 30); assertEquals(80, top()) // des extraits
+        follow.watch("netflix", false, 30); follow.watch("", null, 10); follow.watch("netflix", false, 30); assertEquals(80, top()) // previews
         follow.watch("netflix", false, 30); assertEquals(12, top()); assertEquals(80, device("Lampe de lecture").getInt("bright")); assertTrue(house.filmByTv)
         follow.watch("netflix", true, 10); assertEquals(45, top())
         follow.watch("netflix", false, 10); assertEquals(12, top())
-        // Une touche de Zappette agit avant que la TV n'annonce la pause.
+        // A Zappette key acts before the TV announces the pause.
         follow.onKey(); house.onPlayback(TvKey.PAUSE); follow.see("netflix", false); assertEquals(45, top())
         time += 10_000; follow.see("netflix", true); assertEquals(45, top()); follow.watch("netflix", false, 10); assertEquals(12, top())
-        follow.watch("", null, 40); assertEquals(12, top()) // entre deux épisodes
+        follow.watch("", null, 40); assertEquals(12, top()) // between two episodes
         follow.watch("netflix", false, 10); assertEquals(12, top())
         follow.watch("", null, 80); assertEquals(80, top()); assertFalse(house.filmOn)
-        // Un réglage à la main pendant le film est respecté.
+        // A setting by hand during the film is respected.
         follow.watch("arte:1", null, 60); assertEquals(12, top())
         house.set(device("Plafonnier").getString("id"), JSONObject().put("bright", 60))
         follow.watch("arte:1", false, 60); follow.watch("arte:1", true, 20); assertEquals(60, top())
         follow.watch("arte:2", null, 60); assertEquals(12, top())
         follow.tvOff(); assertFalse(device("Plafonnier").getBoolean("on")); assertTrue(device("Lampe de lecture").getBoolean("on")); assertFalse(house.filmOn)
-        // En plein jour, rien ne bouge.
+        // In broad daylight, nothing moves.
         at(15); house.set(device("Plafonnier").getString("id"), JSONObject().put("bright", 70))
         follow.watch("netflix", false, 90); assertEquals(70, top()); follow.tvOff(); assertTrue(device("Plafonnier").getBoolean("on"))
-        // L'ambiance lancée par la personne n'est pas arrêtée par la TV.
+        // The mood started by the person is not stopped by the TV.
         at(22); house.cinema(true, "Salon"); follow.watch("netflix", false, 60); follow.watch("", null, 90); assertTrue(house.filmOn)
         follow.save(JSONObject().put("off", false)); follow.tvOff(); assertTrue(house.filmOn)
     }
@@ -234,7 +234,7 @@ class HouseTest {
         house.untint(); assertFalse(device("Plafonnier").getBoolean("coloured")); assertEquals(20, device("Plafonnier").getInt("bright"))
         house.ambience("off", "Salon"); assertEquals(0, house.lit("Salon"))
         house.tint(200, 90, 60, "Salon"); assertTrue(device("Ruban télé").getBoolean("on")); house.untint(); assertFalse(device("Ruban télé").getBoolean("on"))
-        // Un réglage à la main pendant le diaporama n'est pas défait à la fin.
+        // A setting by hand during the slideshow is not undone at the end.
         house.ambience("normal", "Salon"); house.tint(200, 90, 60, "Salon"); house.set(device("Plafonnier").getString("id"), JSONObject().put("bright", 33)); house.untint()
         assertEquals(33, device("Plafonnier").getInt("bright"))
         try { house.ambience("bidon", ""); fail() } catch (_: TvException) {}
@@ -244,22 +244,22 @@ class HouseTest {
         house.connect(ID, SECRET); rooms(); house.refresh()
         house.ambience("normal", "Salon"); val lamp = device("Plafonnier").getString("id"); house.set(lamp, JSONObject().put("bright", 40))
         assertTrue(house.followers().map { it.getString("name") }.toString(), "Plafonnier" in house.followers().map { it.getString("name") })
-        assertFalse(house.glows); house.unglow() // sans rien à rendre
+        assertFalse(house.glows); house.unglow() // with nothing to give back
         assertTrue(house.one(lamp, 120, 80, 60, fresh = true) >= 0); assertTrue(house.glows)
         assertTrue(house.one(lamp, 200, 80, 60) >= 0); assertEquals(200, device("Plafonnier").getInt("hue"))
         house.unglow(); assertFalse(house.glows); assertFalse(device("Plafonnier").getBoolean("coloured")); assertEquals(40, device("Plafonnier").getInt("bright"))
-        // Reprise à la main : elle ne suit plus, et l'état choisi reste.
+        // Taken over by hand: it no longer follows, and the chosen state stays.
         house.one(lamp, 120, 80, 60, fresh = true); house.set(lamp, JSONObject().put("bright", 33)); assertFalse(house.glows)
         assertEquals(-1, house.one(lamp, 10, 80, 60)); house.unglow(); assertEquals(33, device("Plafonnier").getInt("bright"))
-        // Changée par une autre appli, sans passer par ici.
+        // Changed by another app, without going through here.
         assertTrue(house.one(lamp, 120, 80, 60, fresh = true) >= 0); val far = house(); far.adopt(house.share()); far.refresh(); far.set(lamp, JSONObject().put("on", false))
-        // L'autre appareil peut tenir la lampe un instant : elle est réessayée un peu plus tard.
+        // The other device may hold the lamp for a moment: it is retried a little later.
         var said = House.MUTE; for (n in 1..5) { said = house.one(lamp, 10, 80, 60); if (said != House.MUTE) break; Thread.sleep(2100) }
         assertEquals(House.LEFT, said); house.refresh(); assertFalse(device("Plafonnier").getBoolean("on"))
-        // Éteinte, elle ne s'allume que si l'on vient de la choisir, et s'éteint à la fin.
+        // Off, it only turns on if it has just been chosen, and turns off at the end.
         assertEquals(-1, house.one(lamp, 10, 80, 60, fresh = true)); assertTrue(house.one(lamp, 10, 80, 60, light = true) >= 0); assertTrue(device("Plafonnier").getBoolean("on"))
         house.unglow(); assertFalse(device("Plafonnier").getBoolean("on"))
-        // La soirée film passe devant, et rend la vraie couleur d'avant.
+        // The film evening comes first, and gives back the real previous colour.
         house.set(lamp, JSONObject().put("white", true).put("bright", 50)); house.one(lamp, 120, 80, 60, fresh = true); house.cinema(true, "Salon"); assertFalse(house.glows); assertEquals(-1, house.one(lamp, 10, 80, 60, fresh = true))
         house.cinema(false); assertFalse(device("Plafonnier").getBoolean("coloured")); assertEquals(50, device("Plafonnier").getInt("bright"))
     }
@@ -277,15 +277,15 @@ class HouseTest {
         fun steps(shift: Int) = ids.mapIndexed { i, id -> House.Glow(id, (shift + i * 90) % 360, 80, 70) }
         house.glow(steps(0), fresh = true).let { r -> assertTrue(r.toString(), r.values.all { it >= 0 }) }
         ids.forEachIndexed { i, id -> look().getValue(id).let { assertTrue(it.toString(), Math.abs(it[2] as Int - 70) <= 1); if (all[i].getBoolean("colour")) assertEquals((i * 90) % 360, it[3]) } }
-        // Reprise à la main : elle seule s'arrête.
+        // Taken over by hand: it alone stops.
         house.set(ids[0], JSONObject().put("bright", 33)); house.glow(steps(30)).let { r -> assertEquals(House.LEFT, r[ids[0]]); assertTrue(ids.drop(1).all { r.getValue(it) >= 0 }) }
-        // Au rythme, une seule reçoit un ordre : les autres gardent leur couleur et leur tour.
+        // On the beat, only one receives an order: the others keep their colour and their turn.
         val held = look(); house.glow(steps(45).filter { it.id == ids[1] }, among = ids.toSet()).let { r -> assertEquals(setOf(ids[1]), r.keys) }; assertEquals(held - ids[1], look() - ids[1])
-        // Retirée du choix : elle seule redevient comme avant.
+        // Removed from the choice: it alone returns to how it was.
         val gone = ids[1]; house.glow(steps(60).filter { it.id != gone }); assertEquals(start[gone], look()[gone])
         house.unglow(); assertFalse(house.glows)
         assertEquals(start.filterKeys { it != ids[0] }, look().filterKeys { it != ids[0] }); assertEquals(33, look().getValue(ids[0])[2])
-        // Une lampe qui ne répond pas est laissée de côté, sans retenir les autres.
+        // A lamp that does not answer is left aside, without holding the others back.
         val shared = house.share(); val twin = JSONObject(shared.getJSONArray("devices").map { it }.first { it.getString("id") == ids[2] }.toString()).put("id", "muette0000000000000001").put("base", "muette0000000000000001")
         shared.getJSONArray("devices").put(twin); shared.getJSONObject("hosts").put("muette0000000000000001", JSONArray(listOf("127.0.0.9", "3.3")))
         val odd = house(); odd.adopt(shared); odd.refresh()
@@ -293,7 +293,7 @@ class HouseTest {
         odd.glow(mixed, fresh = true); val began = System.nanoTime()
         odd.glow(mixed).let { r -> assertEquals(House.MUTE, r["muette0000000000000001"]); assertTrue(r.toString(), ids.drop(1).all { r.getValue(it) >= 0 }) }
         assertTrue((System.nanoTime() - began) / 1_000_000 < 1500); odd.unglow(); Thread.sleep(300); house.refresh()
-        // Appli coupée au milieu : le programme suivant rend tout.
+        // App cut off midway: the next program gives everything back.
         house.glow(steps(0), fresh = true); val next = house(); next.refresh(); next.unglow(); house.refresh(); assertEquals(start.filterKeys { it != ids[0] }, look().filterKeys { it != ids[0] })
     }
 
@@ -315,7 +315,7 @@ class HouseTest {
         assertTrue("C'est fait" in tool("home_light", JSONObject().put("target", "Plafonnier").put("hue", 180).put("saturation", 50)))
         assertTrue(last("Plafonnier").getString("colour_data_v2").startsWith("00b401f4")); assertEquals("colour", last("Plafonnier").getString("work_mode"))
         assertTrue("Rien ne s'appelle" in tool("home_light", JSONObject().put("target", "Garage").put("on", true)))
-        // Aucune TV n'est configurée ici : les lumières répondent quand même.
+        // No TV is configured here: the lights answer all the same.
         assertTrue((call("ask", "text" to "éteins le plafonnier") as JSONObject).getString("answer").startsWith("Plafonnier"))
         assertFalse(last("Plafonnier").getBoolean("switch_led"))
         assertTrue(call("scenario", "name" to "Cinéma").toString().startsWith("Ambiance cinéma"))

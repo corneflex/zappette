@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Dossier ouvert aux téléphones associés. Il se choisit sur le Mac, et nulle part ailleurs. */
+/** Folder open to paired phones. It is chosen on the Mac, and nowhere else. */
 class Access(private val file: File) {
     val folder: File? get() = FileStore(file).get(KEY)?.let(::File)?.takeIf { it.isDirectory }
 
@@ -25,12 +25,12 @@ class Access(private val file: File) {
         private const val KEY = "access.folder"
 
         /**
-         * Réglages de Claude Code qui enferment ses commandes dans [folder] : macOS leur refuse d'écrire ailleurs, de lire le reste
-         * du dossier personnel et de joindre le réseau. Si cette protection ne démarre pas, Claude Code ne démarre pas non plus.
+         * Claude Code settings that lock its commands into [folder]: macOS refuses to let them write elsewhere, read the rest
+         * of the home folder or reach the network. If this protection does not start, neither does Claude Code.
          */
         fun settings(folder: File): String {
-            val root = "/${folder.path}" // « //chemin » désigne un chemin absolu dans les règles de Claude Code
-            // Ces fichiers lancent des programmes quand on ouvre le projet : les modifier permettrait de sortir du dossier plus tard.
+            val root = "/${folder.path}" // "//path" designates an absolute path in Claude Code's rules
+            // These files run programs when the project is opened: changing them would allow leaving the folder later.
             val traps = listOf(".git/hooks/**", ".git/config", ".claude/settings*.json", ".claude/hooks/**", ".mcp.json", ".vscode/**", ".idea/**")
             return JSONObject()
                 .put("permissions", JSONObject()

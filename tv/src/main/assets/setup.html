@@ -33,7 +33,7 @@ function show(s){$('#city').textContent=s.city;$('#calendars').textContent=s.cal
 show({{STATE}});
 document.querySelectorAll('[data-w]').forEach(box=>{const button=box.querySelector('button'),say=box.querySelector('.say');button.onclick=async()=>{
  const body={what:box.dataset.w};box.querySelectorAll('[name]').forEach(i=>body[i.name]=i.value);button.disabled=true;say.className='say';say.textContent='Un instant…';
- // Ouvert dès le toucher : plus tard, le navigateur bloquerait la fenêtre.
+ // Opened right on touch: later, the browser would block the window.
  const tab=body.what==='spotifyStart'?window.open('','_blank'):null;
  try{const r=await(await fetch(location.pathname,{method:'POST',body:JSON.stringify(body)})).json();if(!r.ok)throw Error(r.text);
   if(r.url){if(tab)tab.location=r.url;else location=r.url;say.textContent="Donne ton accord dans l'onglet qui vient de s'ouvrir, puis reviens ici."}else{say.textContent=r.text;show(r.state);box.querySelectorAll('[name]').forEach(i=>{if(i.id!=='client')i.value=''})}

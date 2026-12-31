@@ -19,29 +19,29 @@ const n=(p,w)=>p.evaluate(w=>__log.filter(l=>l[1]===w).length,w);
 const waits=p=>p.evaluate(()=>[...document.querySelectorAll('#rmBody .wait, #rmBody [class*=ait]')].length);
 const back=p=>p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
 const parts=[
-async()=>{const p=await open(); // passage au téléphone
+async()=>{const p=await open(); // moving to the phone
  await go(p,'musique');const w0=await waits(p);X('musique affichée',w0===0,w0);await p.evaluate(()=>{beaming=true;drawBeam()});
  await p.evaluate(()=>{FAIL='musicHand'});await p.click('[aria-label="Continuer sur ce téléphone"]');await p.waitForTimeout(300);X('refus : bouton TV et liste intacts',await p.evaluate(()=>beaming&&!!roomData.music));
  await p.evaluate(()=>{FAIL=null});await p.click('[aria-label="Continuer sur ce téléphone"]');await p.evaluate(()=>{S.music.elsewhere=true;S.music.device='Mon téléphone'});await p.waitForTimeout(500);
  X('pas de chargement infini',await waits(p)===0&&await p.evaluate(()=>!!roomData.music.data));X('icône TV éteinte',await p.evaluate(()=>!beaming&&![...document.querySelectorAll('.beam')].some(x=>x.classList.contains('on')||x.getAttribute('aria-pressed')==='true')));
  await p.waitForTimeout(2000);X('propose le retour sur la TV',await p.isVisible('[aria-label="Continuer sur la TV"]'));X('dit où ça joue',(await p.textContent('#rmHead')).includes('Mon téléphone'),await p.textContent('#rmHead'));
- // une playlist ouverte pendant le changement
+ // a playlist opened during the switch
  await p.evaluate(()=>openSound({uri:'p:x',kind:'playlist',title:'X',detail:'',image:''}));await p.waitForTimeout(200);await p.evaluate(()=>{freeRoom('musique')});await p.waitForTimeout(300);X('playlist ouverte relue',await p.evaluate(()=>document.querySelector('#rmBody').textContent.includes('Un')&&!!roomData['sound:p:x'].data));
  await p.evaluate(()=>{openQueue()});await p.waitForTimeout(200);await p.evaluate(()=>{freeRoom('musique')});await p.waitForTimeout(300);X('suite ouverte relue',(await p.textContent('#rmBody')).includes('Deux'));
  await p.evaluate(()=>{queueEdit();loadRoom()});await p.waitForTimeout(200);X('un brouillon n’est pas relu',await p.evaluate(()=>!!queueDraft));},
-async()=>{const p=await open(); // retour dans l'appli
+async()=>{const p=await open(); // return to the app
  for(const [r,k,w] of [['videos','mine','videos'],['musique','music','music'],['agenda','agenda','agenda'],['photos','album','album'],['meteo','weather','weather']]){await go(p,r);const c=await n(p,w);await p.evaluate(k=>{roomData[k].at=1},k);await back(p);await p.waitForTimeout(150);X('retour : '+r+' relu',await n(p,w)===c+1,[c,await n(p,w)]);
   await p.evaluate(k=>{delete roomData[k];drawRoom()},k);await p.waitForTimeout(200);X('écran vidé : '+r+' se recharge seul',await p.evaluate(k=>!!(roomData[k]||{}).data,k));}
  await p.evaluate(()=>{roomRead.limit=600;MUTE=['pilotRead'];for(const k in roomData)delete roomData[k];drawRoom()});await p.waitForTimeout(1000);X('sans réponse : un message, pas d’attente sans fin',(await p.textContent('#rmBody')).includes('Réessayer'));
  await p.evaluate(()=>{MUTE=null});await p.click('text=Réessayer');await p.waitForTimeout(300);X('réessayer recharge',!(await p.textContent('#rmBody')).includes('Réessayer'));
  await go(p,'meteo');const c=await n(p,'weather');await p.evaluate(()=>{S.weather.city='Brest'});await p.waitForTimeout(2300);X('ville changée sur la TV',await n(p,'weather')===c+1);
  await go(p,'videos');const v=await n(p,'videos');await p.evaluate(()=>{S.player={id:'bbbbbbbbbbb',title:'V',playing:true,at:1,duration:100}});await p.waitForTimeout(2300);X('vidéo lancée sur la TV : « Reprendre » relu',await n(p,'videos')===v+1,[v,await n(p,'videos')]);},
-async()=>{const p=await open(); // commandes et réponses en vol
+async()=>{const p=await open(); // commands and answers in flight
  await go(p,'musique');await p.waitForTimeout(100);await p.evaluate(()=>{LATE=500;tvAsking=0;tvHeld=0;readTv()});await p.click('#rmNow [aria-label=Pause]');await p.waitForTimeout(100);
  const seen=[];await p.evaluate(()=>{setTimeout(()=>{S.music.playing=false},150)});for(let i=0;i<12;i++){seen.push(await p.evaluate(()=>tvNow.music.playing));await p.waitForTimeout(120)}X('pause : jamais défaite par une vieille réponse',seen.every(x=>!x),seen);
  await p.evaluate(()=>{LATE=20;window.OLD=S;S={open:false,silent:true}});await p.waitForTimeout(2200);X('une réponse perdue garde l’écran',await p.evaluate(()=>tvNow.open));await p.evaluate(()=>{S=OLD});await p.waitForTimeout(2100);X('puis reprend',await p.evaluate(()=>tvNow.open&&tvMissed===0));
  await p.evaluate(()=>{S={open:false,silent:true}});await p.waitForTimeout(6600);X('trois de suite : la TV est partie',await p.evaluate(()=>!tvNow.open));},
-async()=>{const p=await open(); // maison, films, radio
+async()=>{const p=await open(); // home, films, radio
  await p.evaluate(()=>show('home'));await p.waitForTimeout(300);const c=await n(p,'');const h=()=>p.evaluate(()=>__log.filter(l=>l[0]==='home').length);const h0=await h();
  await p.evaluate(()=>{homeAsked=0;HOME.devices[0].on=true;S.evening=true});await p.waitForTimeout(2400);X('soirée film lancée sur la TV : lampes relues',await h()>h0,[h0,await h()]);X('la lampe se voit allumée',await p.evaluate(()=>state.home.devices[0].on));
  await p.evaluate(()=>show('films'));await p.waitForTimeout(300);await p.evaluate(()=>{filmPages={x:1};__event('marks',{})});await p.waitForTimeout(100);X('films : la liste repart à neuf',await p.evaluate(()=>!filmPages.x));

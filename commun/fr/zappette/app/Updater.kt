@@ -13,11 +13,11 @@ import android.widget.Toast
 import fr.zappette.core.TvException
 import java.io.File
 
-/** Remplace l'appli par la version téléchargée depuis le Mac. Android vérifie qu'elle porte la même signature, et demande confirmation. */
+/** Replaces the app with the version downloaded from the Mac. Android checks that it carries the same signature, and asks for confirmation. */
 object Updater {
     fun file(context: Context) = File(context.cacheDir, "mise-a-jour.apk")
 
-    /** Renvoie la phrase à montrer. À appeler hors du fil principal. */
+    /** Returns the sentence to show. Call off the main thread. */
     fun install(context: Context, file: File, after: String): String {
         val packages = context.packageManager
         val found = packages.getPackageArchiveInfo(file.path, 0)
@@ -31,11 +31,11 @@ object Updater {
             return "Autorise Zappette à installer des applis, puis reviens choisir « Installer »."
         }
         val installer = packages.packageInstaller
-        installer.mySessions.forEach { try { installer.abandonSession(it.sessionId) } catch (_: SecurityException) {} } // essais interrompus
+        installer.mySessions.forEach { try { installer.abandonSession(it.sessionId) } catch (_: SecurityException) {} } // interrupted attempts
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
             setSize(file.length())
-            // Une appli qui s'est déjà mise à jour elle-même peut le refaire sans question. Android décide.
+            // An app that has already updated itself may do so again without asking. Android decides.
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
@@ -44,7 +44,7 @@ object Updater {
                 file.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
             }
-            // Android complète cet Intent avec le résultat : il doit rester modifiable, et vise donc une classe précise.
+            // Android completes this Intent with the result: it must stay mutable, and therefore targets a precise class.
             val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
             val result = PendingIntent.getBroadcast(context, id, Intent(context, UpdateReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or mutable)
             session.commit(result.intentSender)
@@ -59,7 +59,7 @@ class UpdateReceiver : BroadcastReceiver() {
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit // remplacée, ou refusée par la personne
+            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit // replaced, or refused by the person
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> say(context, "Android refuse cette version : installe l'APK à la main.")
             else -> say(context, "La mise à jour a échoué. ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()}")
         }

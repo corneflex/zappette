@@ -13,12 +13,12 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Films et séries : affiches, résumés et plateformes où les voir en France. Les données viennent de TMDB, et les plateformes
- * de JustWatch à travers TMDB. Il faut une clé gratuite, que la personne crée elle-même.
- * Rien ici ne loue ni n'achète : une location est seulement signalée.
+ * Films and series: posters, summaries and platforms where they can be watched in France. The data comes from TMDB, and the platforms
+ * from JustWatch through TMDB. It takes a free key, which the person creates themselves.
+ * Nothing here rents or buys: a rental is only mentioned.
  */
 class Cinema(private val store: Store, private val base: String = "https://api.themoviedb.org/3", private val now: () -> Long = System::currentTimeMillis) {
-    /** [tv] est le nom que Google TV donne à l'appli. */
+    /** [tv] is the name Google TV gives the app. */
     enum class Service(val label: String, val tv: String, pattern: String) {
         NETFLIX("Netflix", "Netflix", "netflix.*"),
         PRIME("Prime Video", "Prime Video", "amazon prime video.*"),
@@ -30,7 +30,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
 
         private val names = Regex(pattern, RegexOption.IGNORE_CASE)
 
-        /** « Max Amazon Channel » est une option payante de Prime Video, pas l'abonnement lui-même. */
+        /** "Max Amazon Channel" is a paid Prime Video option, not the subscription itself. */
         fun covers(provider: String) = !provider.contains("channel", ignoreCase = true) && names.matches(provider.trim())
 
         companion object { fun of(key: String): Service? = values().firstOrNull { it.name == key } }
@@ -42,7 +42,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         get() = store.get(SERVICES)?.let { saved -> saved.split(',').mapNotNull { Service.of(it) } } ?: listOf(Service.NETFLIX, Service.PRIME, Service.DISNEY)
         set(value) = store.put(SERVICES, value.joinToString(",") { it.name })
 
-    /** Vérifie la clé auprès de TMDB avant de la garder. Vide, elle est effacée. */
+    /** Checks the key with TMDB before keeping it. Empty, it is erased. */
     fun saveKey(text: String) {
         val key = text.trim()
         if (key.isNotEmpty()) {
@@ -53,10 +53,10 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         synchronized(cache) { cache.clear() }
     }
 
-    // ---- Ce que la personne aime, a vu ou garde
+    // ---- What the person likes, has seen or keeps
 
     private class Mark(val kind: String, val id: Int, val title: String, val poster: String, val cover: String, val taste: String, val seen: Boolean, val kept: Boolean,
-        /** Quand la personne l'a décidé, puis quand cet appareil l'a appris. */
+        /** When the person decided it, then when this device learned it. */
         val at: Long = 0, val into: Long = 0) {
         val empty get() = taste.isEmpty() && !seen && !kept
         fun same(o: Mark) = taste == o.taste && seen == o.seen && kept == o.kept
@@ -65,12 +65,12 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
     @Synchronized
     private fun marks(): List<Mark> = every().filter { !it.empty }
 
-    /** Avec les avis retirés, pour que l'autre appareil les retire aussi. */
+    /** Including withdrawn ratings, so that the other device withdraws them too. */
     private fun every(): List<Mark> = store.get(MARKS)?.let { saved ->
         JSONArray(saved).map { Mark(it.getString("kind"), it.getInt("id"), it.getString("title"), it.optString("poster"), it.optString("cover"), it.optString("taste"), it.optBoolean("seen"), it.optBoolean("kept"), it.optLong("at"), it.optLong("into")) }
     }.orEmpty()
 
-    /** [what] : like, no, seen ou keep. Aimer et ne pas aimer s'excluent. */
+    /** [what]: like, no, seen or keep. Liking and disliking exclude each other. */
     @Synchronized
     fun mark(a: JSONObject): String {
         val kind = kind(a.getString("kind"))
@@ -97,15 +97,15 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
     private fun json(l: List<Mark>) = l.toJson { put("kind", it.kind).put("id", it.id).put("title", it.title).put("poster", it.poster).put("cover", it.cover).put("taste", it.taste).put("seen", it.seen).put("kept", it.kept).put("at", it.at).put("into", it.into) }
     private fun save(l: List<Mark>) { store.put(MARKS, json(l.take(400)).toString()); last = l.maxOfOrNull { it.into } ?: 0 }
 
-    /** Repère du dernier avis appris ici : l'autre appareil sait ainsi s'il lui en manque. */
+    /** Marker of the last rating learned here: the other device thus knows whether it is missing any. */
     val latest: Long get() = last.takeIf { it >= 0 } ?: synchronized(this) { (every().maxOfOrNull { it.into } ?: 0).also { last = it } }
     @Volatile private var last = -1L
 
-    /** Les avis appris depuis [since], les plus anciens d'abord, et le repère où reprendre. */
+    /** The ratings learned since [since], oldest first, and the marker to resume from. */
     @Synchronized
     fun changes(since: Long, max: Int): JSONObject {
         var all = every()
-        if (all.any { it.into == 0L }) { // notés avant que les appareils se parlent
+        if (all.any { it.into == 0L }) { // rated before the devices talked to each other
             var n = after(all) + all.size
             all = all.map { if (it.into > 0) it else Mark(it.kind, it.id, it.title, it.poster, it.cover, it.taste, it.seen, it.kept, it.at, n--) }; save(all)
         }
@@ -113,7 +113,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         return JSONObject().put("marks", json(out)).put("upTo", out.lastOrNull()?.into ?: since)
     }
 
-    /** Reprend les avis de l'autre appareil : le plus récent gagne. Rend ceux qui ont changé ici. */
+    /** Takes in the other device's ratings: the latest wins. Returns those that changed here. */
     @Synchronized
     fun merge(theirs: JSONArray): List<JSONObject> {
         val all = every().toMutableList(); val done = ArrayList<JSONObject>()
@@ -123,7 +123,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
             var new = Mark(kind, id, o.getString("title").take(200), picture("poster"), picture("cover"), o.optString("taste").takeIf { it == "like" || it == "no" }.orEmpty(), o.optBoolean("seen"), o.optBoolean("kept"), minOf(o.optLong("at"), now() + 60_000), after(all))
             val old = all.firstOrNull { it.kind == kind && it.id == id }
             if (old != null) {
-                // Deux avis d'avant cette version, sans date : on les réunit.
+                // Two ratings from before this version, without a date: they are merged.
                 if (old.at == 0L && new.at == 0L) new = Mark(kind, id, old.title, old.poster, old.cover, old.taste.ifEmpty { new.taste }, old.seen || new.seen, old.kept || new.kept, 0, new.into)
                 if (new.same(old) || new.at < old.at) continue
                 all.remove(old)
@@ -134,10 +134,10 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         return done
     }
 
-    /** De quoi retrouver les mêmes films ailleurs, clé comprise : ne part que chiffré, vers la TV de la personne. */
+    /** What it takes to find the same films elsewhere, key included: only leaves encrypted, to the person's TV. */
     fun share(): JSONObject? = store.getSecret(KEY)?.let { JSONObject().put("key", it).put("services", JSONArray(services.map { s -> s.name })).put("marks", JSONArray(store.get(MARKS) ?: "[]")) }
 
-    /** Reprend ce que [share] a donné. Un avis donné seulement ici est conservé. */
+    /** Takes in what [share] gave. A rating given only here is kept. */
     @Synchronized
     fun adopt(a: JSONObject) {
         store.putSecret(KEY, a.getString("key"))
@@ -149,21 +149,21 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         synchronized(cache) { cache.clear() }
     }
 
-    /** Un titre gardé, pour montrer son affiche là où seul son nom est connu. */
+    /** A kept title, to show its poster where only its name is known. */
     fun kept(title: String): JSONObject? = marks().firstOrNull { it.kept && normalize(it.title) == normalize(title) }?.let(::card)
 
     private fun card(m: Mark) = JSONObject().put("kind", m.kind).put("id", m.id).put("title", m.title).put("poster", m.poster).put("cover", m.cover)
 
-    /** Ce que l'IA doit savoir pour conseiller, en une ligne. */
+    /** What the AI must know to give advice, in one line. */
     fun context(): String {
         val marks = marks()
         fun titles(label: String, keep: (Mark) -> Boolean) = marks.filter(keep).take(8).joinToString { "« ${it.title} »" }.let { if (it.isEmpty()) "" else " $label : $it." }
         return "Abonnements : ${services.joinToString { it.label }.ifEmpty { "aucun" }}." + titles("A aimé") { it.taste == "like" } + titles("N'aime pas") { it.taste == "no" } + titles("Déjà vu") { it.seen }
     }
 
-    // ---- Listes
+    // ---- Lists
 
-    /** Rangées de l'accueil : idées, puis chaque abonnement, les mieux notés et les locations. */
+    /** Home rows: ideas, then each subscription, the best rated and rentals. */
     fun home(kind: String): JSONObject {
         val kinds = if (kind.isEmpty()) KINDS else listOf(kind(kind))
         val mine = services
@@ -185,8 +185,8 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
     }
 
     /**
-     * Idées à lancer ce soir, incluses dans un abonnement et jamais vues, avec leur durée. [turn] avance dans la liste.
-     * [late] : après 22 h, un épisode ou un film court passe avant un long film.
+     * Ideas to start tonight, included in a subscription and never seen, with their length. [turn] moves on through the list.
+     * [late]: after 10 pm, an episode or a short film comes before a long film.
      */
     fun tonight(turn: Int, count: Int, late: Boolean): List<JSONObject> {
         val skip = marks().filter { it.taste == "no" || it.seen }.map { it.kind + it.id }.toSet()
@@ -200,7 +200,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         return (0 until minOf(count, ordered.size)).map { ordered[(turn * count + it) % ordered.size] }.distinctBy { it.getString("kind") + it.getInt("id") }
     }
 
-    /** Une page d'une plateforme, d'un genre ou des locations. */
+    /** A page of a platform, a genre or rentals. */
     fun list(service: String, kind: String, genre: String, rent: Boolean, page: Int): JSONArray {
         val kinds = (if (kind.isEmpty()) KINDS else listOf(kind(kind))).filter { !rent || it == "movie" }
         val from = Service.of(service)?.let { listOf(it) } ?: if (rent) emptyList() else services
@@ -212,12 +212,12 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
     fun search(query: String): JSONArray = JSONArray(items(get("/search/multi", "query" to query, "include_adult" to "false"), null).filter { it.getString("poster").isNotEmpty() })
 
     /**
-     * Recherche libre, en rangées { title, items } : un titre, ou une personne. « un film de Miyazaki » donne d'abord ses films,
-     * « avec Omar Sy » ceux où il joue.
+     * Free search, as rows { title, items }: a title, or a person. "un film de Miyazaki" first gives Miyazaki's films,
+     * "avec Omar Sy" those with Omar Sy in the cast.
      */
     fun look(query: String): JSONArray {
         val plain = query.trim().replace(VERB, "").trim()
-        // « De battre mon cœur… » est un titre : sans le mot film ou série, seul « avec » désigne une personne.
+        // "De battre mon cœur…" is a title: without the word film or série, only "avec" designates a person.
         val asked = ASKED.matchEntire(plain)?.takeIf { it.groupValues[1].isNotEmpty() || it.groupValues[2].equals("avec", true) }
         val words = (asked?.groupValues?.get(4) ?: plain).trim().trimEnd('?', '.', '!').trim().ifEmpty { throw TvException("Écris d'abord ce que tu cherches.") }
         val kind = when { asked == null -> ""; asked.groupValues[1].startsWith("s", true) -> "tv"; asked.groupValues[1].isNotEmpty() -> "movie"; else -> "" }
@@ -229,12 +229,12 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         val rows = JSONArray()
         if (person != null) works(person.getInt("id"), if (link == "avec") "cast" else "crew", kind).takeIf { it.isNotEmpty() }?.let { rows.put(JSONObject().put("title", (if (link == "avec") "Avec " else "") + person.optString("name")).put("items", JSONArray(it))) }
         val titles = items(found, null).filter { it.getString("poster").isNotEmpty() && (kind.isEmpty() || it.getString("kind") == kind) }
-        // Une phrase qui vise une personne ne doit pas ramener des titres au hasard, sauf si la personne est inconnue.
+        // A sentence aimed at a person must not bring back random titles, unless the person is unknown.
         if (titles.isNotEmpty() && (link.isEmpty() || rows.length() == 0)) rows.put(JSONObject().put("title", "Films et séries").put("items", JSONArray(titles)))
         return rows
     }
 
-    /** Titres d'une personne, les plus connus d'abord. [part] : ce qu'elle a réalisé (crew) ou joué (cast), l'autre à défaut. */
+    /** A person's titles, best known first. [part]: what they directed (crew) or played in (cast), falling back to the other. */
     private fun works(id: Int, part: String, kind: String): List<JSONObject> {
         val credits = get("/person/$id", "append_to_response" to "combined_credits").optJSONObject("combined_credits") ?: return emptyList()
         fun of(key: String) = credits.optJSONArray(key)?.map { it }.orEmpty()
@@ -244,7 +244,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         return of(part).ifEmpty { of(if (part == "crew") "cast" else "crew") }
     }
 
-    /** Dernier et prochain épisode d'une série, et l'abonnement qui la propose. Les dates sont celles de la première diffusion. */
+    /** A series' last and next episode, and the subscription that offers it. Dates are those of the first broadcast. */
     fun episodes(id: Int): JSONObject {
         val o = get("/tv/$id", "append_to_response" to "watch/providers")
         fun one(key: String) = o.optJSONObject(key)?.takeIf { text(it, "air_date").isNotEmpty() }?.let { JSONObject().put("date", text(it, "air_date")).put("season", it.optInt("season_number")).put("number", it.optInt("episode_number")).put("name", text(it, "name")) }
@@ -253,7 +253,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
             .put("service", services.firstOrNull { s -> where.any { s.covers(it) } }?.label.orEmpty()).put("ended", o.optString("status") in setOf("Ended", "Canceled"))
     }
 
-    /** Une ligne par lecture possible d'un même titre, la plus longue d'abord. Films et séries cités dans une réponse : seul un titre exact est retenu, « (2021) » aide à choisir la bonne version. */
+    /** One line per possible reading of the same title, longest first. Films and series mentioned in an answer: only an exact title is kept, "(2021)" helps choose the right version. */
     fun find(titles: List<String>): JSONArray {
         val found = parallel(titles.distinct().take(24).map { cited -> Callable { cited.split('\n').take(5).firstNotNullOfOrNull { one(it) } } }).mapNotNull { it.getOrNull() }
         return JSONArray(found.distinctBy { it.getString("kind") + it.getInt("id") }.take(10))
@@ -266,13 +266,13 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         if (wanted.length < 2) return null
         val all = items(get("/search/multi", "query" to title, "include_adult" to "false"), null)
         val same = all.filter { normalize(it.getString("title")) == wanted || normalize(it.getString("original")) == wanted }
-        // Une année de festival et une année de sortie diffèrent souvent d'un an.
-        // Un titre un peu différent (« Mission Impossible : … ») passe si l'année confirme et qu'ils ont un début ou une fin en commun.
+        // A festival year and a release year often differ by one year.
+        // A slightly different title ("Mission Impossible : …") passes if the year confirms it and they share a beginning or an end.
         val near = if (year.isEmpty() || wanted.length < 6) null else all.firstOrNull { it.getString("year") == year && listOf("title", "original").any { k -> normalize(it.getString(k)).let { n -> n.length >= 6 && (wanted in n || n in wanted) } } }
         return if (year.isEmpty()) same.firstOrNull() else same.firstOrNull { it.getString("year") == year } ?: same.firstOrNull { kotlin.math.abs((it.getString("year").toIntOrNull() ?: 0) - year.toInt()) <= 1 } ?: near
     }
 
-    /** Idées tirées des titres aimés ou gardés. Sans aucun, les plus appréciés des abonnements. */
+    /** Ideas drawn from titles liked or kept. With none, the best loved of the subscriptions. */
     private fun forYou(kinds: List<String>, mine: List<Service>): List<JSONObject> {
         val marks = marks()
         val seeds = marks.filter { (it.taste == "like" || it.kept && it.taste != "no") && it.kind in kinds }.take(6)
@@ -345,7 +345,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         .put("poster", picture(text(o, "poster_path"), "w342"))
         .put("cover", picture(text(o, "backdrop_path"), "w780"))
 
-    // ---- Fiche
+    // ---- Details sheet
 
     fun film(kindName: String, id: Int): JSONObject {
         val kind = kind(kindName)
@@ -372,16 +372,16 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
 
     private fun JSONObject.actor(o: JSONObject) = put("id", o.optInt("id")).put("name", o.optString("name")).put("role", text(o, "character")).put("photo", picture(text(o, "profile_path"), "w185"))
 
-    // ---- Personnes
+    // ---- People
 
-    /** Distribution d'un titre écrit « Dune (2021) ». */
+    /** Cast of a title written "Dune (2021)". */
     fun cast(cited: String): JSONObject? {
         val found = title(cited) ?: return null
         val film = film(found.getString("kind"), found.getInt("id"))
         return JSONObject().put("title", film.getString("title")).put("film", found).put("people", film.getJSONArray("cast"))
     }
 
-    /** Images d'un titre : d'abord les scènes sans texte, puis les affiches. */
+    /** A title's images: first the scenes without text, then the posters. */
     fun images(kindName: String, id: Int): List<JSONObject> {
         val o = get("/${kind(kindName)}/$id/images", "include_image_language" to "fr,null,en")
         fun some(key: String, count: Int, size: String, label: String) = o.optJSONArray(key)?.map { it }.orEmpty()
@@ -394,10 +394,10 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
 
     private fun image(o: JSONObject, small: String, large: String, label: String) = text(o, "file_path").let { JSONObject().put("photo", picture(it, small)).put("full", picture(it, large)).put("label", label) }
 
-    /** Titre exact écrit « Dune (2021) ». */
+    /** Exact title written "Dune (2021)". */
     fun title(cited: String): JSONObject? = one(cited.trim().removePrefix("«").removeSuffix("»").trim())
 
-    /** Une personne par nom, dans l'ordre. Seul un nom exact est retenu : mieux vaut aucune photo que celle d'un autre. */
+    /** One person per name, in order. Only an exact name is kept: better no photo than someone else's. */
     fun people(names: List<String>): List<JSONObject> {
         val wanted = names.distinct().take(20)
         val found = parallel(wanted.map { name -> Callable { get("/search/person", "query" to name, "include_adult" to "false").getJSONArray("results").map { it }
@@ -408,7 +408,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
     fun person(id: Int): JSONObject {
         val o = get("/person/$id", "append_to_response" to "combined_credits")
         val films = o.optJSONObject("combined_credits")?.optJSONArray("cast")?.map { it }.orEmpty()
-            // Les plateaux de télévision où l'on est « soi-même » passeraient devant les vrais rôles.
+            // TV shows where people appear as "themselves" would come before real roles.
             .filter { it.optString("media_type") in KINDS && it.optInt("vote_count") >= 20 && !Regex("self|lui-même|elle-même", RegexOption.IGNORE_CASE).containsMatchIn(text(it, "character")) }
             .sortedByDescending { it.optInt("vote_count") }.map { item(it, it.getString("media_type")) }.filter { it.getString("poster").isNotEmpty() }
             .distinctBy { it.getString("kind") + it.getInt("id") }.take(12)
@@ -416,7 +416,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
             .put("story", text(o, "biography").take(1500)).put("photo", picture(text(o, "profile_path"), "h632")).put("films", JSONArray(films))
     }
 
-    /** Les abonnements de la personne d'abord. « how » vaut in, rent ou buy. */
+    /** The person's subscriptions first. "how" is in, rent or buy. */
     private fun offers(answer: JSONObject?): JSONArray {
         val here = answer?.optJSONObject("results")?.optJSONObject(REGION) ?: return JSONArray()
         val mine = services
@@ -433,7 +433,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         return JSONArray(all.values.sortedBy { if (it.getBoolean("mine")) 0 else if (it.getString("how") == "in") 1 else if (it.getString("how") == "rent") 2 else 3 })
     }
 
-    // ---- Accès à TMDB
+    // ---- Access to TMDB
 
     private class Kept(val at: Long, val text: String)
     private val cache = object : LinkedHashMap<String, Kept>(64, .75f, true) {
@@ -468,7 +468,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
                 connection.disconnect()
             }
         } catch (e: IOException) {
-            // Sans la cause : son texte contiendrait l'adresse, donc la clé.
+            // Without the cause: its text would contain the address, hence the key.
             throw TvException("TMDB est inaccessible. Vérifie la connexion Internet du téléphone.")
         }
     }
@@ -476,7 +476,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
     private val pool: ExecutorService by lazy { Executors.newFixedThreadPool(8) { r -> Thread(r, "cinema").apply { isDaemon = true } } }
     private val outer: ExecutorService by lazy { Executors.newFixedThreadPool(8) { r -> Thread(r, "cinema-rangees").apply { isDaemon = true } } }
 
-    /** Une rangée en lance d'autres : deux files, sinon elles s'attendraient l'une l'autre. */
+    /** One row starts others: two queues, otherwise they would wait for each other. */
     private fun <T> parallel(jobs: List<Callable<T>>): List<Result<T>> {
         val target = if (Thread.currentThread().name == "cinema-rangees") pool else outer
         return jobs.map { target.submit(it) }.map {
@@ -493,14 +493,14 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         private const val FRESH = 3 * 3_600_000L
         private val KINDS = listOf("movie", "tv")
         private val MAKERS = setOf("Director", "Creator", "Series Director")
-        // Les plateaux de télévision où l'on est « soi-même » passeraient devant les vrais rôles.
+        // TV shows where people appear as "themselves" would come before real roles.
         private val SELF = Regex("self|lui-même|elle-même", RegexOption.IGNORE_CASE)
-        /** « un film de… », « des séries avec… », ou seulement « avec… ». */
+        /** "un film de…", "des séries avec…", or just "avec…". */
         private val ASKED = Regex("(?:(?:un|une|des|les|le|la) )?(films?|s[ée]ries?|dessins? anim[ée]s?|documentaires?)? ?(?:(avec|par|réalisée?s? par|du|de)\\s+|(d)['’]\\s?)(.+)", RegexOption.IGNORE_CASE)
         private val VERB = Regex("^(?:cherche|trouve|montre|mets|lance|je (?:veux|voudrais) (?:voir|regarder))(?:[- ]moi)? ", RegexOption.IGNORE_CASE)
         private val TRAILERS = setOf("Trailer", "Teaser")
 
-        /** Genre : son numéro chez TMDB pour les films, puis pour les séries. */
+        /** Genre: its TMDB number for films, then for series. */
         val GENRES = linkedMapOf(
             "action" to (28 to 10759), "comedie" to (35 to 35), "thriller" to (53 to 9648), "sf" to (878 to 10765), "drame" to (18 to 18),
             "famille" to (10751 to 10751), "animation" to (16 to 16), "documentaire" to (99 to 99), "romance" to (10749 to 0), "horreur" to (27 to 0),
@@ -510,7 +510,7 @@ class Cinema(private val store: Store, private val base: String = "https://api.t
         private fun text(o: JSONObject, key: String) = if (o.isNull(key)) "" else o.optString(key)
         private fun picture(path: String, size: String) = if (Regex("/[\\w.-]+").matches(path)) "https://image.tmdb.org/t/p/$size$path" else ""
 
-        /** Une carte sur deux de chaque liste, dans l'ordre de chacune. */
+        /** Cards alternately from each list, in each one's order. */
         private fun mix(lists: List<List<JSONObject>>): List<JSONObject> = (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
     }
 }

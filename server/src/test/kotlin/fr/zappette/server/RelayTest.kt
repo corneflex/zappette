@@ -17,7 +17,7 @@ import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import kotlin.concurrent.thread
 
-/** Le relais réel, en TLS, devant un faux Claude Code écrit en shell. */
+/** The real relay, over TLS, in front of a fake Claude Code written in shell. */
 class RelayTest {
     private val home: File = Files.createTempDirectory("relais").toFile()
     private val guests = Guests(File(home, "relais.json"))
@@ -98,9 +98,9 @@ class RelayTest {
         start(fine)
         phoneStore.put("mac.host", "127.0.0.1")
         phoneStore.put("mac.pin", Identity.fingerprint(mac.certificate))
-        assertNull(client.app()) // pas associé
+        assertNull(client.app()) // not paired
         pair()
-        assertNull(client.app()) // rien sur le Mac
+        assertNull(client.app()) // nothing on the Mac
         val bytes = ByteArray(300_000).also { java.util.Random(1).nextBytes(it) }
         File(home, "Zappette-1.9.apk").writeText("vieux")
         File(home, "Zappette-1.10.apk").writeBytes(bytes)
@@ -127,14 +127,14 @@ class RelayTest {
         val tv = RelayClient(Identity.create("tv"), tvStore, client.javaClass.getDeclaredField("port").apply { isAccessible = true }.getInt(client), tv = true)
         val code = client.inviteTv()
         tv.pair("127.0.0.1", code, "Séjour (TV)")
-        assertNull(tv.app()) // l'appli du téléphone n'est pas pour elle
+        assertNull(tv.app()) // the phone app is not for it
         File(home, "Zappette-TV-1.2.apk").writeText("télé")
         assertEquals("1.2", tv.app()!!.version)
         assertEquals("2.7", client.app()!!.version)
         val target = File(home, "recu-tv.apk")
         tv.download(tv.app()!!, target) {}
         assertEquals("télé", target.readText())
-        // Ses questions passent, mais jamais avec le dossier ouvert au téléphone. Ni lumières, ni nouvel invité.
+        // Its questions pass, but never with the folder open to the phone. Neither lights nor a new guest.
         access.open(File(home, "ouvert").apply { mkdirs() }.path)
         seen.delete()
         assertEquals("Salut", tv.ask("Que regarder ?", true) {})
@@ -142,7 +142,7 @@ class RelayTest {
         access.close()
         refused("plus associé") { tv.home(org.json.JSONObject()) }
         refused("plus associé") { tv.inviteTv() }
-        // Le téléphone garde tous ses droits, et un code normal redonne un accès de téléphone.
+        // The phone keeps all its rights, and a normal code gives phone access again.
         assertEquals(2, guests.phones.size)
         assertEquals(listOf(false, true), guests.phones.map { it.tv })
         ask()
@@ -161,7 +161,7 @@ class RelayTest {
         assertTrue(photo.contentEquals(fr.zappette.core.decode64(content.getJSONObject(0).getJSONObject("source").getString("data"))))
         assertTrue(content.getJSONObject(1).getString("text").endsWith("Que vois-tu ?"))
         seen.delete()
-        ask() // la question suivante, sans photo, garde le format habituel
+        ask() // the next question, without a photo, keeps the usual format
         assertFalse("--input-format" in seen.readText())
         refused("ne peut pas être lue") { client.ask("x", false, ByteArray(500)) {} }
         refused("") { client.ask("x", false, ByteArray(Relay.MAX_PHOTO + 200_000).also { photo.copyInto(it) }) {} }
@@ -228,7 +228,7 @@ class RelayTest {
         refused("plus précis") { access.open("/") }
     }
 
-    // ---- Mise à jour du Mac
+    // ---- Mac update
 
     private val keys = File(home, "cles.p12")
     private fun jdk(vararg c: String) { val p = ProcessBuilder(File(System.getProperty("java.home"), "bin/" + c[0]).path, *c.drop(1).toTypedArray()).redirectErrorStream(true).start(); val said = p.inputStream.bufferedReader().readText(); assertEquals(said, 0, p.waitFor()) }
@@ -259,8 +259,8 @@ class RelayTest {
         pair()
         refused("Aucun nouveau paquet") { client.install("macUpdate") }
         refused("signature") { client.sendPackage(pack("2.3", sign = false)) {} }
-        refused("signature") { client.sendPackage(pack("2.3", extra = "zappette.jar")) {} } // modifié après signature
-        refused("signature") { client.sendPackage(pack("2.3", extra = "ajout.sh")) {} } // ajouté après signature
+        refused("signature") { client.sendPackage(pack("2.3", extra = "zappette.jar")) {} } // modified after signing
+        refused("signature") { client.sendPackage(pack("2.3", extra = "ajout.sh")) {} } // added after signing
         refused("plus ancien") { client.sendPackage(pack("1.9")) {} }
         refused("déjà") { client.sendPackage(pack("2.0")) {} }
         assertTrue(client.versions()!!.isNull("next")); assertEquals("ancien", installed()["zappette.jar"])
@@ -270,7 +270,7 @@ class RelayTest {
         assertEquals("2.1", client.install("macUpdate").getString("version")); Thread.sleep(200); assertEquals(1, restarted)
         assertEquals(mapOf("zappette.jar" to "programme 2.1", "Zappette-2.1.apk" to "tel 2.1", "Zappette-TV-1.9.apk" to "tv"), installed())
         assertEquals("ancien", File(home, "sauvegarde-2.0/zappette.jar").readText())
-        // Trois démarrages ratés : l'ancienne version revient.
+        // Three failed starts: the old version comes back.
         val next = Updates(home, "2.1", print)
         repeat(3) { assertFalse(next.starting()) }
         assertTrue(next.starting()); assertEquals(mapOf("zappette.jar" to "ancien", "Zappette-2.0.apk" to "vieux", "Zappette-TV-1.0.apk" to "vieux"), installed())

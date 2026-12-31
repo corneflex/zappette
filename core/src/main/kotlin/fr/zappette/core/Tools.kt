@@ -13,10 +13,10 @@ class Tool(
     val run: (JSONObject) -> String,
 )
 
-/** Ce que la personne lit : la phrase, sans le contenu de l'écran destiné à l'IA. */
+/** What the person reads: the sentence, without the screen content meant for the AI. */
 fun brief(output: String): String = if (output.startsWith("[") || output.startsWith("{") || output.startsWith(Tools.IMAGE)) "" else output.substringBefore(" Écran affiché ensuite : ").let { if (" | " in it || "{\"" in it) it.substringBefore(" : ").removeSuffix(".") + "." else it }
 
-/** Les outils offerts à l'IA. Une seule définition, utilisée par le serveur MCP et par l'assistant intégré. */
+/** The tools offered to the AI. A single definition, used by the MCP server and the built-in assistant. */
 class Tools(
     private val actions: TvActions,
     private val catalog: Catalog,
@@ -25,9 +25,9 @@ class Tools(
     private val local: LocalCommands,
     private val state: () -> TvState,
     private val ready: () -> Unit,
-    /** Outils qui passent par adb, proposés à l'IA mais utilisables seulement avec l'accord donné sur la TV. */
+    /** Tools that go through adb, offered to the AI but usable only with the consent given on the TV. */
     extra: List<Tool> = emptyList(),
-    /** Commande l'appli Zappette de la TV. */
+    /** Controls the TV's Zappette app. */
     private val pilot: PilotClient? = null,
 ) {
 
@@ -179,14 +179,14 @@ class Tools(
         ) { a -> actions.type(a.text("text")) },
     ) + extra
 
-    /** Un outil qui se contente de lire n'a pas à encombrer la conversation. */
+    /** A tool that only reads need not clutter the conversation. */
     fun quiet(name: String) = all.any { it.name == name && it.readOnly }
 
-    /** Une commande à la fois : deux IA (ou deux requêtes) ne doivent pas mélanger leurs appuis. */
+    /** One command at a time: two AIs (or two requests) must not mix their key presses. */
     @Synchronized
     fun call(name: String, arguments: JSONObject): String {
         val tool = all.firstOrNull { it.name == name } ?: throw IllegalArgumentException("Outil inconnu : $name")
-        // La lecture d'état doit aussi pouvoir répondre « injoignable » plutôt que d'échouer.
+        // Reading the state must also be able to answer "unreachable" rather than fail.
         if (tool.needsTv) try { ready() } catch (e: TvException) { if (!tool.readOnly) throw e }
         return try {
             tool.run(arguments)
@@ -222,7 +222,7 @@ class Tools(
             .put("timers", timers.json())
     }
 
-    /** Une page seule passe par un lien, sans autorisation ; tout le reste par le canal chiffré. */
+    /** A page alone goes through a link, without authorisation; everything else through the encrypted channel. */
     private fun zappette(a: JSONObject): String {
         val action = a.optString("action").trim().lowercase().ifEmpty { "page" }
         if (action == "page") return a.word("page").let { if (it in Handover.PAGES) actions.showPage(it) else bad("page") }
@@ -281,7 +281,7 @@ class Tools(
     }
 
     internal companion object {
-        /** Un outil qui rend une image commence sa réponse ainsi ; la suite est en base64. */
+        /** A tool that returns an image starts its answer this way; the rest is base64. */
         const val IMAGE = "image/jpeg;base64,"
 
         private val ZAPPETTE = arrayOf(

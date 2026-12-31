@@ -116,7 +116,7 @@ def serve(port, ctx, handler):
     threading.Thread(target=run, daemon=True).start()
 
 
-# ---- Appairage
+# ---- Pairing
 def unsigned(n):
     return n.to_bytes((n.bit_length() + 7) // 8, "big")
 
@@ -145,7 +145,7 @@ def pairing(conn):
     if m.secret.secret != digest:
         write_msg(conn, OuterMessage(protocol_version=2, status=OuterMessage.STATUS_BAD_SECRET))
         return
-    # Un nouvel appareil du même nom remplace l'ancien, comme sur une vraie TV.
+    # A new device with the same name replaces the old one, as on a real TV.
     name = (peer.get_subject().CN, client)
     for old in [k for k, v in paired.items() if v[0] == name[0] or v[1] == name[1]]:
         del paired[old]
@@ -154,7 +154,7 @@ def pairing(conn):
     log("paired")
 
 
-# ---- Télécommande
+# ---- Remote
 def broadcast(m):
     with lock:
         for conn in list(clients):
@@ -273,7 +273,7 @@ def remote(conn):
                 clients.remove(conn)
 
 
-# ---- Chromecast intégré
+# ---- Built-in Chromecast
 def cast(conn):
     def field(num, kind, payload):
         head = bytes([num << 3 | kind])
@@ -340,7 +340,7 @@ serve(8009, context(), cast)
 threading.Thread(target=tuner_loop, daemon=True).start()
 log("ready")
 while True:
-    # Télécommande d'origine : tape un nom de touche (TV, HOME, POWER…) dans ce terminal.
+    # Original remote: type a key name (TV, HOME, POWER…) in this terminal.
     line = sys.stdin.readline()
     if not line:
         time.sleep(3600)
