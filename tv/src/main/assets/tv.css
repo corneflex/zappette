@@ -9,7 +9,8 @@
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html, body { width: 960px; height: 540px; overflow: hidden; background: var(--corps); color: var(--ivoire); font: 500 15px/1.35 Barlow, sans-serif; user-select: none; -webkit-user-select: none; }
+/* The page itself clips what overflows (hence its position): otherwise the TV zooms out to show the whole of a sliding panel, then back in. */
+html, body { position: relative; width: 960px; height: 540px; overflow: hidden; background: var(--corps); color: var(--ivoire); font: 500 15px/1.35 Barlow, sans-serif; user-select: none; -webkit-user-select: none; }
 :focus { outline: 0; }
 b { font-weight: 600; }
 h1, h2, .titre { font: 700 44px/.95 Titre, Barlow, sans-serif; text-transform: uppercase; }
@@ -204,8 +205,9 @@ body.plain #back canvas { opacity: 0; }
 div.now { position: absolute; left: 4px; top: 26px; display: flex; align-items: flex-start; gap: 24px; } div.now .deg { font: 700 190px/.84 Titre; letter-spacing: -5px; } div.now h3 { font: 700 32px/1.05 Titre; margin-top: 10px; } div.now p { font-size: 18px; margin-top: 3px; font-weight: 600; }
 .facts { position: absolute; right: 24px; top: 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; } .facts .pill { background: #141a4d; height: 44px; border-radius: 22px; font-size: 17px; } .facts .pill.on { background: var(--ivoire); }
 .fact { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 18px 0 11px; border-radius: 23px; background: #141a4d; line-height: 1.12; } .fact .w { width: 30px; height: 30px; } .fact b { display: block; font-size: 16px; } .fact small { font-size: 14px; }
-.days { position: absolute; left: 0; top: 440px; display: flex; gap: 8px; } .day { width: 114px; height: 78px; border-radius: 20px; background: var(--touche); display: flex; align-items: center; justify-content: center; gap: 5px; transition: transform .2s var(--ressort); }
-.day .w { width: 33px; height: 33px; } .day small { display: block; font-size: 14.500px; line-height: 1.1; color: var(--brume); } .day b { font: 700 26px/1.1 Titre; } .day b i { font-style: normal; font-size: 18px; color: var(--brume); margin-left: 5px; }
+/* The eight days fit the width of the screen. */
+.days { position: absolute; left: 0; top: 440px; display: flex; gap: 6px; } .day { width: 101px; height: 78px; border-radius: 20px; background: var(--touche); display: flex; align-items: center; justify-content: center; gap: 4px; transition: transform .2s var(--ressort); }
+.day .w { width: 28px; height: 28px; } .day small { display: block; font-size: 14px; line-height: 1.1; color: var(--brume); } .day b { font: 700 26px/1.1 Titre; } .day b i { font-style: normal; font-size: 18px; color: var(--brume); margin-left: 5px; }
 .day.on { background: var(--ivoire); color: var(--encre); box-shadow: none; transform: scale(1.06); z-index: 1; } .day.on small, .day.on i { color: #4a4f86; }
 
 /* Calendar: one coloured column per day */

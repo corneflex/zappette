@@ -63,7 +63,7 @@ Three tabs: **Touches** (the remote), **Zappette** (all the menus: programmes, f
 
 Without the TV, or when Zappette is not on its screen, the phone plays YouTube, weather, calendar, photos and Spotify itself (`core/…/Contents.kt`, the same class as on the TV, and `alone.js`). Its accounts are its own: calendar and album are copied from the TV on request, Spotify is connected on the phone. Started and kept videos merge as soon as the two meet again.
 
-`Zappette-TV.apk` (`tv/` folder, id `fr.zappette.tv`) is a separate Android TV app, version 1.17. It works on its own; Zappette 2.24.1 on the phone or Mac can also drive it (`core/Pilot.kt`: port 8771, open only while Zappette is on screen, requests encrypted with a key that the person approves on the TV) and send it channels, lights and films (subscriptions, ratings and TMDB key).
+`Zappette-TV.apk` (`tv/` folder, id `fr.zappette.tv`) is a separate Android TV app, version 1.17.1. It works on its own; Zappette 2.24.1 on the phone or Mac can also drive it (`core/Pilot.kt`: port 8771, open only while Zappette is on screen, requests encrypted with a key that the person approves on the TV) and send it channels, lights and films (subscriptions, ratings and TMDB key).
 
 - **Programmes**: now, tonight, tomorrow, films, grid. OK opens the page, then the channel in OQEE by Free. Keys 0 to 9 also change channel.
 - **Pour toi**: films and series from your subscriptions, with posters, ratings, trailer and opening on the platform. Disney+ and Prime Video open on a search for the title, the others on its Google TV page. Data from TMDB and JustWatch.

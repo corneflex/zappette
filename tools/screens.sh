@@ -33,6 +33,7 @@ check() { echo "== $1"; node "tools/$1.js" "${@:2}" || { failed=$((failed + 1));
 check tempo
 check size
 check player_zoom
+check zoom
 check sync
 check film_weather
 check claude "$PWD" "$CHECKS_DIR/phone_state.json" "$CHECKS_DIR/tv_state.json"
