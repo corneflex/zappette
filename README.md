@@ -36,7 +36,7 @@ An Android remote for Android TV and Google TV sets, a companion app for the TV 
 
 </details>
 
-These are the real screens with made-up content. Every feature is described in the [guide](docs/guide.md).
+These are the real screens with made-up content. [Set it up](docs/setup.md), or read about every feature in the [guide](docs/guide.md).
 
 ## Install
 
@@ -50,7 +50,9 @@ cd zappette
 ./install.sh mac                # optional: drive the TV with Claude from a Mac
 ```
 
-Then open Zappette on the phone, pick the TV and type the code it shows. No account is required; TMDB (films), Spotify, Tuya and Claude can be connected later in the app, each with your own keys.
+Then open Zappette on the phone, pick the TV and type the code it shows. That is enough to control the TV.
+
+**Next: the [setup guide](docs/setup.md)**, step by step with pictures: pairing, films (TMDB key), Spotify, calendar, photo album, lights, Claude and the TV app. Each is optional and uses your own keys, explained in [Get your keys and links](docs/accounts.md).
 
 Without building anything: the [Actions](https://github.com/corneflex/zappette/actions/workflows/ci.yml) tab keeps the apps from each successful build for thirty days (file `zappette`, GitHub account required).
 
@@ -73,7 +75,7 @@ npm run screens                                        # checks the screens in a
 bash tools/screens.sh --servers                        # try the interface with no phone or TV
 ```
 
-With `--servers`, the phone is at http://localhost:8080 and the TV at http://localhost:8090. The screenshots can then be redone with `node tools/screenshots/art.js && node tools/screenshots/cap.js`.
+With `--servers`, the phone is at http://localhost:8080 and the TV at http://localhost:8090. The screenshots can then be redone with `node tools/screenshots/art.js && node tools/screenshots/cap.js`, and those of the setup guide with `node tools/screenshots/setup.js`.
 
 GitHub Actions runs all of this on every push and builds both apps and the Mac package.
 

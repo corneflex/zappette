@@ -1,10 +1,12 @@
 # Zappette guide
 
-[Back to the overview](../README.md)
+[Back to the overview](../README.md) · [Set up Zappette](setup.md)
 
 An Android remote for TCL and other TVs running Android TV or Google TV, with an assistant and an MCP server so an AI can drive the TV. The apps are in French: names in **bold** below are the labels you will see, followed by their meaning where it helps.
 
 ## First use
+
+Step by step, with pictures and every account: [Set up Zappette](setup.md). In short:
 
 1. Install Zappette on the phone (Android 8 or later), on the same Wi-Fi as the TV.
 2. Pick the TV in the list, then type the 6-character code it shows.
